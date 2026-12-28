@@ -77,7 +77,8 @@ func Init(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		say(stderr, "Loop Board の一覧に足せなかった。Loop Board から足す: "+unregistered.Error())
 	}
 	command := "loopctl"
-	if _, err := exec.LookPath(command); err != nil {
+	// WHY: npx は流している間だけ自分の loopctl を PATH に載せるので、見つかっても後では打てない
+	if found, err := exec.LookPath(command); err != nil || strings.Contains(found, "/node_modules/.bin/") {
 		command = "npx improvement-loop"
 	}
 	say(stdout, fmt.Sprintf("できた: %s\n\n困りごとを置く（任意）: %s request \"読み取りに失敗したとき、理由が分からない\"\n回す: %s runner",
@@ -169,7 +170,7 @@ func (d dialog) show(p application.Plan) {
 	if p.Previous != nil {
 		add("前の設定を引き継ぐ: %s", d.short(p.Previous.Config))
 	}
-	add("対象: %s（%s）  %s", p.Repo, p.MainBranch, p.Project)
+	add("対象: %s（%s）  %s", p.Repo, p.MainBranch, d.short(p.Project))
 	command := func(label string, c domain.Command) {
 		switch {
 		case c.Line() == "":

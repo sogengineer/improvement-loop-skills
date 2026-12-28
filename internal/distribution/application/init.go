@@ -25,7 +25,7 @@ var (
 	ErrNoCommit        = errors.New("GitHub のリポジトリに、まだコミットが無い。最初のコミットを push してから、もう一度 loopctl init を流す")
 	ErrNoClaude        = errors.New("claude が無い。Claude Code を入れてから、もう一度 loopctl init を流す")
 	ErrOtherRepository = errors.New("別のリポジトリ")
-	ErrRunnerRunning   = errors.New("前のループのランナーが動いている。loopctl runner instruct halt で止めてから、もう一度 loopctl init を流す")
+	ErrRunnerRunning   = errors.New("前のループのランナーが動いている")
 )
 
 type Repository interface {
@@ -168,7 +168,7 @@ func (in Initializer) inherit(p *Plan, from string) error {
 	case !strings.EqualFold(prev.Repo, p.Repo):
 		return fmt.Errorf("前の設定 %s は%w（%s）の物。--from で今のリポジトリの設定を指して、もう一度 loopctl init を流す", prev.Config, ErrOtherRepository, prev.Repo)
 	case prev.Running:
-		return ErrRunnerRunning
+		return fmt.Errorf("%w。loopctl runner instruct --config %s halt で止めてから、もう一度 loopctl init を流す", ErrRunnerRunning, prev.Config)
 	}
 	p.Previous, p.Project, p.MainBranch = &prev, prev.Project, prev.MainBranch
 	p.Prepare, p.Check, p.Build = domain.NewCommand(prev.Prepare, ""), domain.NewCommand(prev.Check, ""), domain.NewCommand(prev.Build, "")

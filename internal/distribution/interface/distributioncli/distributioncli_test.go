@@ -37,6 +37,7 @@ type machine struct {
 	t                  *testing.T
 	home, project, bin string
 	loopctl, gitPath   string
+	morePath           string
 }
 
 func put(t *testing.T, path, body string, mode os.FileMode) {
@@ -117,7 +118,7 @@ func (w machine) setup(script string) {
 }
 
 func (w machine) env() []string {
-	return []string{"HOME=" + w.home, "PATH=" + w.bin + ":/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM=1",
+	return []string{"HOME=" + w.home, "PATH=" + w.bin + ":/usr/bin:/bin" + w.morePath, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid"}
 }
 
@@ -181,6 +182,20 @@ func TestEnterCreatesTheConfig(t *testing.T) {
 	}
 	contains(t, get(t, filepath.Join(w.home, ".config", "improvement-loop", "board.json")), filepath.Join(w.home, "agent-reports"))
 	contains(t, get(t, filepath.Join(w.project, ".git", "config")), w.config(1))
+}
+
+func TestTheNextCommandsCanStillBeTypedAfterInit(t *testing.T) {
+	for dir, want := range map[string]string{"lib": "回す: loopctl runner", "_npx/1/node_modules/.bin": "回す: npx improvement-loop runner"} {
+		w := newMachine(t)
+		on := filepath.Join(filepath.Dir(w.bin), dir)
+		put(t, filepath.Join(on, "loopctl"), "#!/bin/sh\n", 0o700)
+		w.morePath = ":" + on
+		code, out, errOut := w.run("", "init", "--yes")
+		if code != 0 {
+			t.Fatalf("%d %s %s", code, out, errOut)
+		}
+		contains(t, out, want)
+	}
 }
 
 func TestNoAsksTheCommandsAgainAndShowsThemOnceMore(t *testing.T) {
@@ -266,7 +281,7 @@ func TestASecondInitInheritsThePreviousConfigAndRefusesWhileItsRunnerRuns(t *tes
 	}
 	defer func() { _ = held.Close() }() // WHY: 試験の終わりに外せなくても、プロセスの終わりで外れる
 	code, _, errOut = w.run("", "init", "--yes")
-	contains(t, errOut, "loopctl runner instruct halt で止めて")
+	contains(t, errOut, "loopctl runner instruct --config "+w.config(2)+" halt で止めて")
 	if code != 1 {
 		t.Fatal(code)
 	}

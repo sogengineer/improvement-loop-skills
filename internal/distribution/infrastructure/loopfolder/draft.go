@@ -165,6 +165,9 @@ func inherited(p application.Plan) (string, error) {
 
 // WHY: 組み直して書くと、人が書いたコメントと init の知らないキーが消える
 func rewritten(text string, values map[string]any, changes [][2]string) (string, error) {
+	if len(changes) == 0 {
+		return text, nil
+	}
 	file, err := parser.ParseBytes([]byte(text), parser.ParseComments)
 	if err != nil {
 		return "", fmt.Errorf("前の設定を YAML として読めない: %w", err)

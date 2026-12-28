@@ -6,8 +6,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/goccy/go-yaml"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
@@ -189,6 +192,28 @@ func TestAnUnstartedPreviousLoopKeepsItsFolder(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q が無い:\n%s", want, got)
 		}
+	}
+}
+
+func TestRewritingTouchesOnlyTheChangedValues(t *testing.T) {
+	text, values, err := readValues(filepath.Join("..", "..", "..", "..", "skills", "improvement-loop", "references", "config.example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, err := rewritten(text, values, nil); err != nil || same != text {
+		t.Fatalf("替えないのに文が変わった %v", err)
+	}
+	changes := [][2]string{{"reports-dir", "/new"}, {"check-command", `npm run "a: b" # c`}, {"足した", "値"}}
+	got, err := rewritten(text, values, changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range changes {
+		values[c[0]] = c[1]
+	}
+	after := map[string]any{}
+	if err := yaml.Unmarshal([]byte(got), &after); err != nil || !reflect.DeepEqual(after, values) {
+		t.Fatalf("替えていない値まで変わった %v\n%s", err, got)
 	}
 }
 
