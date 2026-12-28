@@ -1,17 +1,17 @@
 # ループの導入（一度だけ行うこと）
 
-改善ループを自分のプロジェクトに入れる人が、設定を書き、ガードのフックと決まりのファイルを入れ、1周目を手で回して定時実行に載せるまでの手順。次のステップ・通過判定・再開はエンジン（Go の実行ファイル `loopctl`。コードは `internal/engine`）が決め、ランナー（`loopctl runner`）がエージェントを起こして回す。エージェントがステップの中で従う細則は、ステップごとの依頼文の雛形（`internal/engine/infrastructure/templates/text/`）と各スキルの `references/` にある。
+改善ループを自分のプロジェクトに入れる人が、設定を作り、1周目を手で回して、無人で回し続けるまでの手順。次のステップ・通過判定・再開はエンジン（Go の実行ファイル `loopctl`。コードは `internal/engine`）が決め、ランナー（`loopctl runner`）がエージェントを起こして回す。エージェントがステップの中で従う細則は、ステップごとの依頼文の雛形（`internal/engine/infrastructure/templates/text/`）と各スキルの `references/` にある。
 
 ## 導入に要るもの
 
 | 要るもの | 用途 |
 |---|---|
 | Claude Code | オーケストレータが要求整理・吟味・要件定義・調査・設計・実装を委譲する。ガードのフックと設定の例は、Claude Code のフック（`PreToolUse`）の形式で書いてある。エージェントを起こす CLI は `harness.runner.command` でほかの物に替えられるが、ガードが効くかを確かめるので `claude` は要る |
-| 定時に起動する手段 | エージェント CLI の定時実行、または OS のスケジューラ（登録は手順5） |
+| 定時に起動する手段（任意） | エージェント CLI の定時実行、または OS のスケジューラ（登録は手順5） |
 | 別系統のレビュー用 CLI（任意。例: codex） | 独立レビュー（コードの差分に1回）。起動のコマンドは `config.yaml` の `second-opinion-command` に書く。使用量の上限で終わったときの代わりの席は `second-opinion-fallback`（既定 `fable`）。使えないときの扱いは表の下 |
-| `gh`（GitHub CLI）と PR を作る権限 | エンジンが出し口（`publish-command`、無ければ付属のスクリプト）を通して行う push・draft の PR の作成。エージェントは打たない。`discussion-issues: true` にするなら、Issue を立てる・コメントする・閉じる権限も |
-| 対象のリポジトリの check と build のコマンド | 完了条件。エンジンが、レビューの前と受け入れの前に回す |
-| Homebrew | 組み立て済みの `loopctl`（エンジン・ランナー・ガードのフックの判定）と、Loop Board の Mac アプリを入れる。続けて流す `loopctl-setup` が、Claude Code にスキル集を入れ、`loopctl` を版ごとの場所（`${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}/<ガードの版>/loopctl`）に置く。フックとアプリは、そこの物を使う。Homebrew を使わないときは、Go の toolchain でソースから組む（[`plugins/improvement-loop-guards/bin/README.md`](../../../plugins/improvement-loop-guards/bin/README.md)） |
+| `gh`（GitHub CLI）の認証と、PR を作る権限 | エンジンが出し口（`publish-command`、無ければ付属のスクリプト）を通して行う push・draft の PR の作成。エージェントは打たない。`discussion-issues: true` にするなら、Issue を立てる・コメントする・閉じる権限も |
+| 対象のリポジトリの check と build のコマンド | 完了条件。エンジンが、レビューの前と受け入れの前に回す。`loopctl init` が候補を出す |
+| Node.js 18 以上（npm） | `npm install -g improvement-loop` で、この機械用に組み立て済みの `loopctl`（エンジン・ランナー・ガードのフックの判定）と、Mac なら Loop Board のアプリを取ってくる。Go は要らない。Node の版を切り替えて使う人は、入れた版のときだけ `loopctl` が見つかるので、ほかの版のフォルダでは `npx improvement-loop <コマンド>` と打つ。npm を使わないときは、下の「ほかの入れ方」 |
 | Docker とネットワーク（Loop Board をブラウザで見るときだけ） | 画面のファイルは Docker で組み立てる（初回とプラグインを更新した後の最初の起動。数分。Node は要らない）。Mac のアプリには組み立て済みの画面が入っているので要らない。起こし方は下の「Loop Board を起こす」 |
 
 別系統のレビュー用 CLI が使えないとき:
@@ -30,31 +30,61 @@
 
 ## 導入の手順
 
-導入者がやるのは次の1〜5。設定を書き（要求の受け箱と吟味の軸もここで決める）、フックと決まりのファイルを入れ、1周目を手で回して結果を確かめてから、同じ指示を定時実行に登録する。
+導入者がやるのは、入れて設定を作り（手順1）、1周目を手で回して結果を確かめ（手順4）、無人で回す（手順5）こと。手順2と3は `loopctl init` とランナーが自動で行うので、中身を知りたいときだけ読む。
 
 各スキルの SKILL.md と `references/`、ガードのフックの中の `<名前>` は、`config.yaml` のキー `名前` の値を指す（例: `<repo>` は `repo` の値）。「スキル集」はこのスキルを含むリポジトリ（`improvement-loop-skills`）を、「対象のリポジトリ（プロジェクト）」はループを入れる先を指す。
 
-### 1. スキルを入れ、設定を書く（`config.yaml`）
+### 1. 入れて、設定を作る
 
-1. スキル集のスキルをすべて入れる（入れ方はリポジトリの README の「入れ方」）。オーケストレータは工程ごとのスキルの雛形を使うため、このスキルだけでは回らない。
-2. `references/config.example.yaml` を `config.yaml` に写して値を埋める。置く場所はセッションに縛られない任意の場所（例: `<reports-dir>` と同じディレクトリ）。秘密情報は書かない。必須の値の意味と、書き換えが要るかは、下の「一度だけ決める値」の表にある。各行のコメントにも意味がある。
-   - 表の「書き換え」の列が「必ず」の行（`repo`・`project-dir`・`reports-dir`・`worktrees-dir`・`check-command`・`test-command`・`build-command`・`verify`）を書き換える。`project-dir` は、対象のリポジトリの本体のチェックアウト（作業用の worktree ではない）の絶対パス。`reports-dir` の例の中の `<loop-name>` は、ループの名前に置き換える。
-   - 「合わなければ」の行は、例の値が対象に合うかを見る。「例のままでよい」の行は、例の値が既定。
-   - 必須の表に無い値（任意）は、使わなければ空（`''`）のままにする。ただし `requests-dir`・`impact-axes` は下の4・5で、`comment-policy-file`・`ui-principles-file` は手順3で書く。
-   - 役割に当てるモデル（`roles`）は、空のままでも回る。実装と直しのエージェント（`implementer`）だけを軽いモデルに寄せたいときは、`implementer` に書く。空なら設計・実装のエージェント（`planner-implementer`）と同じモデルで起こす。check・build はエンジンがレビューの前に回し、落ちたら落ちた所だけを実装のエージェントに戻すので、品質はそこで担保する。
-3. `config.yaml` の `reports-dir` に書いたディレクトリを作る。ループの記録（`harness/go-runner.jsonl`）・設定の写し（`harness/config.yaml`）・ロックは、その下の `harness/` にできる。
-4. 要求の受け箱を作る。`config.yaml` の `requests-dir` に書いたディレクトリ（空のままなら `<reports-dir>/requests/`）を作る。ここに人が要求を置くと、次の周が拾って要求票にし、要件定義まで進める（置き方は下の「回し始めた後に人がすること」）。受け箱が無くてもループは回る（AI の要求だけで進む）。
-5. 吟味の軸を決める。`config.yaml` の `impact-axes` に、要求のインパクトを見る軸と、軸ごとの問いを書く。例の3軸（事業／買う人・見守る人の満足／使う人の使いやすさ）を、対象のプロジェクトの言葉に置き換える（例: 家族の家計簿アプリなら、買う人・見守る人は「家計を預かる人の満足」、使う人は「記録する人の入力のしやすさ」）。
-   - 軸は2〜4個にする。1人のエージェントが全部の軸で採点するので、増やすと採点の表が増える。
-   - 空にすると、「事業の核」「利用者の困りごと」の2軸で吟味する（`core-value`・`user-persona` は軸の名前に入れず、問いの中で使う。`core-value` も空なら、後者の1軸）。
-6. `config.yaml` の `discussion-issues` は `false` のままにする。エンジンは要求ごとの Issue の操作を扱わないので、`true` にしても Issue は立たない。`true` にすると、ガードのフックの環境変数 `LOOP_ALLOW_ISSUES` が `1` になり、`gh issue` の操作の確認を省くだけなので、使わないなら `false`。
-   - Issue の本文とコメントは、リポジトリを読める人の全員に見える。秘密情報・内部の数値・個人情報は載せない。
+```text
+npm install -g improvement-loop
+cd /path/to/my-app
+loopctl init
+```
+
+`loopctl init` は、対象のリポジトリを読んで設定の案を見せ、1回だけ確かめてから作る。`n` と答えると、準備・検査・ビルドのコマンドを書き直せる。
+
+| 順 | すること |
+|---|---|
+| 確かめる | git のリポジトリか、origin が GitHub か、`gh` でつながっていて書き込めるか、`claude` があるか、前のループのランナーが動いていないか。足りなければ、何も作らずに直し方を出して止まる |
+| 仕上げ（要るときだけ） | Claude Code にスキル集のプラグインを入れ、`loopctl` を版ごとの場所（`${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}/<ガードの版>/loopctl`）に写し、Mac なら `~/Applications/Loop Board.app` を置く。フックとアプリは、そこの `loopctl` を使う。後から1つで流すときは `loopctl setup` |
+| 決まりのファイルを置く | 手順3 |
+| ループのフォルダを作る | `~/agent-reports/<リポジトリの名>-<番号>/` に、設定 `config.yaml` と、要求の受け箱 `requests/` を作る。ループの記録・設定の写し・ロックは、始めた後にその下の `harness/` にできる |
+| 場所を覚える | 対象のリポジトリの git の設定（`.git/config` の `improvement-loop.config`）に、`config.yaml` の場所を書く。コミットされない。対象のリポジトリの中で打つ `loopctl runner` などは、`--config` を省くとここから引く |
+| 画面に並べる | 利用者の設定のファイル（下の「Loop Board を起こす」）の `loops` に、`~/agent-reports` を足す |
+
+コマンドの候補は、リポジトリの根のファイルから選ぶ。lock のファイルから準備、`Makefile` と `package.json` の `check`・`ci`・`lint`・`test` などから検査、`build` からビルドを決める。どちらも無ければ、言語ごとの決まった形（Go・Rust・Python・Ruby・Java・Swift）を出す。
+
+| 旗 | 中身 |
+|---|---|
+| `--yes` | 聞かずに作る |
+| `--check`・`--build`・`--prepare` | 候補の代わりに使うコマンド |
+| `--from <config.yaml>` | 引き継ぐ設定を名指しする |
+
+全部の周が終わった後は、もう一度 `loopctl init` を流して次のループを作る。前の設定の値とコメントを引き継ぎ、ループのフォルダだけを新しくする。
+
+#### 作った設定を見直す
+
+`config.yaml` は、`loopctl runner` を初めて流すまでなら書き換えてよい。流した後は、始めたときの写しで回るので効かない。秘密情報は書かない。全部のキーは [`config.example.yaml`](config.example.yaml) に、必須の値の意味は下の「一度だけ決める値」にある。
+
+`loopctl init` が書かない値は、書かないままでも回る。次の値は、書くほど要求の採否と設計がプロジェクトに合う。
+
+| キー | 書くこと |
+|---|---|
+| `product-summary` | GitHub の説明文が入っている。誰が何のために使うか、扱うデータの性質まで書くと、調べる話題が絞れる |
+| `user-persona`・`core-value` | 誰の困りごとか、事業の核は何か |
+| `impact-axes` | 要求のインパクトを見る軸と、軸ごとの問い。例の3軸（事業／買う人・見守る人の満足／使う人の使いやすさ）を、対象のプロジェクトの言葉に置き換える（例: 家族の家計簿アプリなら、買う人・見守る人は「家計を預かる人の満足」、使う人は「記録する人の入力のしやすさ」）。軸は2〜4個。1人のエージェントが全部の軸で採点するので、増やすと採点の表が増える。空にすると、「事業の核」「利用者の困りごと」の2軸で吟味する（`core-value`・`user-persona` は軸の名前に入れず、問いの中で使う。`core-value` も空なら、後者の1軸） |
+| `test-command` | テストを1件だけ、ファイルと名前で絞って回す形 |
+| `verify` | アプリを動かして確かめるスキルの場所。書くと、受け入れの条件を操作でも確かめる |
+| `roles` | 役割に当てるモデル。空のままでも回る。実装と直しのエージェントだけを軽いモデルに寄せたいときは、`implementer` に書く（空なら `planner-implementer` と同じ）。check・build はエンジンがレビューの前に回し、落ちたら落ちた所だけを実装のエージェントに戻すので、品質はそこで担保する |
+| `rounds`・`themes-per-round` | 回す量。何周で止めるかと、1周のテーマ数の上限 |
+| `discussion-issues` | 書かない（`false`）。エンジンは要求ごとの Issue の操作を扱わないので、`true` にしても Issue は立たず、`gh issue` の操作の確認を省くだけになる。Issue の本文とコメントは、リポジトリを読める人の全員に見える |
 
 ### 2. ガードのフックを入れる（ランナーが自動で入れる）
 
 フックはスキル集の別のプラグイン `improvement-loop-guards` にあり、Claude Code のフックの形式で書いてある。判定は `loopctl hook <名前>`（`comment-policy`・`pr-permission`・`property-guard`・`ui-principles`）が行い、登録（`hooks/hooks.json`）は薄い包み `bin/loopctl-hook` を呼ぶ。入れないと、マージ・Issue の操作がエージェント CLI の既定の確認に回り、無人では確認に答える人がいないまま止まる。エージェントによるマージと draft の解除を断るフックと、性質の台帳を守るフックも効かない。
 
-人が手で入れる手順は無い。手順4の `loopctl runner` が、起動のたびに、ステップを回す前の事前点検の最初に同じことを行う（`loopctl start` は書かない）。ループを回せる前提（検査の表か `check-command`）が無いときも、この点検が断る。
+人が手で入れる手順は無い。手順4の `loopctl runner` が、起動のたびに、ステップを回す前の事前点検の最初に同じことを行う。ループを回せる前提（検査の表か `check-command`）が無いときも、この点検が断る。
 
 | 項目 | 中身 |
 |---|---|
@@ -91,36 +121,39 @@
 | `LOOP_ALLOWED_DIRS` | `<worktrees-dir>/<worktree-prefix>*:<project-dir>`（エンジンが埋める。コロンで区切った絶対パス。作業中のディレクトリがここに入らないと、Issue・マージの操作は確認に回る。`gh pr merge`・`gh issue` の操作だけは、操作の直後に `--repo <repo>` を1つだけ明示し、PR・Issue の URL を使わなければここの外でも許す） |
 | `LOOP_REPO` | `repo` |
 | `LOOP_ALLOW_MERGE` | `auto-merge: true` のときだけ `1`。`0` のままだとマージは確認に回る。`1` にすると、`gh pr merge` を引数（`--delete-branch` など）によらず許す。`auto-merge` とそろえる（食い違ったときの動きは下の「安全のための決まりと止め方」） |
-| `LOOP_ALLOW_ISSUES` | `discussion-issues: true` のときだけ `1`（使わないなら `false` で `0`。手順1の6）。`0` のままだと Issue の操作は確認に回り、無人では行われない（ループは Issue を書かずに先へ進む）。`1` にすると、`gh issue` の `create`・`comment`・`close`・`reopen`・`edit`・`list`・`view` の確認を省く（宛先の範囲は `gh pr` と同じ決まり）。`discussion-issues` とそろえる |
+| `LOOP_ALLOW_ISSUES` | `discussion-issues: true` のときだけ `1`（使わないなら `false` で `0`。手順1の「作った設定を見直す」）。`0` のままだと Issue の操作は確認に回り、無人では行われない（ループは Issue を書かずに先へ進む）。`1` にすると、`gh issue` の `create`・`comment`・`close`・`reopen`・`edit`・`list`・`view` の確認を省く（宛先の範囲は `gh pr` と同じ決まり）。`discussion-issues` とそろえる |
 | `LOOP_UI_PATHS_REGEX` | `ui-paths-regex`（空なら書かない） |
 | `LOOP_UI_PRINCIPLES_FILE` | `ui-principles-file`（手順3で置く原則の写し。空なら書かない）。既定は `<プロジェクトのルート>/.claude/ui-design-principles.md` |
 | `LOOP_CODE_PATHS_REGEX` | 対応するキーは無く、エンジンは書かない。コメントの決まりを渡し、決まりの形でないコメントを警告するコードのファイルの正規表現。既定は `settings.example.json` の値。変えたいときは人が足す |
 
-### 3. コメントと画面の決まりのファイルを置く
+### 3. コメントと画面の決まりのファイル（`loopctl init` が置く）
 
-サブエージェント（オーケストレータが作業を渡すエージェント）は `<project-dir>` で動く。決まりのファイルは対象のプロジェクトの中に置き、その絶対パスを `config.yaml` に書く。
+サブエージェント（オーケストレータが作業を渡すエージェント）に読ませる決まりのファイルが2つある。対象のリポジトリの `.claude/` に同じ名のファイルがあれば、`loopctl init` はそれを使う。無ければ `~/agent-reports/<リポジトリの名>-rules/` に置き、`config.yaml` にその場所を書く。置いた物は上書きしないので、プロジェクトに合わせて書き換えてよい。
 
-1. `implement-with-evidence` スキルの `references/comment-policy.md` を、エージェントが読める対象のプロジェクトの中（例: `<project-dir>/.claude/comment-policy.md`）に写し、`config.yaml` の `comment-policy-file` にその絶対パスを書く。
-   - 実装の依頼文がこのファイルを先に読ませるので、フックを入れなくても置く。
-   - ガードのフック `loopctl hook comment-policy` は、プラグインに同梱した同じ文の写しを読む（プロジェクトの写しは読まない）。
-2. 画面に触るテーマがありうるプロジェクトでは、`ui-audit` スキルの `references/ui-design-principles.md` を、上の1と同じ置き方で写し（例: `<project-dir>/.claude/ui-design-principles.md`）、`config.yaml` の `ui-principles-file` にその絶対パスを書く（手順2の `LOOP_UI_PRINCIPLES_FILE` へは、ランナーが同じ値を足す）。フックとループの両方がこの1つの写しを読む。
-   - 「プロジェクトの例外」の節をプロジェクトに合わせて書く。節の山かっこの枠（`<画面>` など）を、例外の文か「なし」に置き換える。例えば「原則の対象外の画面: `<画面>`（理由: …）」の行は、対象外の画面があればその画面と理由を書き、無ければ「なし」にする。`<画面>` の枠が残っている間、フックは原則を渡さず警告だけを出す。フックが見るのは `<画面>` の文字列だけで、ほかの枠（`<見た目>` など）だけが残っていても警告は出ないため、すべての枠を置き換える。
-   - 画面が無いプロジェクトでは、この2を省く。原則の写しが無ければ、フック `loopctl hook ui-principles` は何も渡さない。`ui-principles-file`・`ui-paths-regex` は空にしてよい。
+| ファイル | 設定のキー | 中身と決まり |
+|---|---|---|
+| `comment-policy.md` | `comment-policy-file` | コメントの決まり。実装の依頼文がこのファイルを先に読ませる。元は `implement-with-evidence` スキルの `references/comment-policy.md`。ガードのフック `loopctl hook comment-policy` は、プラグインに同梱した同じ文の写しを読む（この写しは読まない） |
+| `ui-design-principles.md` | `ui-principles-file` | 画面の設計原則。フックとループの両方がこの1つの写しを読む（手順2の `LOOP_UI_PRINCIPLES_FILE` へは、ランナーが同じ値を足す）。元は `ui-audit` スキルの `references/ui-design-principles.md`。画面の無いプロジェクトでは使われない |
+
+画面の原則の末尾にある「プロジェクトの例外」の節は、`loopctl init` がどれも「なし」にしてある。法令で消せない文言・決まっている見た目・原則の対象外の画面があれば、そこに書く。元のファイルを自分で写すときは、節の山かっこの語（`<画面>` など）をすべて、例外の文か「なし」に置き換える。`<画面>` が残っている間、フックは原則を渡さず警告だけを出す。
 
 ### 4. 1周目を手で回して確かめる
 
-定時実行に登録する前に、導入者がループを始め、ランナーを起動して、1周を最後まで動かす。起動する場所は、フックを入れたプロジェクト（`<project-dir>`）。
+無人で回す前に、1周を最後まで動かして結果を見る。対象のリポジトリの中で打つ。
 
 ```text
-loopctl start --config /path/to/config.yaml
-loopctl runner --config /path/to/config.yaml
+loopctl request "読み取りに失敗したとき、理由が分からない"
+loopctl runner
 ```
 
-`/path/to/config.yaml` は、手順1で置いた `config.yaml` の絶対パスに置き換える。
+`loopctl request` は省いてよい（置かなければ、AI の要求だけで進む）。文の1行目が題、残りが本文になる。`loopctl runner` は、まだ始めていないループなら始めてから回す。
+
+対象のリポジトリの中で打つときは、下の表の `--config <config>` を省ける。`loopctl board` だけは省けない。
 
 | コマンド | 中身 |
 |---|---|
-| `loopctl start --config <config>` | 記録の頭に「ループの始まり」の行を書き、設定の写し（`<reports-dir>/harness/config.yaml`）を置く。1つのループにつき1回だけ。終わったループや、行のある記録は始め直さず、新しい `reports-dir` で始める |
+| `loopctl start --config <config>` | 記録の頭に「ループの始まり」の行を書き、設定の写し（`<reports-dir>/harness/config.yaml`）を置く。1つのループにつき1回だけ。`loopctl runner` が自動で行うので、ふつうは打たない。終わったループや、行のある記録は始め直さず、新しい `reports-dir` で始める |
+| `loopctl request --config <config> "<困りごと>"` | 要求の受け箱に1件置く。次の周が拾う。次の周が無いループには置かずに断る |
 | `loopctl runner --config <config>` | ランナー。事前点検（検査の決め方の有無・手順2のガード）の後、エンジンに次を聞き、エージェントを起こし、返答を記録させる。人の答え待ちでも終わらずに待ち、全周が終わるか人が止めたときに終了コード 0 で終わる。途中で止めても、次の起動でエンジンが止まったステップから続きを返す。止めた後・ループ全体の予期せぬ停止の後は、下の `loopctl runner resume` で再開する |
 | `loopctl status --config <config>` | 止めたか・ループ全体のエスカレーション・ランナーが動いているか・「あなたの対応待ち」の件数と、人が打つコマンド・レーンごとの状態（`--json` で機械向け） |
 | `loopctl answer --config <config> --lane <レーン> --question <問い> --choice <選択肢> [--text <文>]` | 判断の問いへの答えを記録する |
@@ -130,13 +163,13 @@ loopctl runner --config /path/to/config.yaml
 | `loopctl board --config <config>` | 進み具合を見て、答えと指示を送る画面（下の「Loop Board を起こす」） |
 | `loopctl metrics --config <config> [--round <周>]` | 記録から数字の表を出す |
 
-`<名前>` を `config.yaml` の値に置き換えるのはエンジンで、導入者が依頼文の雛形を書き換える必要はない。ランナーの上限（エスカレーションの回数・リース・テーマの実行時間とトークンなど）は、`loopctl runner` の引数（既定の値は `loopctl runner` を引数なしで流すと使い方に出る）で変える。
+`<名前>` を `config.yaml` の値に置き換えるのはエンジンで、導入者が依頼文の雛形を書き換える必要はない。ランナーの上限（エスカレーションの回数・リース・テーマの実行時間とトークンなど）は、`loopctl runner` の引数（既定の値は `loopctl runner --help` の使い方に出る）で変える。
 
-ランナーがどのエージェントも起こすコマンドは `harness.runner.command`（既定 `claude -p`。役割ごとの `roles` のコマンドを含む）。エージェントの権限の扱いは、このコマンドに人が書く。
+ランナーがどのエージェントも起こすコマンドは `harness.runner.command`（既定 `claude -p`。役割ごとの `roles` のコマンドを含む）。エージェントの権限の扱いは、このコマンドに書く。`loopctl init` は `claude -p --permission-mode auto` と書く。素の `claude -p` は、何も許していない Claude Code では編集もコマンドも断られ、ステップが進まないため。`auto` では、操作を1つずつ Claude Code の分類の仕組みが見て、通すか断る。使える版とモデルは [Claude Code の説明](https://code.claude.com/docs/en/permission-modes)にある。利用者の設定で許しているなら、`claude -p` のままでよい。
 
 ランナーは、claude 互換のコマンドにだけ、経過の出力（stream-json）と役割のモデルを足す（effort は足さない。決めたいときは起動の文に書く）。互換は `claude` で始まる名前と、`harness.runner.claude-compatible` に書いた実行ファイルの名前。使用量を stream-json で読むので、互換の起動の文に stream-json 以外の `--output-format` を書かない。設定の誤りとして断るのは、`harness.runner.command` と `second-opinion-command` に `claude` で始まる名前を書いたときだけで、`claude-compatible` に書いたほかの名前と、`harness.runner.by-role` のコマンドでは断らない。`claude` を包むラッパー（環境変数を置いて `exec claude -p "$@"` する起動の文など）で起こすなら、その名前を足す（例: `claude-compatible: [claude-headless]`）。起こし直しは続きから（`--resume`）を使わず、毎回新しい会話で起こす。足さないと、役割のモデルが渡らない。
 
-1周目の後に確かめること:
+#### 1周目の後に確かめること
 
 | 見るもの | 確かめる中身 | 合わないとき |
 |---|---|---|
@@ -145,21 +178,42 @@ loopctl runner --config /path/to/config.yaml
 | 数字 | `loopctl metrics` | 困りごとの採用が続けて0件（成長施策の採用枠だけ）なら、軸の問いが対象に合っているか、観察・数字が足りているかを見直す |
 | 止まったとき | `loopctl status` の「あなたの対応待ち」に、止まった訳と、人が打つコマンド（答え・もう一度・やめる・再開）が出る | push・PR の操作が確認で止まるなら、フックが効いていないか、操作がフックの許す条件（作業してよいディレクトリ・ブランチの接頭辞・`origin`・連結なし。下の「安全のための決まりと止め方」）を外れている。外れた理由と直し方は、フックが追加の文脈としてエージェントに渡す。フックが効いていないときは、手順2の設定を見直し、エージェント CLI にフックの設定を読み込み直させる |
 
-### 5. 定時実行に載せる
+### 5. 無人で回し続ける
 
-1周目のすべてのテーマが閉じた状態（マージ待ち・完了・打ち切り・見送りのどれか）になってから、定時実行に登録する。登録の操作は、使うエージェント CLI の定時実行か OS のスケジューラによって異なる。ランナーを OS（launchd）に登録する口もある（`loopctl runner service <plist｜install｜uninstall> --config <config> [--bin <loopctl>]`。`--bin` は版つきでない場所の実行ファイル。Homebrew で入れた `loopctl` は、上げても場所が変わらないので省いてよい。入れるのは人が1回だけ流す）。落ちても OS が起こし直す。版を上げるときは、ランナーが切れ目で自分を終える（終了コード 75。0 でない終わりだけが起こし直される）。
+1周目の結果を確かめたら、端末を閉じても動く形で起こす。どれか1つを選ぶ。手で回している間は、ほかの形で起こさない。
+
+| 形 | すること |
+|---|---|
+| Mac に任せる（落ちても起こし直す） | `loopctl runner service install`。外すときは `loopctl runner service uninstall` |
+| 端末から切り離す | `nohup loopctl runner > runner.out 2>&1 &`。ランナーや PC が落ちたら、同じコマンドで起こし直す。止まったステップから続く |
+| 決まった時刻に起こす | 使うエージェント CLI の定時実行か、OS のスケジューラに `loopctl runner --config <config>` を登録する。1周目のすべてのテーマが閉じた状態（マージ待ち・完了・打ち切り・見送りのどれか）になってからにする |
+
+- 止めるのは `loopctl runner instruct halt`、再開は `loopctl runner resume`。
+- Mac で夜通し回すときは、スリープの間は進まないので、`caffeinate -i -s` を起こしておく。
+- Mac への登録は、いまの `loopctl` の場所を覚える。npm で上げても場所は変わらないので、登録し直さなくてよい。Node の版を替えて入れ直したときは、登録し直す。別の場所の実行ファイルを使うなら `--bin <loopctl>`（版つきでない場所）を足す。中身だけを見るのは `loopctl runner service plist`。
+- 版を上げると、ランナーは切れ目で自分を終える（終了コード 75。0 でない終わりだけが起こし直される）。
+
+定時実行に登録するときに決めること:
 
 | 決めること | 中身 |
 |---|---|
 | 起動する場所 | `<project-dir>`（フックが効く場所） |
-| 起動するコマンド | 手順4と同じ `loopctl runner --config <config>`（登録し直すときも同じ）。ループのロックで1つに保たれるので、動いている間の二重の起動は終了コード 20 で何もしない |
+| 起動するコマンド | `loopctl runner --config <config>`（登録し直すときも同じ）。ループのロックで1つに保たれるので、動いている間の二重の起動は終了コード 20 で何もしない |
 | 問いと予期せぬ停止の通知（任意） | `config.yaml` の `harness.question-notify.command`。下の「問いと予期せぬ停止の通知」 |
 
 重い検査（`<check-command>`・`<build-command>`・`pre-pr-check-command`・基本の検証）は、エンジンが回す。検査の決め方は下の表。手で回している間は、定時の起動を登録しない（登録してあれば外す。定時の起動が毎回 20 で何もしなくなる）。
 
+### ほかの入れ方
+
+| やりたいこと | すること |
+|---|---|
+| 1つの工程だけ使う（例: 設計書をレビューさせる） | スキルを1つだけ入れる: `npx skills add sogengineer/improvement-loop-skills --skill design-review`。`skills/<name>/` のフォルダを、プロジェクトの `.claude/skills/` へ写しても動く。使い方は、そのスキルの `SKILL.md`。ループを回すには、スキルが全部要る |
+| npm を使わずに入れる | Go の toolchain で、[ソースから組む](../../../plugins/improvement-loop-guards/bin/README.md#ソースから組む)。組んだ `loopctl` でも `loopctl init` は動く |
+| 設定を手で書く | `config.example.yaml` を任意の場所（例: `<reports-dir>` と同じフォルダ）に写し、「一度だけ決める値」の表で「書き換え」が「必ず」の行を埋めて、`loopctl runner --config <config>` で回す。`reports-dir` のフォルダは先に作る。決まりのファイルは手順3の元を写し、場所を絶対パスで書く |
+
 ### Loop Board を起こす（任意）
 
-進み具合を見て、答え・指示・再開を送る画面。`loopctl start` の後なら、いつ起こしてもよい。Mac のアプリで開くときは [アプリの README](../../../apps/desktop/README.md) を見る。下はブラウザで見るときの起こし方。
+進み具合を見て、答え・指示・再開を送る画面。ループを始めた後なら、いつ起こしてもよい。Mac のアプリで開くときは [アプリの README](../../../apps/desktop/README.md) を見る。下はブラウザで見るときの起こし方。
 
 ```text
 loopctl board --config /path/to/config.yaml
@@ -215,7 +269,7 @@ loopctl board --loops /path/to/agent-reports
 | 検査のステップ（表がある） | 表から差分で選んだ検査 | 選んだ検査の id を並べた名 |
 | 検査のステップ（表が無い） | `<check-command>`、続けて `<build-command>`（書いたときだけ） | `check-command`・`build-command` |
 | PR を押し上げる前 | `pre-pr-check-command`（書いたときだけ）。同じ木で通っていれば回さない。落ちたら PR を出さず、直しの実装へ戻す | `pre-pr-check-command` |
-| 周の始めと、スライスの実装の前 | `harness.baseline-check` が真（既定）なら、`<main-branch>` の中身を展開して `<check-command>` を回す（同じ `<main-branch>` の木で通っていれば回さない）。落ちたら人に問う（もう一度回す・飛ばして進める）。依存の入らない展開で必ず落ちる対象は `false` にする | `baseline-check` |
+| 周の始めと、スライスの実装の前 | `harness.baseline-check` が真（既定）なら、`<main-branch>` の中身を展開して `<check-command>` を回す（同じ `<main-branch>` の木で通っていれば回さない）。落ちたら人に問う（もう一度回す・飛ばして進める）。依存の入らない展開で必ず落ちる対象は `false` にする（`loopctl init` は、準備のコマンドがあれば `false` と書く） | `baseline-check` |
 
 Go のエンジンは、ステップに関係する設定（製品・誰の困りごとか・事業の核・吟味の軸・法務の観点・市場の情報・観察の取り方・候補を探す範囲・作業の指示・決定の記録・要件を置くフォルダ・コメントと画面の決まり・テストと検査とビルドのコマンド・動かし方）を、依頼文の「読むもの」に入れる。モデル（`roles`）を `--model` で足すのは、名が `claude` で始まるか `harness.runner.claude-compatible` にある実行ファイルだけで、独立レビューの代わりの席は `harness.runner.by-role` の `second-opinion-fallback` のコマンドで起こす。
 
@@ -237,19 +291,19 @@ Go のエンジンは、ステップに関係する設定（製品・誰の困�
 
 版ごとの変更の知らせは [CHANGELOG](../../../CHANGELOG.md) にある。ここには、更新のたびに守る手順と、古い記録・設定を今のエンジンがどう扱うかだけを書く。
 
-更新は `brew upgrade improvement-loop && loopctl-setup` で行う。`loopctl-setup` は、ランナーが動いていれば何も変えずに止まる。スキル集のガードと `loopctl` の版が合わないときも、プラグインと `loopctl` を変えずに止まり、直し方を出す。
+更新は `npm install -g improvement-loop@latest && loopctl setup` で行う。`loopctl setup` は、ランナーが動いていれば何も変えずに止まる。スキル集のガードと `loopctl` の版が合わないときも、プラグインと `loopctl` を変えずに止まり、直し方を出す。
 
 - 更新は、途中のテーマが無い（終えたか、閉じてある）ときにする。動いているランナーは先に止める（`loopctl runner instruct --config <config> halt`、またはランナーのプロセスへ SIGTERM）。起動の文や OS への登録（`loopctl runner service`）が版つきの場所を指しているときは、新しい版の `loopctl` の場所に直してから起こす。
 - ランナーは、記録の形の版を固定して動く。別の形の版の記録は読まず、その版の実行ファイルへ入れ替わるか待つ。形の版1の記録のループは、版1の実行ファイルで終える。
 - 自分より新しい版のエンジンが書いたループは、古いエンジンは続けない。上げた後に古い版へ戻さない。
-- 終わったループは再開しない。次のループは新しい `reports-dir` で `loopctl start` する。
+- 終わったループは再開しない。次のループは `loopctl init` で作る。
 - 1.15.24 から、全体の検査（check・build）はエンジンが回す。エージェントの依頼文は、触った所に関係するテストだけを回させる。設定の項目は増えない。
 - ガードのフックは、ランナーが起動のたびに入れる（手順2）。前の手順で `--scope project` で入れ、`.claude/settings.json` に env を書いてあっても害は無い。上げた後の最初の起動で、食い違って足さなかった項目が出たら、人が設定を直してから起こし直す。
-- 対象のリポジトリに入っているガードは、上げるまで前の版のまま動く。ガードの版が変わったとき（`loopctl-setup` が知らせる）は、そのリポジトリの本体のチェックアウトで `claude plugin update improvement-loop-guards@improvement-loop-skills --scope local` を流す。
+- 対象のリポジトリに入っているガードは、上げるまで前の版のまま動く。ガードの版が変わったとき（`loopctl setup` が知らせる）は、そのリポジトリの本体のチェックアウトで `claude plugin update improvement-loop-guards@improvement-loop-skills --scope local` を流す。
 
 ## 更新したとき
 
-プラグインを上げたら、プロジェクトに写したコメントの決まり（手順3の `comment-policy-file`）を、`implement-with-evidence` スキルの `references/comment-policy.md` で置き直す。古い写しのままだと、実装の依頼文が古い決まりを読ませる。
+プラグインを上げたら、コメントの決まりの写し（手順3の `comment-policy-file`）を新しくする。`loopctl init` が置いた物なら、書き換えていないことを確かめて消せば、次の `loopctl init` が新しい物を置く。自分で写した物は、`implement-with-evidence` スキルの `references/comment-policy.md` で置き直す。古い写しのままだと、実装の依頼文が古い決まりを読ませる。
 
 ## 回し始めた後に人がすること
 
@@ -257,7 +311,7 @@ Go のエンジンは、ステップに関係する設定（製品・誰の困�
 
 | すること | 見る場所 |
 |---|---|
-| 要求を置く。1要求1ファイルで、自由な文でよい（1つのファイルに複数の要求が混ざっていても、要求ごとに分けて扱われる）。誰が・どの場面で・何に困っているか、どうなってほしいかを書くと、置かれる仮定が減る。次の周が拾い、要求の採否から要件・設計・実装・PR まで進める。置いたファイルは書き換えられない。出し直すときは、新しい名前のファイルで置く | 要求の受け箱（`<requests-dir>`。空なら `<reports-dir>/requests/`） |
+| 要求を置く。1要求1ファイルで、自由な文でよい（1つのファイルに複数の要求が混ざっていても、要求ごとに分けて扱われる）。誰が・どの場面で・何に困っているか、どうなってほしいかを書くと、置かれる仮定が減る。次の周が拾い、要求の採否から要件・設計・実装・PR まで進める。置いたファイルは書き換えられない。出し直すときは、新しい名前のファイルで置く | 対象のリポジトリで `loopctl request "<困りごと>"`。Loop Board の画面からも置ける。ファイルで置くなら、要求の受け箱（`<requests-dir>`。空なら `<reports-dir>/requests/`） |
 | 仮定を確かめる。無人の周は、人の要求の曖昧な点に仮定を置いて進める。仮定が違っていれば、PR をマージせずにコメントするか、直した要求を置く | PR の本文と、要件定義書の「置いた仮定」 |
 | 出てきた PR とエビデンスを見て、マージするかを決める | 各 PR |
 | 人の答え待ちの問いに答える。問いは前提・選択肢・推す案と、推す理由つき | Loop Board の画面で答える。端末なら、`loopctl status` の「あなたの対応待ち」に打つコマンドが出る。答えは `loopctl answer --config <config> --lane <レーン> --question <問い> --choice <選択肢> [--text <文>]` |
@@ -339,5 +393,5 @@ Go のエンジンは、ステップに関係する設定（製品・誰の困�
 | `<themes-per-round>` | 採用枠。1周のテーマ数の上限（テーマごとに PR を分ける。要求でなくテーマの数で数え、同じテーマにまとめた要求は1つと数える）。吟味を通った要求が足りなければ、満たない数のまま進む | 例のままでよい |
 | `<refactor-quota>` | リファクタリング系（利用者から見た挙動が変わらない変更）の採用枠。直近 `window` 本の PR のうち `max` 本まで（上限）。直近 `window` 本に `min` 本未満なら、その周のテーマの1つをリファクタにする（目安。PR が `window` 本に満たない間は数えない）。`window`・`max`・`min` はこの値の中のキー（例: `{window: 10, max: 1, min: 1}` は、PR 10本に1本） | 例のままでよい |
 | `<auto-merge>` | true のときだけ、ガードのフックの環境変数 `LOOP_ALLOW_MERGE` が `1` になり、`gh pr merge` の確認を省く（マージするのは、条件を満たしたときだけ） | 例のままでよい（例は false） |
-| `<discussion-issues>` | true のときだけ、ガードのフックの環境変数 `LOOP_ALLOW_ISSUES` が `1` になり、`gh issue` の操作の確認を省く。エンジンは要求ごとの Issue を立てない（手順1の6） | 例のままでよい（例は false） |
+| `<discussion-issues>` | true のときだけ、ガードのフックの環境変数 `LOOP_ALLOW_ISSUES` が `1` になり、`gh issue` の操作の確認を省く。エンジンは要求ごとの Issue を立てない（手順1の「作った設定を見直す」） | 例のままでよい（例は false） |
 | `<user-persona>` | 誰の困りごとか。設計書の「目的」と PR 本文の「誰の困りごとか」を、この目線で書く（例: 利用者とその家族、管理者） | 合わなければ |
