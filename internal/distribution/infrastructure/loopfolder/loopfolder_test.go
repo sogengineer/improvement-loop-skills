@@ -176,6 +176,30 @@ func TestInheritingKeepsCommentsAndOtherKeysAndSwapsTheFolder(t *testing.T) {
 	}
 }
 
+func TestRulesRemovedAfterTheFirstInitArePlacedAgain(t *testing.T) {
+	f, home, project := newFolder(t)
+	first := newPlan(t, f, project)
+	create(t, f, first)
+	comments := filepath.Join(home, "agent-reports", "app-rules", "comment-policy.md")
+	screens := filepath.Join(home, "agent-reports", "app-rules", "ui-design-principles.md")
+	original := read(t, comments)
+	if err := os.Remove(comments); err != nil {
+		t.Fatal(err)
+	}
+	write(t, screens, "直した原則")
+	prev, _, err := f.Previous(first.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev.Started = true
+	next := newPlan(t, f, project)
+	next.Previous = &prev
+	create(t, f, next)
+	if next.Config == first.Config || read(t, comments) != original || read(t, screens) != "直した原則" {
+		t.Fatalf("消した決まりを置き直さないか、直した決まりを書き換えた: %q %q", read(t, comments), read(t, screens))
+	}
+}
+
 func TestAnUnstartedPreviousLoopKeepsItsFolder(t *testing.T) {
 	f, home, project := newFolder(t)
 	config, body := previousConfig(home, project)

@@ -56,7 +56,7 @@ func (f folder) Draft(p application.Plan) (application.Draft, error) {
 	draft := application.Draft{Config: p.Config, Reports: p.Reports, Rules: map[string]string{}}
 	var err error
 	if p.Previous == nil {
-		draft.Text, err = f.fresh(p, draft.Rules)
+		draft.Text, err = f.fresh(p)
 	} else {
 		draft.Text, err = inherited(p)
 	}
@@ -73,40 +73,44 @@ func (f folder) Draft(p application.Plan) (application.Draft, error) {
 	if len(problems) > 0 {
 		return application.Draft{}, fmt.Errorf("%w\n%s", errRefusedByGuards, strings.Join(problems, "\n"))
 	}
+	for key, from := range map[string]string{"comment-policy-file": f.names.Comments, "ui-principles-file": f.names.Screens} {
+		placed := f.placedRule(p.Repo, from)
+		if valueText(values, key) != placed || exists(placed) {
+			continue
+		}
+		body, err := fs.ReadFile(f.rules, from)
+		if err != nil {
+			return application.Draft{}, fmt.Errorf("決まりのファイルの元を読めない: %w", err)
+		}
+		draft.Rules[placed] = string(body)
+		if from == f.names.Screens {
+			draft.Rules[placed] = withoutExceptions(string(body))
+		}
+	}
 	return draft, nil
 }
 
-func (f folder) fresh(p application.Plan, rules map[string]string) (string, error) {
+func (f folder) placedRule(repo, from string) string {
+	return filepath.Join(f.home, reportsDir, repoName(repo)+"-rules", filepath.Base(from))
+}
+
+func (f folder) ruleFile(p application.Plan, from string) string {
+	if own := filepath.Join(p.Project, ".claude", filepath.Base(from)); exists(own) {
+		return own
+	}
+	return f.placedRule(p.Repo, from)
+}
+
+func (f folder) fresh(p application.Plan) (string, error) {
 	name := repoName(p.Repo)
 	s := sheet{Repo: p.Repo, ProjectDir: p.Project, MainBranch: p.MainBranch, Summary: strings.Join(strings.Fields(p.Summary), " "),
 		ReportsDir: p.Reports, Worktrees: filepath.Join(f.home, "agent-worktrees"), Prefix: name + "-",
-		Prepare: p.Prepare.Line(), Check: p.Check.Line(), Build: p.Build.Line(), Review: p.Review, Rounds: p.Rounds, Themes: p.Themes}
+		Prepare: p.Prepare.Line(), Check: p.Check.Line(), Build: p.Build.Line(), Review: p.Review, Rounds: p.Rounds, Themes: p.Themes,
+		CommentRule: f.ruleFile(p, f.names.Comments), UIRules: f.ruleFile(p, f.names.Screens)}
 	for _, agents := range []string{"AGENTS.md", "CLAUDE.md"} {
 		if exists(filepath.Join(p.Project, agents)) {
 			s.AgentsFile = agents
 			break
-		}
-	}
-	for _, rule := range []struct {
-		to   *string
-		from string
-	}{{&s.CommentRule, f.names.Comments}, {&s.UIRules, f.names.Screens}} {
-		base := filepath.Base(rule.from)
-		*rule.to = filepath.Join(p.Project, ".claude", base)
-		if exists(*rule.to) {
-			continue
-		}
-		*rule.to = filepath.Join(f.home, reportsDir, name+"-rules", base)
-		if exists(*rule.to) {
-			continue
-		}
-		body, err := fs.ReadFile(f.rules, rule.from)
-		if err != nil {
-			return "", fmt.Errorf("決まりのファイルの元を読めない: %w", err)
-		}
-		rules[*rule.to] = string(body)
-		if rule.from == f.names.Screens {
-			rules[*rule.to] = withoutExceptions(string(body))
 		}
 	}
 	// WHY: main の確かめは依存の無い一時のフォルダで回るので、準備が要るリポジトリでは必ず落ちる
