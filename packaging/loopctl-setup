@@ -1,6 +1,6 @@
 #!/bin/sh
 # brew で取ってきた改善ループを、Claude Code と自分のホームに仕上げる。入れた後と、上げた後に毎回流す。
-# 使い方: loopctl-setup（引数なし）
+# 使い方: loopctl-setup [--check]（--check は何も変えず、仕上げが済んでいれば 0、要るなら 3 で終わる）
 # 置くもの: Claude Code のスキル集のプラグイン、フックが呼ぶ loopctl、Mac なら ~/Applications の Loop Board。
 set -eu
 
@@ -12,7 +12,10 @@ pick() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 
 # WHY: claude が標準入力を読みにいくと、返事を待ったまま止まる
 cc() { claude "$@" </dev/null || fail "claude $* が失敗した。原因を直してから、もう一度 loopctl-setup を流す"; }
 
-[ $# -eq 0 ] || { echo "使い方: loopctl-setup（引数なし）" >&2; exit 2; }
+case "$*" in
+'' | --check) ;;
+*) echo "使い方: loopctl-setup [--check]" >&2; exit 2 ;;
+esac
 
 # WHY: brew は bin に symlink を張るので、本当の場所から辿らないとパッケージの中身が見つからない
 self=$(readlink -f "$0") || fail "自分の場所が分からない。brew reinstall improvement-loop を流す"
@@ -21,6 +24,15 @@ reinstall="brew reinstall improvement-loop を流してから、もう一度 loo
 [ -x "$root/bin/loopctl" ] || fail "$root/bin/loopctl が無い。$reinstall"
 version=$(cat "$root/libexec/version") || fail "$root/libexec/version を読めない。$reinstall"
 guards_version=$(cat "$root/libexec/guards-version") || fail "$root/libexec/guards-version を読めない。$reinstall"
+# WHY: bin/install はソースと Go が要るので流用しない。置く場所はそろえる
+home=${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}
+dest=$home/$guards_version
+copy=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills
+if [ "$*" = --check ]; then
+	# WHY: 写しの版の違いまで「要る」にすると、新しい版が出た後の loopctl init が、上げるまで通らない
+	if cmp -s "$root/bin/loopctl" "$dest/loopctl" && [ -f "$copy/.claude-plugin/plugin.json" ]; then exit 0; fi
+	exit 3
+fi
 # WHY: 判定できない loopctl を置くと、フックがすべての道具を断る。別の機械用の物も終了コード2を返すので、0を見る
 printf '{}' | "$root/bin/loopctl" hook pr-permission >/dev/null ||
 	fail "このパッケージの loopctl は、この機械で動かない。この機械用の Homebrew（Apple シリコンの Mac なら /opt/homebrew）で入れ直してから、もう一度 loopctl-setup を流す"
@@ -42,7 +54,6 @@ esac
 cc plugin marketplace add sogengineer/improvement-loop-skills
 cc plugin marketplace update improvement-loop-skills
 
-copy=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills
 copy_guards=$(pick "$copy/plugins/improvement-loop-guards/.claude-plugin/plugin.json")
 [ "$copy_guards" = "$guards_version" ] || fail "ガードの版が違う（このパッケージは ${guards_version}、Claude Code の写しは ${copy_guards:-読めない}）。brew upgrade improvement-loop の後に、もう一度 loopctl-setup を流す"
 
@@ -70,9 +81,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-# WHY: bin/install はソースと Go が要るので流用しない。置く場所はそろえる
-home=${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}
-dest=$home/$guards_version
 again="書き込めるかを確かめて、もう一度 loopctl-setup を流す"
 guards_changed=
 if [ ! -e "$dest/loopctl" ]; then
