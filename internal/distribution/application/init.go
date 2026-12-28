@@ -80,7 +80,7 @@ type Plan struct {
 type Draft struct {
 	Config, Reports, Text string
 	Rules                 map[string]string
-	Rewrites              bool
+	Rewrites              *Previous
 }
 
 type Initializer struct {

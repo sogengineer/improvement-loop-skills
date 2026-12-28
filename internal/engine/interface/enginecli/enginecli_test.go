@@ -12,6 +12,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
 
@@ -78,6 +79,28 @@ func TestALoopStoppedBetweenItsCopyAndItsRecordCanStartAgain(t *testing.T) {
 	}
 	if got, err := os.ReadFile(settings.Pinned(loop)); err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("途中の写しが残った %v %s", err, got)
+	}
+}
+
+func TestALoopThatAnotherRunnerIsStartingIsLeftAlone(t *testing.T) {
+	config, loop := writeConfig(t)
+	path := oslock.RunnerLock(loop)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	other, err := oslock.TryLock(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _, _ := call(t, start, "--config", config)
+	if _, err := os.Stat(settings.Pinned(loop)); code == exitOK || err == nil {
+		t.Fatalf("ほかのランナーが始めている間に、写しを書いた %d", code)
+	}
+	if err := other.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := call(t, start, "--config", config); code != exitOK {
+		t.Fatalf("ロックが外れた後も始められない %d %s", code, errOut)
 	}
 }
 

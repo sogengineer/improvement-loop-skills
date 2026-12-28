@@ -258,8 +258,35 @@ func TestALoopStartedWhileWaitingKeepsItsConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin(t, p.Reports)
-	if err := f.Write(draft); !errors.Is(err, errStarted) || read(t, config) != body {
+	if err := f.Write(draft); !errors.Is(err, errChanged) || read(t, config) != body {
 		t.Fatalf("始まったループの設定を書き換えた %v", err)
+	}
+}
+
+func TestAConfigChangedWhileWaitingIsNotOverwritten(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body)
+	draft, err := f.Draft(unstarted(t, f, config))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(body, "make check", "make all", 1)
+	write(t, config, changed)
+	if err := f.Write(draft); !errors.Is(err, errChanged) || read(t, config) != changed {
+		t.Fatalf("見せた後に直された設定を上書きした %v", err)
+	}
+}
+
+func TestRewritingLeavesTheFilesBesideTheConfigAlone(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body)
+	write(t, config+".tmp", "人が置いた物")
+	create(t, f, unstarted(t, f, config))
+	left, err := filepath.Glob(filepath.Join(filepath.Dir(config), "*config*"))
+	if err != nil || len(left) != 2 || read(t, config+".tmp") != "人が置いた物" {
+		t.Fatalf("隣のファイルを書き換えたか、一時のファイルを残した %v %v", left, err)
 	}
 }
 
@@ -286,21 +313,23 @@ func TestRewritingReplacesTheFileBehindTheLinkInOneStep(t *testing.T) {
 }
 
 func TestInheritingInAnotherCheckoutPointsAtThatCheckout(t *testing.T) {
-	f, home, project := newFolder(t)
-	config, body := previousConfig(home, project)
-	write(t, config, body+"agents-file: AGENTS.md\ncomment-policy-file: "+project+"/.claude/comment-policy.md\nui-principles-file: "+project+"-other/x.md\n")
-	prev, _, err := f.Previous(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := newPlan(t, f, "/moved/app")
-	p.Previous = &prev
-	create(t, f, p)
-	got := read(t, p.Config)
-	for _, want := range []string{"project-dir: /moved/app\n", "comment-policy-file: /moved/app/.claude/comment-policy.md\n",
-		"ui-principles-file: " + project + "-other/x.md\n", "agents-file: AGENTS.md\n"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("%q が無い:\n%s", want, got)
+	for _, spelled := range []string{"/old/app", "/old/app/", "/old/./app"} {
+		f, home, _ := newFolder(t)
+		config, body := previousConfig(home, spelled)
+		write(t, config, body+"agents-file: AGENTS.md\ncomment-policy-file: /old/app/.claude/comment-policy.md\nui-principles-file: /old/app-other/x.md\n")
+		prev, _, err := f.Previous(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := newPlan(t, f, "/moved/app")
+		p.Previous = &prev
+		create(t, f, p)
+		got := read(t, p.Config)
+		for _, want := range []string{"project-dir: /moved/app\n", "comment-policy-file: /moved/app/.claude/comment-policy.md\n",
+			"ui-principles-file: /old/app-other/x.md\n", "agents-file: AGENTS.md\n"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: %q が無い:\n%s", spelled, want, got)
+			}
 		}
 	}
 }

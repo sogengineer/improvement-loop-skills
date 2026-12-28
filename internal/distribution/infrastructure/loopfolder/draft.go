@@ -54,8 +54,10 @@ type sheetRunner struct {
 }
 
 func (f folder) Draft(p application.Plan) (application.Draft, error) {
-	draft := application.Draft{Config: p.Config, Reports: p.Reports, Rules: map[string]string{},
-		Rewrites: p.Previous != nil && p.Previous.Config == p.Config}
+	draft := application.Draft{Config: p.Config, Reports: p.Reports, Rules: map[string]string{}}
+	if p.Previous != nil && p.Previous.Config == p.Config {
+		draft.Rewrites = p.Previous
+	}
 	var err error
 	if p.Previous == nil {
 		draft.Text, err = f.fresh(p)
@@ -147,11 +149,14 @@ func inherited(p application.Plan) (string, error) {
 		return "", err
 	}
 	var changes [][2]string
-	from := filepath.Clean(prev.Project)
-	for key := range values {
-		if at := valueText(values, key); p.Project != prev.Project && inside(at, from) {
-			changes = append(changes, [2]string{key, p.Project + strings.TrimPrefix(at, from)})
+	if from := filepath.Clean(prev.Project); p.Project != prev.Project {
+		for key := range values {
+			if at := valueText(values, key); inside(at, from) {
+				changes = append(changes, [2]string{key, p.Project + strings.TrimPrefix(at, from)})
+			}
 		}
+		// WHY: 前の値に /./ などが混じると上の照らしから漏れ、前の本体を指したままになる
+		changes = append(changes, [2]string{"project-dir", p.Project})
 	}
 	if p.Config != prev.Config {
 		changes = append(changes, [2]string{"reports-dir", p.Reports})

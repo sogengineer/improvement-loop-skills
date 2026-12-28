@@ -17,7 +17,6 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
-	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/stepfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -29,7 +28,7 @@ const (
 
 var (
 	errTaken   = errors.New("別の loopctl init が、先に同じ番号のループを作った。もう一度 loopctl init を流す")
-	errStarted = errors.New("作っている間に、このループが始まった。もう一度 loopctl init を流すと、次のループを作る")
+	errChanged = errors.New("内容を見せた後に、このループの設定が変わったか、ループが始まった。もう一度 loopctl init を流す")
 )
 
 type folder struct {
@@ -110,12 +109,12 @@ func (f folder) Place(repo string) (string, string, error) {
 	return reports, filepath.Join(reports, configName), nil
 }
 
-// WHY: 返事と仕上げを待つ間に、別の init が同じ番号を使うことも、runner がこのループを始めることもある
+// WHY: 返事と仕上げを待つ間に、別の init が同じ番号を使うことも、設定が直されることも、ループが始まることもある
 func (f folder) claim(draft application.Draft) error {
-	if draft.Rewrites {
-		prev, _, err := f.Previous(draft.Config)
-		if err == nil && prev.Started {
-			return errStarted
+	if draft.Rewrites != nil {
+		now, _, err := f.Previous(draft.Config)
+		if err == nil && now != *draft.Rewrites {
+			return errChanged
 		}
 		return err
 	}
@@ -151,7 +150,7 @@ func (f folder) Write(draft application.Draft) error {
 	if err != nil {
 		config = draft.Config // WHY: 新しいループの設定はまだ無いので、リンクを辿れない
 	}
-	if err := stepfile.Replace(config, []byte(draft.Text)); err != nil {
+	if err := source.ReplaceFile(config, []byte(draft.Text)); err != nil {
 		return err
 	}
 	if _, err := settings.Read(draft.Config); err != nil {

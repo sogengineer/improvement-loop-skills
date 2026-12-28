@@ -365,9 +365,8 @@ func TestOnlyACallThatRunsTheRunnerStartsTheLoop(t *testing.T) {
 		if code != 0 || len(out) != len(args)+2 {
 			t.Fatalf("%q: %d %q %s", c.args, code, out, errOut)
 		}
-		_, err := os.Stat(settings.Pinned(filepath.Join(filepath.Dir(w.config(1)), "harness")))
-		if (err == nil) != c.starts {
-			t.Errorf("%q: 始めたか %v", c.args, err == nil)
+		if got := started(t, w.config(1)); got != c.starts {
+			t.Errorf("%q: 始めたか %v", c.args, got)
 		}
 		if said := strings.Contains(errOut, "ループを始めた"); said != (c.starts && !strings.Contains(c.args, "install")) {
 			t.Errorf("%q: 文 %q", c.args, errOut)

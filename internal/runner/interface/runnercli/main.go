@@ -120,12 +120,12 @@ func mainArgs(args []string) (string, options, error) {
 	opts, err := parse(args)
 	switch {
 	case err != nil:
-	case sub == "run" && len(opts.rest) > 0:
-		err = fmt.Errorf("loopctl runner に %s は無い", opts.rest[0])
 	case sub == "instruct":
 		_, _, err = instruction(opts)
 	case sub == "service":
 		err = serviceAction(opts)
+	case len(opts.rest) > 0:
+		err = fmt.Errorf("loopctl runner に %s は無い", opts.rest[0])
 	}
 	return sub, opts, err
 }

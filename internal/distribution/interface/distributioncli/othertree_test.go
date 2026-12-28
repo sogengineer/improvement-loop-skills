@@ -3,11 +3,11 @@
 package distributioncli
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
 
 func (w machine) gitConfig() string {
@@ -28,8 +28,11 @@ func started(t *testing.T, config string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = os.Stat(settings.Record(s.Loop))
-	return err == nil
+	entries, err := recordfile.NewRecordReader(settings.Record(s.Loop)).Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries) > 0
 }
 
 func TestAValueThatLooksLikeAConfigStartsNothing(t *testing.T) {

@@ -175,24 +175,24 @@ func editUserConfig(change func(map[string]json.RawMessage) error) error {
 	if err := encoder.Encode(fields); err != nil {
 		return fmt.Errorf("利用者の設定を組み立てられない: %w", err)
 	}
-	return replaceUserConfig(path, out.Bytes())
+	return ReplaceFile(path, out.Bytes())
 }
 
 // WHY: 上書きの途中で止まると、設定が欠けたまま残る。CreateTemp の許可は 0600
-func replaceUserConfig(path string, body []byte) error {
-	work, err := os.CreateTemp(filepath.Dir(path), "board-*.json")
+func ReplaceFile(path string, body []byte) error {
+	work, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
-		return fmt.Errorf("利用者の設定を書けない: %w", err)
+		return fmt.Errorf("%s を書けない: %w", path, err)
 	}
 	defer func() {
 		_ = os.Remove(work.Name()) // WHY: 置き換えた後は無い。残っても次の書き込みは別の名を使う
 	}()
 	_, wrote := work.Write(body)
 	if err := errors.Join(wrote, work.Sync(), work.Close()); err != nil {
-		return fmt.Errorf("利用者の設定を書けない: %w", err)
+		return fmt.Errorf("%s を書けない: %w", path, err)
 	}
 	if err := os.Rename(work.Name(), path); err != nil {
-		return fmt.Errorf("利用者の設定を置き換えられない: %w", err)
+		return fmt.Errorf("%s を置き換えられない: %w", path, err)
 	}
 	return nil
 }
