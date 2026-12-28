@@ -1,0 +1,46 @@
+{
+  "mutants": [
+    {
+      "id": "P-STEER-01",
+      "file": "internal/engine/domain/progress/fold.go",
+      "find": "t.heard, t.reviewBacks, t.passed = t.taken, 0, map[domain.StepID]bool{}",
+      "replace": "t.heard, t.reviewBacks, t.passed = t.steers, 0, map[domain.StepID]bool{}"
+    },
+    {
+      "id": "P-STEER-02",
+      "file": "internal/engine/domain/progress/fold.go",
+      "find": "t.heard, t.reviewBacks, t.passed = t.taken, 0, map[domain.StepID]bool{}",
+      "replace": "t.reviewBacks, t.passed = 0, map[domain.StepID]bool{}"
+    },
+    {
+      "id": "P-STEER-02",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "|| slice == \"\" && t.Steered()",
+      "replace": "|| t.Steered()"
+    },
+    {
+      "id": "P-STEER-03",
+      "file": "internal/engine/domain/progress/fold.go",
+      "find": "\t\t\tt.fix = \"\"\n",
+      "replace": "\t\t\tt.fix, t.passed = \"\", map[domain.StepID]bool{}\n"
+    },
+    {
+      "id": "P-STEER-04",
+      "file": "internal/record/domain/lane.go",
+      "find": "if l.steered && e.Run().Step() == StepPublish {",
+      "replace": "if l.steered && e.Run().Step() == StepPublish && l.open {"
+    },
+    {
+      "id": "P-STEER-05",
+      "file": "internal/engine/domain/progress/progress.go",
+      "find": "for n := 1; n <= t.heard; n++ {",
+      "replace": "for n := 1; n < t.heard; n++ {"
+    },
+    {
+      "id": "P-STEER-05",
+      "file": "internal/engine/domain/progress/fold.go",
+      "find": "t.designed, t.heard = true, t.taken",
+      "replace": "t.designed, t.heard = true, t.steers"
+    }
+  ]
+}

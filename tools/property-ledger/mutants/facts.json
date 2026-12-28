@@ -1,0 +1,16 @@
+{
+  "mutants": [
+    {
+      "id": "P-FACTS-01",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "return redo(\"引用のずれた前提がある\")",
+      "replace": "return verdictOf(domain.GateAbandon, \"引用\")"
+    },
+    {
+      "id": "P-FACTS-01",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "if m == missPurpose && t.Human() {",
+      "replace": "if m == missPurpose && !t.Human() {"
+    }
+  ]
+}

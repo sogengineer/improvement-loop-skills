@@ -1,0 +1,34 @@
+{
+  "mutants": [
+    {
+      "id": "P-FIXGUARD-01",
+      "file": "internal/engine/application/wrap/guard.go",
+      "find": "\tif before[0].passed {",
+      "replace": "\tif false {"
+    },
+    {
+      "id": "P-FIXGUARD-02",
+      "file": "internal/engine/application/wrap/guard.go",
+      "find": "if f.Severity == guardHigh {",
+      "replace": "if f.Severity != \"\" {"
+    },
+    {
+      "id": "P-FIXGUARD-03",
+      "file": "internal/engine/application/wrap/guard.go",
+      "find": "if r.Lint != nil {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-FIXGUARD-04",
+      "file": "internal/engine/infrastructure/check/guard.go",
+      "find": "\tif strings.Contains(out, mark) && (",
+      "replace": "\tif true && ("
+    },
+    {
+      "id": "P-FIXGUARD-05",
+      "file": "internal/engine/infrastructure/check/guard.go",
+      "find": "(code == nil || slices.ContainsFunc(code,",
+      "replace": "(true || slices.ContainsFunc(code,"
+    }
+  ]
+}

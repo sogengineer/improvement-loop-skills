@@ -1,0 +1,48 @@
+{
+  "properties": [
+    {
+      "id": "P-METRIC-01",
+      "claim": "ランナーのログ・エージェントの会話の記録・PR・数えるテーマ・実行の会話の記録のどれかが欠けると、その元から作る値は「取れない」か「段階1で出す」になり、値を持たない（0 と書かない）。会話の記録の無いエージェントの実行は、欠けの数にちょうど数える",
+      "kind": "core",
+      "test": "internal/engine/domain/metrics/ledger_figure_property_test.go::TestLedgerPMetric01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/metrics/metrics.go"
+      ],
+      "origin": "分母が0の割合や読めなかったトークンを 0 と書くと、欠けた記録の周が「止まらずに 0 分で 0 トークン」に見え、作り直しの効き目を測り違える"
+    },
+    {
+      "id": "P-METRIC-02",
+      "claim": "同じ記録からは、何度作っても、ランナーのログと会話の記録を読んだ並びを変えても、字の同じ表が出る",
+      "kind": "core",
+      "test": "internal/engine/domain/metrics/ledger_figure_property_test.go::TestLedgerPMetric02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/metrics/metrics.go"
+      ],
+      "origin": "読んだ順や集合の並びで表の行の順が変わると、前の周との差が並びの違いだけで出て、段階ごとの比べが読めなくなる"
+    },
+    {
+      "id": "P-METRIC-05",
+      "claim": "PR の前に、そのテーマに結んだ問い（target の周とテーマ、無ければ run_id の実行）・人の再開の頼み・そのレーンへの人の指示・人の指示を受けた予期せぬ停止のどれかがあれば、そのテーマは人が触ったに数え、どれも無ければ数えない",
+      "kind": "core",
+      "test": "internal/engine/domain/metrics/ledger_figure_property_test.go::TestLedgerPMetric05",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/metrics/metrics.go"
+      ],
+      "origin": "問いを直前の停止の時刻で結ぶと、出し直した問いや別のテーマの停止の後の問いを取り違え、N1 が人の手を借りたテーマを「触らずに PR」と数える"
+    },
+    {
+      "id": "P-METRIC-10",
+      "claim": "問いの答えは、人（actor が human）の human_response だけを数える。答えた問いの数・答えの数・答え待ちの時間は、人の答えだけから決まり、人でない human_response では問いを答えたことにしない",
+      "kind": "core",
+      "test": "internal/engine/domain/metrics/ledger_figure_property_test.go::TestLedgerPMetric10",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/metrics/metrics.go"
+      ],
+      "origin": "人でない human_response を答えに数えると、人が答えていない問いの答え待ちが短く見え、人の手の数（N9）も多く読む"
+    }
+  ]
+}

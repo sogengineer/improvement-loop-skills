@@ -1,0 +1,6 @@
+language js
+
+JsxAttribute(name=$name) as $hit where {
+  $name <: r"data-light",
+  register_diagnostic(span=$hit, message="回る光（data-light）を出すのは src/interface/parts/SpinLight.tsx だけ（ST3）。光らせるかは lit の props で受ける。部品ごとに光を付けると画面に2つ以上になるため", severity="error")
+}

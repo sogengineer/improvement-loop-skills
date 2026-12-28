@@ -1,0 +1,7 @@
+packages:
+  - "."
+minimumReleaseAge: 10080
+allowBuilds:
+  "@astryxdesign/cli": false
+  "@astryxdesign/core": false
+  esbuild: false

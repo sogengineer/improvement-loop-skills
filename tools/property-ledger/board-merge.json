@@ -1,0 +1,119 @@
+{
+  "properties": [
+    {
+      "id": "P-BRD-01",
+      "claim": "状態表のどれかの行に当たる PR を持つ要求にはマージの命令を1回も送らず、当たらない要求には見たコミットを名指して PR ごとに1回だけ送る",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd01",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/domain/pulls/judge.go",
+        "internal/board/application/pullflow/facts.go",
+        "internal/board/application/pullflow/merge.go"
+      ],
+      "origin": "状態表の行を落とすか2本目の PR を確かめる前に送ると、止まるはずの変更が main に入る"
+    },
+    {
+      "id": "P-BRD-02",
+      "claim": "Approve が効くのは先頭が同じか空でない指紋が同じときだけで、記録で最後が取り消しなら効かない",
+      "kind": "core",
+      "test": "internal/board/domain/pulls/ledger_property_test.go::TestLedgerPBrd02",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/domain/pulls/approval.go"
+      ],
+      "origin": "指紋を比べないか空の指紋を同じと数えると、人が見ていない中身に Approve が効く"
+    },
+    {
+      "id": "P-BRD-03",
+      "claim": "本人確認をやめた組は GitHub の口を1回も呼ばず、まとめてマージの結果は要求1つにつきちょうど1つになる",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd03",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/application/pullflow/merge.go"
+      ],
+      "origin": "本人確認の返りを捨てると、人がやめた後にマージが進む"
+    },
+    {
+      "id": "P-BRD-04",
+      "claim": "取り込む先が替わった PR には、先頭が同じでも、空でない指紋が同じときだけ Approve が効く",
+      "kind": "core",
+      "test": "internal/board/domain/pulls/ledger_property_test.go::TestLedgerPBrd04",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/domain/pulls/approval.go"
+      ],
+      "origin": "先頭だけで効かせると、取り込む先を替えて増えた変更が、人が見ないまま main に入る"
+    },
+    {
+      "id": "P-BRD-05",
+      "claim": "取り消しで終わる記録では Approve が効かず、指紋が空の Approve は先頭が替わった時点で外れる",
+      "kind": "core",
+      "test": "internal/board/domain/pulls/ledger_property_test.go::TestLedgerPBrd05",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/domain/pulls/approval.go"
+      ],
+      "origin": "取り消しを読み飛ばすか空の指紋どうしを同じと数えると、人が認めていない中身がマージされる"
+    },
+    {
+      "id": "P-BRD-06",
+      "claim": "取り込む先がマージキューを使う PR を1つでも持つ要求には、マージの命令を1回も送らない",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd06",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/domain/pulls/judge.go",
+        "internal/board/application/pullflow/facts.go"
+      ],
+      "origin": "そのまま送ると gh が自動マージを有効にし、確かめた後に足された中身まで main に入る"
+    },
+    {
+      "id": "P-BRD-07",
+      "claim": "結果の語は後から入る分まで含めて入ったかどうかと合い、確かめられない PR の後には命令を送らない",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd07",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/application/pullflow/merge.go"
+      ],
+      "origin": "時間切れを断られたと読むと、後から入る PR を入っていないと知らせて次を送る"
+    },
+    {
+      "id": "P-BRD-08",
+      "claim": "受け付けた必須への切り替えと取り消しは入る時に効き、断った操作は何も変えない（結果が unsure の PR と取り込み先が替わった PR を除く）",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd08",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/application/pullflow/act.go",
+        "internal/board/application/pullflow/facts.go",
+        "internal/board/application/pullflow/merge.go"
+      ],
+      "origin": "送る直前に読み直さないか読み直した後に断り始めると、記録した切り替えが効かないまま入る"
+    },
+    {
+      "id": "P-BRD-09",
+      "claim": "merged の PR は見た取り込み先に、elsewhere の PR は違う取り込み先に入っている",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd09",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/application/pullflow/merge.go"
+      ],
+      "origin": "入った先を比べないと、別のブランチに入ったことに人が気づけない"
+    },
+    {
+      "id": "P-BRD-10",
+      "claim": "コンフリクトの計算を待つ間に検査が落ちるかやり直しになった PR には、命令を送らない",
+      "kind": "core",
+      "test": "internal/board/application/pullflow/ledger_property_test.go::TestLedgerPBrd10",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/application/pullflow/facts.go"
+      ],
+      "origin": "待つ前の合格のまま送ると、落ちた検査の PR が main に入る"
+    }
+  ]
+}

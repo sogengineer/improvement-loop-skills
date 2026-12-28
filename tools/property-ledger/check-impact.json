@@ -1,0 +1,38 @@
+{
+  "properties": [
+    {
+      "id": "P-IMPACT-01",
+      "claim": "差分のどのファイルの並びでも、影響分析の表の検査は、消していないファイルのうち、表の組を上から見て最初に当たる組がどの組でもない（UNMATCHED）か表に無い画面のファイルの受け皿（BALL）のファイルをちょうど名指しし（消したファイルは名指さない。選び方がすべて回す組を当てるので漏れない）、そのファイルが1つでもあれば検査 IA が選ばれる",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPImpact01",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/format.go",
+        "internal/devtools/checkplan/select.go"
+      ],
+      "origin": "表に行の無いファイルが差分にあると、前は黙ってすべての検査を回し、1回の検査が30分を超えた。行を足し忘れたことにも気づけなかった（段階2の影響分析の表）"
+    },
+    {
+      "id": "P-IMPACT-02",
+      "claim": "差分のどのファイルの並びでも、選んだ検査は、差分が1件以上なら IA・QF を先頭に持ち、各ファイルの最初に当たる組の行の検査（if_any つきは差分のどれかが当たるとき、すべて回す組はすべて）と、差分が当たる引き金の検査を、覆う検査が選ばれた分を除いて1つも漏らさず、差分が0件なら IA・QF を選ばない",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPImpact02",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/select.go"
+      ],
+      "origin": "差分から検査を選ぶ形では、選び漏れがあると守りが黙って縮む。速くするために表を絞るほど、漏れを機械で止める要がある（段階2の影響分析の表）"
+    },
+    {
+      "id": "P-IMPACT-03",
+      "claim": "不安定なテストの隔離の記録は、件数が上限の内で、どの記載も隔離から上限の日数の内で、同じテストが重ならないときだけ通り、隔離を足した後の記録は必ず通り、足すと上限を超えるか今の記録が通らないときは足さない",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPImpact03",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/quarantine.go"
+      ],
+      "origin": "隔離に上限が無いと、隔離が増えるほど検査が守る範囲が黙って縮む（段階2の不安定なテストの隔離。上限は仮に5件・14日）"
+    }
+  ]
+}

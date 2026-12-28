@@ -1,0 +1,2 @@
+merge-base を取れない（base=nonexistent）
+[exit 1]

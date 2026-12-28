@@ -1,0 +1,217 @@
+.lb-steer-head {
+  gap: var(--spacing-1-5) var(--spacing-2);
+}
+
+.lb-steer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lb-screen .lb-steer-closed {
+  padding: var(--spacing-4);
+}
+
+.lb-steer-target {
+  display: flex;
+  min-inline-size: 0;
+  padding: var(--spacing-3) var(--spacing-4);
+}
+
+.lb-steer-target > * {
+  min-inline-size: 0;
+}
+
+.lb-screen .lb-steer-pick {
+  max-inline-size: 100%;
+  background: var(--color-accent-muted);
+}
+
+.lb-steer-picked {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-0-5);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-steer-picked > :last-child {
+  min-inline-size: 0;
+}
+
+.lb-steer-mark {
+  flex: none;
+  font-weight: var(--font-weight-normal);
+}
+
+.lb-steer-option {
+  display: block;
+  max-inline-size: calc(var(--spacing-12) * 6);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-steer-option-note {
+  display: block;
+  white-space: normal;
+}
+
+.lb-steer-form {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border-block: var(--board-line-width) solid var(--board-line);
+  background: var(--color-background-body);
+}
+
+.lb-steer-form-head,
+.lb-steer-foot {
+  background: var(--board-surface);
+}
+
+.lb-steer-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1-5) var(--spacing-2);
+  padding: var(--spacing-1-5) var(--spacing-4);
+  border-block-end: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-steer-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-4);
+  border-block-start: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-screen .lb-steer :is(h2, h3) {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-screen .lb-steer-form-head h2 {
+  scroll-margin-block: var(--spacing-1-5);
+  font-size: var(--board-text-card);
+}
+
+.lb-steer h2:focus {
+  outline: none;
+}
+
+.lb-screen .lb-steer .lb-steer-title {
+  font-size: var(--font-size-lg);
+}
+
+.lb-steer-fields,
+.lb-steer-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--spacing-3);
+  min-inline-size: 0;
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
+}
+
+.lb-steer-refused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1-5) var(--spacing-2);
+  padding: var(--spacing-1-5) var(--spacing-2);
+  border-radius: var(--board-radius);
+  background: var(--board-wash);
+  font-size: var(--board-text-card);
+  word-break: auto-phrase;
+}
+
+.lb-steer-refused:empty,
+.lb-steer-note:empty {
+  position: absolute;
+  padding: 0;
+}
+
+.lb-steer-refused > span {
+  flex: 1 1 calc(var(--spacing-12) * 3);
+  min-inline-size: 0;
+}
+
+.lb-steer-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--spacing-2);
+  font-size: var(--board-text-card);
+  word-break: auto-phrase;
+}
+
+.lb-screen .lb-steer-added {
+  justify-self: stretch;
+}
+
+.lb-steer-added > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-0-5);
+  padding-block: var(--spacing-1);
+}
+
+.lb-steer-added > li + li {
+  border-block-start: var(--board-line-width) solid var(--board-line);
+}
+
+@container (min-width: 1024px) {
+  .lb-main:has(> .lb-steer) {
+    display: grid;
+    grid-template-areas: "head form" "target form" "now form";
+    grid-template-columns: minmax(0, 8fr) minmax(0, 7fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .lb-steer {
+    display: contents;
+  }
+
+  .lb-steer-head {
+    grid-area: head;
+  }
+
+  .lb-steer-target {
+    grid-area: target;
+  }
+
+  .lb-steer-now {
+    grid-area: now;
+    overflow: auto;
+  }
+
+  .lb-steer-form {
+    grid-area: form;
+    min-block-size: 0;
+    border-block: 0;
+    border-inline-start: var(--board-line-width) solid var(--board-line);
+  }
+
+  .lb-steer-form-head {
+    box-sizing: border-box;
+    min-block-size: calc(var(--size-element-lg) + var(--spacing-2) * 2 + var(--board-line-width));
+  }
+
+  .lb-steer-fields {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+  }
+}
+
+@container (max-width: 660px) {
+  .lb-steer-head > .lb-head-title {
+    flex: 1;
+  }
+
+  .lb-steer-target,
+  .lb-steer-form-head,
+  .lb-steer-fields,
+  .lb-steer-foot,
+  .lb-steer-now {
+    padding-inline: var(--spacing-3);
+  }
+}

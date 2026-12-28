@@ -1,0 +1,28 @@
+{
+  "mutants": [
+    {
+      "id": "P-IMPACT-01",
+      "file": "internal/devtools/checkplan/format.go",
+      "find": "g == unmatched || slices.Contains(t.noRows, g)",
+      "replace": "slices.Contains(t.noRows, g)"
+    },
+    {
+      "id": "P-IMPACT-01",
+      "file": "internal/devtools/checkplan/format.go",
+      "find": "if deleted[path] {",
+      "replace": "if deleted[path] && path == \"\" {"
+    },
+    {
+      "id": "P-IMPACT-02",
+      "file": "internal/devtools/checkplan/select.go",
+      "find": "if hit, ok := tr.globs.first(in.files); ok {",
+      "replace": "if hit, ok := tr.globs.first(in.files); ok && tr.check != \"IA\" {"
+    },
+    {
+      "id": "P-IMPACT-03",
+      "file": "internal/devtools/checkplan/quarantine.go",
+      "find": "len(entries) > maxEntries",
+      "replace": "len(entries) > maxEntries+1"
+    }
+  ]
+}

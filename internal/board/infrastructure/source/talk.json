@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["say", "draft"],
+  "properties": {
+    "say": { "type": "string", "description": "人への返事。3文まで。空にしない" },
+    "draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "change", "criteria"],
+      "description": "下書きの全部。変えない欄も、今の字をそのまま写す",
+      "properties": {
+        "title": { "type": "string", "description": "次の周の要求の題。進行中の要求のときは空の字" },
+        "change": { "type": "string", "description": "欲しい変化" },
+        "criteria": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "受け入れの条件。1つに1つのこと"
+        }
+      }
+    }
+  }
+}

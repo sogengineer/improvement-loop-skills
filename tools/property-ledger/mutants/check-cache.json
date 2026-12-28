@@ -1,0 +1,70 @@
+{
+  "mutants": [
+    {
+      "id": "P-CACHE-01",
+      "file": "internal/devtools/checkplan/cache.go",
+      "find": "stored[\"digest\"] != digest ||",
+      "replace": "false ||"
+    },
+    {
+      "id": "P-CACHE-01",
+      "file": "internal/devtools/checkplan/cache.go",
+      "find": "\"toolchain\": t.toolchain(),",
+      "replace": "\"toolchain\": nil,"
+    },
+    {
+      "id": "P-CACHE-02",
+      "file": "internal/devtools/checkplan/units.go",
+      "find": "if digest != d.digest {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-CACHE-04",
+      "file": "internal/devtools/checkplan/units.go",
+      "find": "refs[m[1]] = true",
+      "replace": "_ = m"
+    },
+    {
+      "id": "P-CACHE-05",
+      "file": "internal/devtools/checkplan/units.go",
+      "find": "if err != nil || !slices.Contains(chosen.order, check) {",
+      "replace": "if err != nil || !slices.Contains(chosen.order, check) && false {"
+    },
+    {
+      "id": "P-CACHE-07",
+      "file": "internal/devtools/checkplan/units.go",
+      "find": "chromeValue = chrome\n",
+      "replace": "chromeValue = \"x\"\n"
+    },
+    {
+      "id": "P-CACHE-08",
+      "file": "internal/devtools/checkplan/select.go",
+      "find": "in.forcedAll = \"差分が0件で判定できない\"",
+      "replace": "in.forcedAll = \"\""
+    },
+    {
+      "id": "P-CACHE-09",
+      "file": "internal/devtools/checkplan/units.go",
+      "find": "if checks[id].UsesDeps {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-CACHE-10",
+      "file": "internal/devtools/checkplan/cache.go",
+      "find": "info.ModTime().Before(limit)",
+      "replace": "info.ModTime().Before(limit) || true"
+    },
+    {
+      "id": "P-CACHE-10",
+      "file": "internal/devtools/checkplan/cache.go",
+      "find": "lines[len(lines)-keepRuns:]",
+      "replace": "lines[len(lines)-keepRuns+1:]"
+    },
+    {
+      "id": "P-CACHE-11",
+      "file": "internal/devtools/checkplan/select.go",
+      "find": "if c.UsesDeps {",
+      "replace": "if false {"
+    }
+  ]
+}

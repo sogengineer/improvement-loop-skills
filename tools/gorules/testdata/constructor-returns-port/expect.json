@@ -1,0 +1,1 @@
+{"rule": "constructor-returns-port", "typed": true, "count": 3, "support": ["application/store.go"]}

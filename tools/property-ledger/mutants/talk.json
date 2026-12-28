@@ -1,0 +1,70 @@
+{
+  "mutants": [
+    {
+      "id": "P-TALK-01",
+      "file": "internal/board/infrastructure/source/talk.go",
+      "find": "\"--tools\", talkTools,",
+      "replace": "\"--allowedTools\", talkTools,"
+    },
+    {
+      "id": "P-TALK-01",
+      "file": "internal/board/infrastructure/source/talk.go",
+      "find": " && !agent.HasFlag(words, \"--tools\")",
+      "replace": ""
+    },
+    {
+      "id": "P-TALK-01",
+      "file": "internal/board/infrastructure/source/talk.go",
+      "find": "\"--strict-mcp-config\", ",
+      "replace": ""
+    },
+    {
+      "id": "P-TALK-01",
+      "file": "internal/board/infrastructure/source/talk.go",
+      "find": "append(os.Environ(), \"LOOP_STEP_AGENT=1\")",
+      "replace": "os.Environ()"
+    },
+    {
+      "id": "P-TALK-02",
+      "file": "internal/board/interface/boardhttp/talk.go",
+      "find": "if !kept.talking.TryLock() {",
+      "replace": "if kept.talking.TryLock(); false {"
+    },
+    {
+      "id": "P-TALK-02",
+      "file": "internal/board/interface/boardhttp/talk.go",
+      "find": "kept := s.of(loop.Loop.Key)",
+      "replace": "kept := s.of(\"\")"
+    },
+    {
+      "id": "P-TALK-02",
+      "file": "internal/board/interface/boardhttp/talk.go",
+      "find": "\tdefer kept.talking.Unlock()\n",
+      "replace": ""
+    },
+    {
+      "id": "P-TALK-03",
+      "file": "internal/board/infrastructure/source/talk.go",
+      "find": "bounded.GroupCommand(ctx, words[0], args...)",
+      "replace": "bounded.Command(ctx, words[0], args...)"
+    },
+    {
+      "id": "P-TALK-03",
+      "file": "internal/board/interface/boardhttp/talk.go",
+      "find": "context.WithTimeout(screen, talkLimit)",
+      "replace": "context.WithTimeout(context.Background(), talkLimit)"
+    },
+    {
+      "id": "P-TALK-04",
+      "file": "internal/board/infrastructure/source/finder.go",
+      "find": "opensTalk(pinned)",
+      "replace": "pinned.TakesModel(pinned.Agent)"
+    },
+    {
+      "id": "P-TALK-04",
+      "file": "internal/board/infrastructure/source/finder.go",
+      "find": "opensTalk(pinned)",
+      "replace": "opensTalk(given)"
+    }
+  ]
+}

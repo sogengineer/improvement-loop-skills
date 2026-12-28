@@ -1,0 +1,34 @@
+{
+  // TY1: erasableSyntaxOnly は scripts を Node の型の取り除きで走らせるため全体に当てる。
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    // 層をまたぐ import の別名。vite.config.ts の resolve.alias と同じ表（片方だけ直すと tsc と build が食い違う。scripts/check-policy.ts が一致を見る）。
+    "paths": {
+      "@/contract/*": ["./src/contract/*"],
+      "@/domain/*": ["./src/domain/*"],
+      "@/application/*": ["./src/application/*"],
+      "@/infrastructure/*": ["./src/infrastructure/*"],
+      "@/interface/*": ["./src/interface/*"],
+      "@/composition/*": ["./src/composition/*"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
+}

@@ -1,0 +1,15 @@
+{
+  "properties": [
+    {
+      "id": "P-QUOTA-01",
+      "claim": "要求の採否の通過判定は、採る要求のテーマの重なりを除いた数を採用枠と比べ、超えたときだけやり直す。同じテーマにまとめた要求がいくつあっても、テーマの数が枠の内なら通す。枠が0なら数で止めない",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_quota_property_test.go::TestLedgerPQuota01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/step/judge.go"
+      ],
+      "origin": "採用枠を採る要求の数で数えていたので、同じ困りごとの要求を1つのテーマにまとめるほど枠を食い、テーマの数が枠の内でも要求の採否がやり直しになった"
+    }
+  ]
+}

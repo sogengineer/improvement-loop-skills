@@ -1,0 +1,8 @@
+Spec: 不合格（調べた状態の数 8）確かめた性質: Safe、Live
+  破られた性質: Safe
+
+| 番号 | 動作 | pc | count | log | pool | rec | f | ok |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Initial predicate | "start" | 0 | [] | [1,2,3] | {"a":1,"b":"x\|y"} | {"1":"a","2":"b"} | true |
+| 2 | Step | "run" | 1 | ["a","b"] | [1] | {"a":2,"b":"y"} | {"1":"a"} | false |
+

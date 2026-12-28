@@ -1,0 +1,5 @@
+:root {
+  --board-size: 0.4;
+  --board-head: red;
+  --board-tone: calc(var(--spacing-1) + 3px);
+}

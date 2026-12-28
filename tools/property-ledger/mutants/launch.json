@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "P-LAU-01",
+      "file": "internal/engine/interface/stepcli/deps.go",
+      "find": "if !s.TakesModel(command) {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-LAU-01",
+      "file": "internal/engine/interface/stepcli/deps.go",
+      "find": "if !agent.HasFlag(argv, verboseFlag) {",
+      "replace": "if !agent.HasFlag(argv, verboseFlag) && !agent.HasFlag(argv, outputFormatFlag) {"
+    },
+    {
+      "id": "P-LAU-03",
+      "file": "internal/engine/infrastructure/agent/stream.go",
+      "find": "== nil && line.Type == \"result\" {",
+      "replace": "== nil && line.Type != \"\" {"
+    },
+    {
+      "id": "P-LAU-03",
+      "file": "internal/engine/infrastructure/agent/agent.go",
+      "find": "classify(stderr+plainText(stdout), nil, runErr)",
+      "replace": "classify(stderr+stdout, nil, runErr)"
+    },
+    {
+      "id": "P-LAU-04",
+      "file": "internal/engine/infrastructure/agent/agent.go",
+      "find": "argv = append(argv, \"--model\", model)",
+      "replace": "argv = append(argv, \"--resume\", \"--model\", model)"
+    },
+    {
+      "id": "P-LAU-06",
+      "file": "internal/engine/infrastructure/settings/settings.go",
+      "find": "IsClaude(command) && written && format != StreamFormat",
+      "replace": "IsClaude(command) && written && format != StreamFormat && false"
+    }
+  ]
+}

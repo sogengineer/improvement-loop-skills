@@ -1,0 +1,250 @@
+{
+ "version": 1,
+ "about": "複雑さの予算の表（元の設計書 3.6・段階3の設計書 8.4）。loopctl dev budget がこの表の行を全部数え、limit を超えた行が1つでもあれば落とす。lines は、テストと testdata を除く .go の行。from が cutover の行は、切り替えの1コミットの後から数える。limit を上げる変更はオーナーだけが入れる（下げる変更はエージェントが書ける）",
+ "items": [
+  {
+   "id": "lane_states",
+   "label": "レーンの状態",
+   "limit": 6,
+   "count": "values",
+   "of": "LaneState",
+   "in": [
+    "internal/record/domain",
+    "internal/runner/domain"
+   ]
+  },
+  {
+   "id": "termination_reasons",
+   "label": "終了理由",
+   "limit": 8,
+   "count": "values",
+   "of": "Reason",
+   "in": [
+    "internal/record/domain"
+   ]
+  },
+  {
+   "id": "instructions",
+   "label": "人の指示",
+   "limit": 3,
+   "count": "values",
+   "of": "Instruction",
+   "in": [
+    "internal/record/domain"
+   ]
+  },
+  {
+   "id": "steps",
+   "label": "ステップ",
+   "limit": 10,
+   "count": "values",
+   "of": "StepID",
+   "in": [
+    "internal/record/domain"
+   ]
+  },
+  {
+   "id": "gates",
+   "label": "通過判定（ステップごとに1つ）",
+   "limit": 8,
+   "count": "values",
+   "of": "StepID",
+   "in": [
+    "internal/record/domain"
+   ]
+  },
+  {
+   "id": "entry_kinds",
+   "label": "記録の行の種類",
+   "limit": 12,
+   "count": "values",
+   "of": "EntryKind",
+   "in": [
+    "internal/record/domain"
+   ]
+  },
+  {
+   "id": "limit_kinds",
+   "label": "上限の種類",
+   "limit": 7,
+   "count": "listed",
+   "rows": [
+    "tries",
+    "lease",
+    "review_rounds",
+    "reschedule",
+    "theme_total",
+    "restart_density"
+   ]
+  },
+  {
+   "id": "engine_lines",
+   "label": "記録・ランナー・エンジンの行数",
+   "limit": 14800,
+   "count": "lines",
+   "in": [
+    "internal/record",
+    "internal/runner",
+    "internal/engine",
+    "internal/harness"
+   ]
+  },
+  {
+   "id": "file_lines",
+   "label": "1ファイルの行数",
+   "limit": 400,
+   "count": "max_file_lines",
+   "in": [
+    "cmd",
+    "internal",
+    "tools/gorules"
+   ]
+  },
+  {
+   "id": "specs",
+   "label": "仕様（TLA+）の本数",
+   "limit": 1,
+   "count": "files",
+   "glob": "**/*.tla"
+  },
+  {
+   "id": "spec_lines",
+   "label": "仕様（TLA+）の行数",
+   "limit": 300,
+   "count": "max_file_lines",
+   "glob": "**/*.tla"
+  },
+  {
+   "id": "loop_text_lines",
+   "label": "ループの文（雛形8つと導入の文書）",
+   "limit": 3000,
+   "count": "text_lines",
+   "in": [
+    "internal/engine/infrastructure/templates",
+    "skills/improvement-loop"
+   ]
+  },
+  {
+   "id": "lint_suppressions",
+   "label": "lint の抑制",
+   "limit": 0,
+   "count": "nolint"
+  },
+  {
+   "id": "quarantined_tests",
+   "label": "隔離中のテスト",
+   "limit": 5,
+   "count": "quarantine",
+   "days": 14
+  },
+  {
+   "id": "libraries",
+   "label": "外のライブラリ",
+   "limit": 7,
+   "count": "requires",
+   "in": [
+    "go.mod"
+   ]
+  },
+  {
+   "id": "python_files",
+   "label": "Python のファイル",
+   "limit": 0,
+   "count": "files",
+   "glob": "**/*.py",
+   "from": "cutover"
+  },
+  {
+   "id": "python_calls",
+   "label": "python3 を呼ぶ行",
+   "limit": 0,
+   "count": "matches",
+   "pattern": "python3(?:\\s*[^\\s\\p{Hiragana}]|$)",
+   "in": [
+    "plugins",
+    "tools",
+    "skills",
+    "internal/devtools"
+   ],
+   "from": "cutover"
+  },
+  {
+   "id": "hook_lines",
+   "label": "フックの行数（今の値から増やさない）",
+   "limit": 3030,
+   "count": "lines",
+   "in": [
+    "internal/hooks"
+   ]
+  },
+  {
+   "id": "devtools_lines",
+   "label": "道具の行数（Go に移した値から増やさない。オーナー決定 12/19）",
+   "limit": 8500,
+   "count": "lines",
+   "in": [
+    "internal/devtools"
+   ]
+  },
+  {
+   "id": "platform_lines",
+   "label": "OS と外のコマンドの土台の行数（今の値から増やさない）",
+   "limit": 188,
+   "count": "lines",
+   "in": [
+    "internal/platform"
+   ]
+  },
+  {
+   "id": "entry_lines",
+   "label": "実行ファイルの入口と組み立ての行数（今の値から増やさない）",
+   "limit": 420,
+   "count": "lines",
+   "in": [
+    "cmd"
+   ]
+  },
+  {
+   "id": "test_support_lines",
+   "label": "検査と試験の道具の行数（今の値から増やさない）",
+   "limit": 1725,
+   "count": "lines",
+   "in": [
+    "internal/archrule",
+    "internal/hooktest",
+    "internal/pyjson",
+    "internal/scenario"
+   ]
+  },
+  {
+   "id": "board_lines",
+   "label": "Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）",
+   "limit": 6500,
+   "count": "lines",
+   "in": [
+    "internal/board"
+   ]
+  },
+  {
+   "id": "desktop_lines",
+   "label": "Loop Board の Mac のアプリの行数（窓・メニューバー・通知）",
+   "limit": 1200,
+   "count": "lines",
+   "in": [
+    "apps/desktop"
+   ]
+  },
+  {
+   "id": "standalone_skill_lines",
+   "label": "単体で使うスキルの文（今の値から増やさない）",
+   "limit": 1988,
+   "count": "text_lines",
+   "in": [
+    "skills/design-review",
+    "skills/design-revise",
+    "skills/ui-audit",
+    "skills/pr-body-writing"
+   ]
+  }
+ ]
+}

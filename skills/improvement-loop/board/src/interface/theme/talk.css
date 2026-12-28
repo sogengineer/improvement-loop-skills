@@ -1,0 +1,148 @@
+.lb-talk {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.lb-talk-now {
+  flex: none;
+  padding-inline: var(--spacing-4);
+  border-block-end: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-talk-now-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 var(--spacing-2);
+  min-block-size: var(--size-element-lg);
+  padding-block: var(--spacing-1);
+  font-size: var(--board-text-card);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--text-body-leading);
+}
+
+.lb-talk-now-name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-talk-now-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3);
+  padding-block-end: var(--spacing-3);
+}
+
+.lb-talk-lines {
+  min-inline-size: 0;
+  padding-block: var(--spacing-1-5);
+}
+
+.lb-talk-log {
+  margin-inline: calc(var(--spacing-3) * -1) var(--spacing-1);
+}
+
+.lb-talk-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: auto-phrase;
+}
+
+.lb-talk-text > [data-prose] {
+  word-break: normal;
+}
+
+.lb-talk-target {
+  display: flex;
+  min-inline-size: 0;
+  margin-block-end: var(--spacing-1-5);
+}
+
+.lb-talk-target > * {
+  min-inline-size: 0;
+}
+
+.lb-screen .lb-talk-extra {
+  margin-inline-start: var(--spacing-4);
+}
+
+.lb-talk-foot {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1);
+  padding: 0 var(--spacing-4) var(--spacing-2);
+}
+
+.lb-screen .lb-talk-send {
+  border-radius: var(--radius-full);
+}
+
+.lb-talk-why {
+  display: block;
+}
+
+.lb-steer-form-name {
+  flex: 1 1 calc(var(--spacing-12) * 2);
+  min-inline-size: 0;
+}
+
+.lb-steer-swap {
+  flex: none;
+}
+
+@container (min-width: 1024px) {
+  .lb-main:has(> .lb-steer-talks) {
+    grid-template-areas: "head form" "talk form";
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .lb-talk {
+    grid-area: talk;
+    min-block-size: 0;
+  }
+
+  .lb-talk-now-body {
+    max-block-size: calc(50dvh - var(--size-element-lg) * 3);
+    overflow: auto;
+  }
+
+  .lb-talk-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column-reverse;
+    min-block-size: 0;
+    overflow: auto;
+  }
+
+  .lb-talk-lines {
+    flex: none;
+    margin-block-end: auto;
+  }
+
+  .lb-talk-seen {
+    display: none;
+  }
+}
+
+@media (max-height: 760px) {
+  @container (min-width: 1024px) {
+    .lb-talk-now {
+      flex-shrink: 1;
+      min-block-size: var(--size-element-lg);
+      overflow: auto;
+    }
+  }
+}
+
+@container (max-width: 660px) {
+  .lb-talk-now,
+  .lb-talk-foot {
+    padding-inline: var(--spacing-3);
+  }
+
+  .lb-talk-log {
+    margin-inline: calc(var(--spacing-4) * -1) 0;
+  }
+}

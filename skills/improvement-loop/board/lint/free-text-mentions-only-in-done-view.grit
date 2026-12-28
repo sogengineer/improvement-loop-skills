@@ -1,0 +1,9 @@
+language js
+
+or {
+  JsStaticMemberExpression(member=$member) as $hit,
+  JsComputedMemberExpression(member=$member) as $hit
+} where {
+  $member <: r"[\s\"'`]*mentions[\s\"'`]*",
+  register_diagnostic(span=$hit, message="自由文（FreeText）を探す口 mentions() を呼べるのは src/domain/views/done.view.ts だけ（TY6）。画面は自由文で分岐しない。分けたいなら board.json の id の欄を使う", severity="error")
+}

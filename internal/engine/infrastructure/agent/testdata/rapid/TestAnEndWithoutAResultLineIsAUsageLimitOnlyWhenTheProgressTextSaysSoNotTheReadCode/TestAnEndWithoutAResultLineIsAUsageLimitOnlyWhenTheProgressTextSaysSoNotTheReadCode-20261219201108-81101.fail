@@ -1,0 +1,13 @@
+# 2026/12/19 20:11:08.759119 [TestAnEndWithoutAResultLineIsAUsageLimitOnlyWhenTheProgressTextSaysSoNotTheReadCode] [rapid] draw said: false
+# 2026/12/19 20:11:08.759122 [TestAnEndWithoutAResultLineIsAUsageLimitOnlyWhenTheProgressTextSaysSoNotTheReadCode] [rapid] draw n: 1
+# 2026/12/19 20:11:08.759123 [TestAnEndWithoutAResultLineIsAUsageLimitOnlyWhenTheProgressTextSaysSoNotTheReadCode] [rapid] draw noise: 1
+# 2026/12/19 20:11:08.759127 [TestAnEndWithoutAResultLineIsAUsageLimitOnlyWhenTheProgressTextSaysSoNotTheReadCode] 結果の行が無い終わりの読み（上限と言う字 false）: 使用量の上限に当たった（明け: ""） {input:0 output:0 cache:0 missing:not_reported}
+# 
+v0.4.8#3713723434907862956
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x1

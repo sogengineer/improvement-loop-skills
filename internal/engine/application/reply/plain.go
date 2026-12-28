@@ -1,0 +1,79 @@
+package reply
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+var (
+	plainPathPattern   = regexp.MustCompile(`(^|[\s（(「])/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`)
+	plainFilePattern   = regexp.MustCompile(`[A-Za-z0-9_-]+\.(go|md|py|ts|tsx|json|yaml|yml|toml|txt|sh|tla|lean)\b`)
+	plainHashPattern   = regexp.MustCompile(`\b[0-9a-f]{7,64}\b`)
+	plainNumberPattern = regexp.MustCompile(`#[0-9]+`)
+	plainTokenPattern  = regexp.MustCompile(`[A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9]|[A-Za-z0-9]`)
+	plainCamelPattern  = regexp.MustCompile(`[a-z][A-Z]`)
+	plainLetterPattern = regexp.MustCompile(`[A-Za-z]`)
+	plainDigitPattern  = regexp.MustCompile(`[0-9]`)
+)
+
+var plainCommonWords = map[string]bool{
+	"GitHub": true, "GitLab": true, "JavaScript": true, "TypeScript": true, "macOS": true, "iOS": true,
+	"PostgreSQL": true, "MySQL": true, "SQLite": true, "OAuth": true, "UTF-8": true, "Node.js": true,
+}
+
+// WHY: 全角の英数は半角にそろえてから見る（全角で書いて記号の検査を抜けさせない）
+func plainHalfWidth(s string) string {
+	const fullOffset = 0xFEE0
+	return strings.Map(func(r rune) rune {
+		if (r >= '０' && r <= '９') || (r >= 'Ａ' && r <= 'Ｚ') || (r >= 'ａ' && r <= 'ｚ') {
+			return r - fullOffset
+		}
+		return r
+	}, s)
+}
+
+func plainIsSymbolToken(token string) bool {
+	if plainCommonWords[token] || !plainLetterPattern.MatchString(token) {
+		return false
+	}
+	return strings.ContainsAny(token, "_.-0123456789") || plainCamelPattern.MatchString(token)
+}
+
+//declscope:shared(test)
+func plainIsHash(token string) bool {
+	return plainLetterPattern.MatchString(token) && plainDigitPattern.MatchString(token)
+}
+
+//declscope:shared
+func plainProblems(label, sentence string) []string {
+	plain := plainHalfWidth(sentence)
+	var problems []string
+	add := func(what, found string) {
+		problems = append(problems, fmt.Sprintf("%s に%s「%s」がある（人が読む文には普通の言葉で書く）", label, what, found))
+	}
+	if strings.Contains(plain, "`") {
+		add("コードの囲み", "`")
+	}
+	if found := plainPathPattern.FindString(plain); found != "" {
+		add("パス", strings.TrimSpace(found))
+	} else if found := plainFilePattern.FindString(plain); found != "" {
+		add("ファイルの名前", found)
+	}
+	for _, hit := range plainHashPattern.FindAllString(plain, -1) {
+		if plainIsHash(hit) {
+			add("ハッシュ", hit)
+			break
+		}
+	}
+	if found := plainNumberPattern.FindString(plain); found != "" {
+		add("番号の記号", found)
+	}
+	for _, token := range plainTokenPattern.FindAllString(plain, -1) {
+		if plainIsSymbolToken(token) && (!plainHashPattern.MatchString(token) || !plainIsHash(token)) {
+			add("記号", token)
+			break
+		}
+	}
+	return problems
+}

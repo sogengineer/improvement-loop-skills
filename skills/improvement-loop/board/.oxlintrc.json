@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Biome が受け持つ規則と二重に鳴らさないため、既定の分類は切り、型の情報が要る規則だけを当てる。
+  "categories": {
+    "correctness": "off",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+  "plugins": ["typescript"],
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    // CM3: 抑制コメントの予算は scripts/check-comments.ts が数える。oxlint の抑制はそもそも効かせない。
+    "respectEslintDisableDirectives": false,
+    "reportUnusedDisableDirectives": "error"
+  },
+  // lint/tests はわざと違反を書いた見本。除外はここにだけ置き、呼び出しは --no-ignore にする（.eslintignore で黙って外れないため）。
+  "ignorePatterns": ["lint/tests/**", "dist/**"],
+  "rules": {
+    // AS2
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    // TY2・TY4: fetch の json() は any を返すため、unknown で受けて contract の parseLoopBoard() に渡す形以外を止める。
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/explicit-module-boundary-types": "error",
+    // TY8: 並びを決定的にする。
+    "typescript/require-array-sort-compare": ["error", { "ignoreStringArrays": false }],
+    // TY6: FreeText を字の連結や String() で字にする抜け道を止める（中身を出せるのは Prose.tsx だけ）。
+    "typescript/restrict-template-expressions": "error",
+    "typescript/no-base-to-string": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        "typescript/triple-slash-reference": ["error", { "lib": "never", "path": "never", "types": "never" }]
+      }
+    }
+  ]
+}

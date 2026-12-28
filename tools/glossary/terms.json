@@ -1,0 +1,493 @@
+{
+ "terms": [
+  {
+   "term": "ループ",
+   "english": "Loop",
+   "old": "置き場",
+   "ban": []
+  },
+  {
+   "term": "要求の受け箱",
+   "english": "RequestInbox",
+   "old": "要求の置き場",
+   "ban": []
+  },
+  {
+   "term": "エンジン",
+   "english": "Engine",
+   "old": "核・制御の核",
+   "ban": [
+    "core",
+    "cores"
+   ]
+  },
+  {
+   "term": "ランナー",
+   "english": "Runner",
+   "old": "常駐（これから作る）",
+   "ban": []
+  },
+  {
+   "term": "工程",
+   "english": "Phase",
+   "old": "工程",
+   "ban": []
+  },
+  {
+   "term": "ステップ",
+   "english": "Step",
+   "old": "段",
+   "ban": [
+    "stage",
+    "stages"
+   ]
+  },
+  {
+   "term": "エージェント",
+   "english": "Agent",
+   "old": "担当",
+   "ban": []
+  },
+  {
+   "term": "通過判定",
+   "english": "Gate",
+   "old": "関門",
+   "ban": []
+  },
+  {
+   "term": "独立レビュー",
+   "english": "IndependentReview",
+   "old": "第二意見",
+   "ban": []
+  },
+  {
+   "term": "テーマ",
+   "english": "Theme",
+   "old": "テーマ",
+   "ban": []
+  },
+  {
+   "term": "スライス",
+   "english": "Slice",
+   "old": "区切り（これから作る）",
+   "ban": []
+  },
+  {
+   "term": "スタック",
+   "english": "Stack",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "先行スライス",
+   "english": "Needs",
+   "old": "依存",
+   "ban": []
+  },
+  {
+   "term": "並列スライス",
+   "english": null,
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "待機中",
+   "english": "waiting",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "取り込み",
+   "english": "SliceMerge",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "起こせる",
+   "english": "slice_ready",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "起動",
+   "english": "slice_unblocked",
+   "old": "発火",
+   "ban": []
+  },
+  {
+   "term": "受け渡し",
+   "english": "Handoff",
+   "old": "引き継ぎの中身",
+   "ban": []
+  },
+  {
+   "term": "予期せぬ停止",
+   "english": "UnexpectedStop",
+   "old": "札・止まり",
+   "ban": [
+    "card",
+    "cards"
+   ]
+  },
+  {
+   "term": "予期せぬ停止の通知",
+   "english": "StopNotice",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "ループ全体の予期せぬ停止",
+   "english": "LoopUnexpectedStop",
+   "old": "覆う札",
+   "ban": []
+  },
+  {
+   "term": "レーン",
+   "english": "Lane",
+   "old": "止まりの単位",
+   "ban": []
+  },
+  {
+   "term": "自動復旧",
+   "english": "AutoRecovery",
+   "old": "立て直し",
+   "ban": []
+  },
+  {
+   "term": "ステータスバー",
+   "english": "StatusBar",
+   "old": "帯",
+   "ban": []
+  },
+  {
+   "term": "あなたの対応待ち",
+   "english": "YourTurn",
+   "old": "あなたの番",
+   "ban": []
+  },
+  {
+   "term": "途中の保存",
+   "english": "SaveCommit",
+   "old": "新しい言葉",
+   "ban": []
+  },
+  {
+   "term": "まとめ",
+   "english": "Squash",
+   "old": "新しい言葉",
+   "ban": []
+  },
+  {
+   "term": "まとめる前のタグ",
+   "english": "SaveTag",
+   "old": "新しい言葉",
+   "ban": []
+  },
+  {
+   "term": "仕様",
+   "english": "Spec",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "全状態の検査",
+   "english": "ModelCheck",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "反例",
+   "english": "Counterexample",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "正常な止まり",
+   "english": "NormalStop",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "性質",
+   "english": "Property",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "性質の台帳",
+   "english": "PropertyLedger",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "変異",
+   "english": "Mutation",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "黙った止まり",
+   "english": "SilentStop",
+   "old": "決められない（記録と段の表が食い違っている）",
+   "ban": []
+  },
+  {
+   "term": "プロジェクト",
+   "english": "Project",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "エスカレーション",
+   "english": "escalation",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "フェンシングトークン",
+   "english": "fencing token",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "リース",
+   "english": "lease",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "再スケジュール",
+   "english": "reschedule",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "悲観的ロック",
+   "english": "pessimistic locking",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "楽観的並行制御",
+   "english": "optimistic concurrency control",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "コンフリクト",
+   "english": "conflict",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "Approve",
+   "english": "approve",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "マージキュー",
+   "english": "merge queue",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "終了理由",
+   "english": "termination reason",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "版の固定",
+   "english": "pinned",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "ドレイン",
+   "english": "draining",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "事前点検",
+   "english": "preflight check",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "不安定なテストの隔離",
+   "english": "flaky test quarantine",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "テストの影響分析",
+   "english": "test impact analysis",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "直す元の PR",
+   "english": "remediates",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "直しのガード",
+   "english": "guard",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "追加の指定",
+   "english": "steering",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "要求の採否",
+   "english": "intake",
+   "old": "`0.pr-recheck`〜`2.summary` の16ステップ",
+   "ban": []
+  },
+  {
+   "term": "要件と設計",
+   "english": "design",
+   "old": "`2.facts`〜`3.design` の7ステップ",
+   "ban": []
+  },
+  {
+   "term": "スライスの実装",
+   "english": "implement",
+   "old": "`4.worktree`〜`4.slice-join` の6ステップ",
+   "ban": []
+  },
+  {
+   "term": "機械の検査",
+   "english": "check",
+   "old": "`4.check`・`6.check`",
+   "ban": []
+  },
+  {
+   "term": "独立レビューと直し",
+   "english": "review",
+   "old": "`5.second`〜`5.fix` の5ステップ",
+   "ban": []
+  },
+  {
+   "term": "受け入れの確かめ",
+   "english": "accept",
+   "old": "`6.drive`・`6.accept`",
+   "ban": []
+  },
+  {
+   "term": "PR の公開",
+   "english": "publish",
+   "old": "`7.pr`・`7.publish`・`7.verify`",
+   "ban": []
+  },
+  {
+   "term": "数字と振り返り",
+   "english": "retro",
+   "old": "`final.recur`〜`final.report` の4ステップ",
+   "ban": []
+  },
+  {
+   "term": "通す",
+   "english": "pass",
+   "old": "通過",
+   "ban": []
+  },
+  {
+   "term": "やり直す",
+   "english": "redo",
+   "old": "直させた・出し直す",
+   "ban": []
+  },
+  {
+   "term": "戻す",
+   "english": "back",
+   "old": "戻す",
+   "ban": []
+  },
+  {
+   "term": "問う",
+   "english": "ask",
+   "old": "人に聞いた",
+   "ban": []
+  },
+  {
+   "term": "打ち切る",
+   "english": "abandon",
+   "old": "中断・見送り（採った後）",
+   "ban": []
+  },
+  {
+   "term": "ループの始まり",
+   "english": "loop_started",
+   "old": "`loop_initialized`",
+   "ban": []
+  },
+  {
+   "term": "ランナーの立ち上がり",
+   "english": "booted",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "実行の始まり",
+   "english": "issued",
+   "old": "`stage_started`",
+   "ban": []
+  },
+  {
+   "term": "子プロセスの組の記録",
+   "english": "spawned",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "実行の終わり",
+   "english": "run_ended",
+   "old": "`stage_finished`・`stage_failed`・`gate_evaluated` ほか",
+   "ban": []
+  },
+  {
+   "term": "検査の結果",
+   "english": "check_ran",
+   "old": "`check_started`・`check_ran`",
+   "ban": []
+  },
+  {
+   "term": "人の答え",
+   "english": "answered",
+   "old": "`human_response`",
+   "ban": []
+  },
+  {
+   "term": "エスカレーションの行",
+   "english": "escalated",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "人の指示",
+   "english": "instruction",
+   "old": "`theme_resume_requested`",
+   "ban": []
+  },
+  {
+   "term": "追加の指定の行",
+   "english": "steered",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "再スケジュールの明け",
+   "english": "woke",
+   "old": "—",
+   "ban": []
+  }
+ ]
+}

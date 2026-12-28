@@ -1,0 +1,146 @@
+{
+  "properties": [
+    {
+      "id": "P-SLICE-08",
+      "claim": "スライスの実装で止まった中断（問いを立てずに止めた・担当の連続失敗）は、どれも人の再開で続けられる（中断そのものの性質。答えの扱いは T-SLICE-08〜10 が見る）。決定 AD より前の作り（Fixed = FALSE）は止めたで、AD の初めの版（Reviewed = FALSE）は連続失敗で、再開できない中断になる反例が出る",
+      "kind": "core",
+      "test": "internal/record/domain/ledger_hunt_property_test.go::TestLedgerPSlice08",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go"
+      ],
+      "origin": "スライスに分けたテーマで、担当が人に問いを立てて止まった返答も連続失敗に数えたため、問いと答えを2回くり返した後の1回の失敗で上限を超えてテーマが中断し、再開も断った。衝突を直すやり直しが1回失敗すると次の依頼文から衝突の節が消えた。別の周が開いている間の再開の頼みは、全体の報告を書いた後に当たり、報告はテーマを中断のまま載せた。当てる時に断った再開を「再開した」と書き、壊れた頼みが幻の周を作ってループを早く終えた（決定 AD）"
+    },
+    {
+      "id": "P-SLICE-09",
+      "claim": "答え待ちの問いを残したまま、全スライスの判定（先へ進む・要件へ戻す・中断）をしない",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_judge_property_test.go::TestLedgerPSlice09",
+      "min_cases": 1,
+      "guards": [
+        "internal/engine/domain/step/next.go"
+      ],
+      "origin": "スライスに分けて実装していたテーマで、あるスライスのエージェントが人に問いを立てて止まり、人が答えた直後に、別のスライスの取り込みの衝突を「実装が止まった」と数えて全スライスの判定がテーマを中断した。答えは使われず、取り込み済みの成果もブランチに残ったまま続けられなかった（決定 AD）"
+    },
+    {
+      "id": "T-SLICE-04",
+      "claim": "取り込み済みのスライスは、人の再開を含むどの移りでもやり直さない",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::KeepsRecord",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go",
+        "internal/record/domain/record.go",
+        "internal/engine/domain/step/next.go"
+      ],
+      "origin": "スライスに分けて実装していたテーマで、あるスライスのエージェントが人に問いを立てて止まり、人が答えた直後に、別のスライスの取り込みの衝突を「実装が止まった」と数えて全スライスの判定がテーマを中断した。答えは使われず、取り込み済みの成果もブランチに残ったまま続けられなかった（決定 AD）"
+    },
+    {
+      "id": "P-SLICE-07",
+      "claim": "核の連続失敗の数は担当の本当の失敗だけを数え、人への問いで止めた返答を数えない。決定 AD より前の作りと AD の初めの版では、問いで止めた返答だけで数が増える反例が出る",
+      "kind": "core",
+      "test": "internal/record/domain/ledger_totals_property_test.go::TestLedgerPSlice07",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go"
+      ],
+      "origin": "スライスに分けたテーマで、担当が人に問いを立てて止まった返答も連続失敗に数えたため、問いと答えを2回くり返した後の1回の失敗で上限を超えてテーマが中断し、再開も断った。衝突を直すやり直しが1回失敗すると次の依頼文から衝突の節が消えた。別の周が開いている間の再開の頼みは、全体の報告を書いた後に当たり、報告はテーマを中断のまま載せた。当てる時に断った再開を「再開した」と書き、壊れた頼みが幻の周を作ってループを早く終えた（決定 AD）"
+    },
+    {
+      "id": "P-SLICE-10",
+      "claim": "取り込みが衝突したスライスは、取り込みが通るまで、担当の失敗や問いを挟んでも、起こし直すたびに依頼文へ衝突の節を入れる。AD の初めの版では、衝突の後のやり直しが失敗すると次の起こし直しで節が消える反例が出る",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSlice10",
+      "min_cases": 1,
+      "guards": [
+        "internal/engine/application/engine/brief.go"
+      ],
+      "origin": "スライスに分けたテーマで、担当が人に問いを立てて止まった返答も連続失敗に数えたため、問いと答えを2回くり返した後の1回の失敗で上限を超えてテーマが中断し、再開も断った。衝突を直すやり直しが1回失敗すると次の依頼文から衝突の節が消えた。別の周が開いている間の再開の頼みは、全体の報告を書いた後に当たり、報告はテーマを中断のまま載せた。当てる時に断った再開を「再開した」と書き、壊れた頼みが幻の周を作ってループを早く終えた（決定 AD）"
+    },
+    {
+      "id": "T-SLICE-08",
+      "claim": "問いを立てたスライスを起こし直すのは、人がその問いに答えた後だけで、依頼文にはその答えが入る（再開の後のやり直しも同じ）。第二意見の2回目の指摘を直す前の作り（Reviewed2 = FALSE）では、問いと別のスライスの連続失敗で中断し、核が問いを閉じた後の再開で、人が答えないままそのスライスを起こす反例が出る",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::AnswerKept",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go",
+        "internal/runner/application/runner.go",
+        "internal/engine/application/engine/brief.go"
+      ],
+      "origin": "スライスに分けたテーマで、あるスライスが人に問いを立てて止まった同じ回に、別のスライスが上限を超えて失敗してテーマが中断した。核は次の next の始めに答え待ちの問いを「テーマが閉じたので、問いを閉じた」と閉じ、人が再開すると、その文を人の答えとして依頼文と再開の要約に入れ、人が答える機会の無いままスライスを起こした（決定 AD）"
+    },
+    {
+      "id": "P-SLICE-11",
+      "claim": "核が自分で閉じた問いの文（答えの出どころ harness）は、人の答えとしてやり直す依頼文に入れない。Reviewed2 = FALSE では、核が閉じた問いの文を入れた依頼文でスライスを起こし直す反例が出る",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSlice11",
+      "min_cases": 1,
+      "guards": [
+        "internal/engine/application/engine/brief.go",
+        "internal/engine/domain/progress/fold.go"
+      ],
+      "origin": "スライスに分けたテーマで、あるスライスが人に問いを立てて止まった同じ回に、別のスライスが上限を超えて失敗してテーマが中断した。核は次の next の始めに答え待ちの問いを「テーマが閉じたので、問いを閉じた」と閉じ、人が再開すると、その文を人の答えとして依頼文と再開の要約に入れ、人が答える機会の無いままスライスを起こした（決定 AD）"
+    },
+    {
+      "id": "T-SLICE-10",
+      "claim": "人がまだ答えていない問いは、核が閉じても、再開の後も人の答えを待つ（スライスを起こせるにしない）。Reviewed2 = FALSE では、再開した直後に、人が答えていない問いのスライスが起こせるになる反例が出る",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::AnswerKept",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go",
+        "internal/runner/application/runner.go"
+      ],
+      "origin": "スライスに分けたテーマで、あるスライスが人に問いを立てて止まった同じ回に、別のスライスが上限を超えて失敗してテーマが中断した。核は次の next の始めに答え待ちの問いを「テーマが閉じたので、問いを閉じた」と閉じ、人が再開すると、その文を人の答えとして依頼文と再開の要約に入れ、人が答える機会の無いままスライスを起こした（決定 AD）"
+    },
+    {
+      "id": "T-SLICE-12",
+      "claim": "スライスを起こすのは、そのスライスへの問いとテーマへの問いに人が答えた後だけ（担当が動いている間に司令塔が立てた問いも、核が閉じた問いも同じ）。Reviewed3 = FALSE では、再開の後に人が答えないまま問いのスライスを起こす反例が出る",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::AnswerKept",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go",
+        "internal/engine/domain/step/next.go",
+        "internal/engine/domain/progress/fold.go"
+      ],
+      "origin": "スライスに分けたテーマで、あるスライスの担当が動いている間に司令塔がそのスライスかテーマへ人への問いを立て、その後に担当が上限を超えて続けて失敗して中断した。核は次の next の始めに答え待ちの問いを「テーマが閉じたので、問いを閉じた」と閉じ、再開では「スライスへの問いで、スライスの最後の記録より後に立った問い」だけを開き直したので、この問いは開き直されず、人が答えないままスライスを起こしてテーマが進んだ（決定 AD）"
+    },
+    {
+      "id": "T-SLICE-14",
+      "claim": "人が答えた問いを持つスライスを起こし直すときは、依頼文にその答えを入れる。依頼文に写す記録から人の答えを外すと（模型への変異）、答えの無い依頼文で起こし直す反例が出る",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::AnswerInPrompt",
+      "min_cases": 1,
+      "guards": [
+        "internal/engine/application/engine/brief.go",
+        "internal/engine/domain/progress/fold.go",
+        "internal/record/domain/lane.go"
+      ],
+      "origin": "スライスの問いの状態の模型で、核が閉じた問いの文を依頼文に入れない性質が、依頼文の中身を定数だけで決めていたため、今の作りの構成では定義から成り立ち、何も止めていなかった。依頼文は問いの記録から写す移りとして持たせ直した（決定 AD）"
+    },
+    {
+      "id": "P-SLICE-15",
+      "claim": "スライスの宣言は、末尾が / ならその下のファイル全部を含み、名の頭が同じだけの別のフォルダ・リポジトリの全体・外には広がらない。並列スライスは、2つの宣言が同じファイルを含めば必ず断り、含まなければ通す",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_declared_property_test.go::TestLedgerPSlice15",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/step/judge.go"
+      ],
+      "origin": "あるテーマで、設計が中のファイルの名を先に決められない見本のフォルダを、末尾に / を付けて丸ごと宣言した。エンジンはファイル名の完全一致で比べたので、中のファイルがすべて宣言の外になり、実装が何度やっても通らず、人が認めても同じ所で止まった"
+    },
+    {
+      "id": "P-SLICE-16",
+      "claim": "包みは、持ち込むファイルがどれも宣言（末尾が / ならその下の全部）の中のスライスだけをテーマのブランチへ取り込み、1つでも外なら取り込まない。通過判定と同じ比べ方をする",
+      "kind": "core",
+      "test": "internal/engine/application/wrap/ledger_declared_property_test.go::TestLedgerPSlice16",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/wrap/run.go"
+      ],
+      "origin": "あるテーマで、設計が中のファイルの名を先に決められない見本のフォルダを、末尾に / を付けて丸ごと宣言した。包みもファイル名の完全一致で比べたので、通過判定だけを直すと、判定が通す物をテーマのブランチへ取り込まずに終わる"
+    }
+  ]
+}

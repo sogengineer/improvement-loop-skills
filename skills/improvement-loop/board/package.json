@@ -1,0 +1,58 @@
+{
+  "name": "loop-board",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/emit-licenses.ts",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.domain.json && tsc -p tsconfig.scripts.json",
+    "test": "vitest run --coverage",
+    "test:fit": "node scripts/test-name-fit.ts",
+    "test:chrome-scripts": "node scripts/test-chrome-scripts.ts",
+    "check:static": "\"$npm_execpath\" install --frozen-lockfile --offline && node scripts/check-comments.ts && biome ci . && oxlint -c .oxlintrc.json --no-ignore && node scripts/check-policy.ts && node scripts/check-styles.ts && \"$npm_execpath\" run typecheck",
+    "check:policy": "node scripts/check-policy.ts",
+    "check:judges": "node scripts/test-flow-names.ts && node scripts/test-chrome-guard.ts",
+    "check:dist": "node scripts/check-policy.ts --dist",
+    "test:lint-rules": "node scripts/test-lint-rules.ts",
+    "test:unit": "vitest run --coverage --exclude test/interface/one-light.test.tsx --exclude test/interface/offline-light.test.tsx --exclude test/interface/words.test.tsx",
+    "test:sweep": "vitest run test/interface/one-light.test.tsx test/interface/offline-light.test.tsx test/interface/words.test.tsx",
+    "check": "\"$npm_execpath\" run check:static && \"$npm_execpath\" run test:lint-rules && \"$npm_execpath\" run check:judges && \"$npm_execpath\" run test && \"$npm_execpath\" run build && \"$npm_execpath\" run test:chrome-scripts && \"$npm_execpath\" run test:fit && \"$npm_execpath\" run check:dist"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-matcha": "0.7.17",
+    "@stylexjs/stylex": "0.19.2",
+    "@xyflow/react": "13.0.3",
+    "lucide-react": "1.80.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.17",
+    "@biomejs/biome": "2.5.15",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "@vitest/coverage-v8": "5.0.3",
+    "fast-check": "4.11.0",
+    "happy-dom": "20.14.5",
+    "json5": "2.2.3",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2008",
+    "typescript": "7.0.2",
+    "vite": "8.3.4",
+    "vitest": "5.0.3"
+  }
+}

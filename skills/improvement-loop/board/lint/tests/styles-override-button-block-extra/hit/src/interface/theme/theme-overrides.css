@@ -1,0 +1,5 @@
+[data-astryx-theme] .astryx-button {
+  border-radius: var(--board-radius);
+  --_button-radius: var(--board-radius);
+  padding: var(--spacing-8);
+}

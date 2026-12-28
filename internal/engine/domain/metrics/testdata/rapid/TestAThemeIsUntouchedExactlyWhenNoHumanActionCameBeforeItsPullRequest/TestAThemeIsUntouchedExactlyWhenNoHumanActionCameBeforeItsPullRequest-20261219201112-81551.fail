@@ -1,0 +1,24 @@
+# 2026/12/19 20:11:12.521035 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw abefore: []string{}
+# 2026/12/19 20:11:12.521039 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw aafter: []string{}
+# 2026/12/19 20:11:12.521040 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw apr: false
+# 2026/12/19 20:11:12.521041 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw bbefore: []string{}
+# 2026/12/19 20:11:12.521041 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw bafter: []string{"ask"}
+# 2026/12/19 20:11:12.521063 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw bpr: true
+# 2026/12/19 20:11:12.521064 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw cbefore: []string{}
+# 2026/12/19 20:11:12.521064 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw cafter: []string{}
+# 2026/12/19 20:11:12.521064 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] [rapid] draw cpr: false
+# 2026/12/19 20:11:12.521068 [TestAThemeIsUntouchedExactlyWhenNoHumanActionCameBeforeItsPullRequest] 触らずに PR 0（期待 1）・答えて PR 1（期待 0）
+# 
+v0.4.8#18079504763074360723
+0x0
+0x0
+0x0
+0x0
+0xccccccccccccd
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x0

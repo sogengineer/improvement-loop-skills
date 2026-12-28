@@ -1,0 +1,152 @@
+version: "2"
+
+run:
+  tests: true
+
+formatters:
+  enable: [gofmt, goimports]
+  exclusions:
+    paths: [testdata]
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - errorlint
+    - gocyclo
+    - gocognit
+    - nestif
+    - funlen
+    - revive
+    - mnd
+    - gochecknoinits
+    - forbidigo
+    - prealloc
+    - depguard
+  settings:
+    gocyclo:
+      min-complexity: 18
+    gocognit:
+      min-complexity: 85
+    nestif:
+      min-complexity: 17
+    funlen:
+      lines: 90
+      statements: 66
+    mnd:
+      ignored-numbers: ["0", "1", "2"]
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [10]
+        - name: max-control-nesting
+          arguments: [4]
+        - name: context-as-argument
+        - name: indent-error-flow
+        - name: superfluous-else
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^time\.Sleep$
+          msg: 待ちは時計の口（infrastructure/clock）から行う
+        - pattern: ^fmt\.(Print|Printf|Println|Scan|Scanf|Scanln)$
+          msg: domain は外と通信しない。標準出力・入力へ直に触れず、文字列で返して interface の層が出す
+        - pattern: ^os\.(Stdout|Stderr|Stdin)$
+          msg: domain は外と通信しない。標準入出力へ直に触れず、interface の層に任せる
+        - pattern: ^log\.(Print|Printf|Println|Fatal|Fatalf|Fatalln|Panic|Panicf|Panicln)$
+          msg: domain は外と通信しない。ログは書かず、error か戻り値で返して interface の層が出す
+        - pattern: ^os\.Exit$
+          msg: domain は外と通信しない。終了させず error で返して interface の層が終える
+        - pattern: ^(print|println)$
+          msg: domain は外と通信しない。組み込みの print は使わず error で返す
+        - pattern: ^panic$
+          msg: panic は使わず error で返す
+    depguard:
+      rules:
+        main:
+          list-mode: strict
+          files: ["$all", "!**/apps/desktop/**"]
+          allow:
+            - $gostd
+            - improvement-loop-skills$
+            - improvement-loop-skills/
+            - github.com/sogengineer/improvement-loop-skills$
+            - github.com/sogengineer/improvement-loop-skills/
+            - golang.org/x/sync/
+            - github.com/stretchr/testify/assert$
+            - github.com/stretchr/testify/require$
+            - pgregory.net/rapid$
+            - mvdan.cc/sh/v3/
+            - github.com/spf13/cobra$
+            - github.com/spf13/cobra/
+            - github.com/goccy/go-yaml$
+            - github.com/goccy/go-yaml/
+            - golang.org/x/sys/
+        # WHY: 画面の土台のライブラリはアプリだけに許す。足すときは main と両方に書く
+        desktop:
+          list-mode: strict
+          files: ["**/apps/desktop/**"]
+          allow:
+            - $gostd
+            - improvement-loop-skills$
+            - improvement-loop-skills/
+            - github.com/sogengineer/improvement-loop-skills$
+            - github.com/sogengineer/improvement-loop-skills/
+            - golang.org/x/sync/
+            - github.com/stretchr/testify/assert$
+            - github.com/stretchr/testify/require$
+            - pgregory.net/rapid$
+            - mvdan.cc/sh/v3/
+            - github.com/spf13/cobra$
+            - github.com/spf13/cobra/
+            - github.com/goccy/go-yaml$
+            - github.com/goccy/go-yaml/
+            - golang.org/x/sys/
+            - github.com/wailsapp/wails/v3/
+            - github.com/ebitengine/purego$
+            - github.com/ebitengine/purego/objc$
+        domain:
+          list-mode: lax
+          files: ["**/domain/**", "!$test"]
+          deny:
+            - pkg: log
+              desc: domain は外と通信しない（ログは interface の層が出す）
+            - pkg: os
+              desc: domain は外と通信しない（os と os/exec・os/signal は使わない）
+            - pkg: io/fs
+              desc: domain は外と通信しない（ファイルの口は application に置く）
+            - pkg: io/ioutil
+              desc: domain は外と通信しない
+            - pkg: net
+              desc: domain は外と通信しない（net/http も同じ）
+            - pkg: syscall
+              desc: domain は外と通信しない
+            - pkg: database/sql
+              desc: domain は外と通信しない
+            - pkg: plugin
+              desc: domain は外と通信しない
+  exclusions:
+    presets: []
+    rules:
+      - path: _test\.go
+        linters: [gocyclo, mnd, forbidigo, funlen, gocognit]
+      - path-except: (^|/)(application|interface|cmd)/
+        linters: [gocyclo]
+      - path-except: (^|/)(domain|application)/
+        linters: [mnd]
+      # WHY: 場所は path で決め、text は alias に左右されない自前の msg の文言だけで当てる（forbidigo は1つしか置けず、path だけでは Sleep と domain 限定の禁止を分けられない。gorules-8）
+      - path: (^|/)infrastructure/clock/
+        linters: [forbidigo]
+        text: 待ちは時計の口
+      - path-except: (^|/)domain/
+        linters: [forbidigo]
+        text: domain は外と通信しない
+    paths: [testdata]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

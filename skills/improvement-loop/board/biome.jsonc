@@ -1,0 +1,382 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // 層をまたぐ import は tsconfig の別名（@/contract/… など）で書く。層の読み先の表は CONVENTIONS.md の DP1、写し漏れは lint/tests の layers-* が止める。
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    // lint/tests はわざと違反を書いた見本で、scripts/test-lint-rules.ts が一時フォルダで走らせる。dist は vite build の生成物。
+    "includes": ["**", "!lint/tests", "!dist", "!test/fixtures"]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "linter": {
+    "domains": { "react": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      // AC1: a11y の群は全部 error にする（推奨の外の規則も含める）。
+      "a11y": "error",
+      "complexity": {
+        // CX1。置き場ごとに下げる上限は overrides（CX2）。
+        "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 15 } },
+        "noForEach": "error",
+        "noImportantStyles": "error",
+        "noUselessFragments": "error",
+        "noVoid": "error",
+        "useDateNow": "error",
+        // tsconfig の noPropertyAccessFromIndexSignature と逆の書き方を求めるため切る。
+        "useLiteralKeys": "off",
+        "useOptionalChain": "error"
+      },
+      "correctness": {
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error",
+        "useJsxKeyInIterable": "error"
+      },
+      "nursery": {
+        // TY3。as const は当たらない。
+        "noUnsafeTypeAssertion": "error",
+        // TY7
+        "useExhaustiveSwitchCases": "error"
+      },
+      "security": { "noDangerouslySetInnerHtml": "error" },
+      "style": {
+        // 層の表は overrides。ここに書くと overrides の項で置き換わるため、最上位には置かない。
+        "noNonNullAssertion": "error",
+        "noParameterAssign": "error",
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "setInterval": "setInterval は使わない（AS3）。取りに行く間合いは domain の nextPollDelay() が決め、infrastructure の時計の口が1回ずつ setTimeout で呼ぶ",
+              "clearInterval": "setInterval を使わないため要らない（AS3）"
+            }
+          }
+        },
+        "useConst": "error",
+        "useExportType": "error",
+        "useImportType": "error",
+        // NM1。.tsx を PascalCase に限るのは scripts/check-policy.ts。
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": { "requireAscii": true, "filenameCases": ["kebab-case", "PascalCase"] }
+        },
+        // NM3。snake_case の欄名は contract と test の overrides でだけ許す（board.json の欄名をそのまま型にするため）。
+        "useNamingConvention": { "level": "error", "options": { "strictCase": false, "requireAscii": true } },
+        "useTemplate": "error",
+        "useThrowOnlyError": "error"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "error",
+        "noConsole": "error",
+        "noEmptyBlock": "error",
+        "noEvolvingTypes": "error",
+        "noExplicitAny": "error",
+        "noFocusedTests": "error",
+        // 版によっては nursery の群にある。設定の誤りは biome ci が止めるので、上げるときにここを直す。
+        "noImportCycles": "error",
+        "noSkippedTests": "error",
+        "noTsIgnore": "error"
+      }
+    }
+  },
+  // Biome 2.5 は plugin の includes を絶対パスに当てるため、先頭を **/ にする（src/** のままだと黙って当たらない）。
+  "plugins": [
+    { "path": "./lint/domain-pure.grit", "includes": ["**/src/domain/**"] },
+    {
+      "path": "./lint/no-clock-random-in-domain.grit",
+      "includes": ["**/src/domain/**", "**/src/contract/**", "**/src/application/**"]
+    },
+    "./lint/no-discarded-rejection.grit",
+    {
+      "path": "./lint/fetch-only-in-board-source.grit",
+      "includes": ["**/src/**", "!**/src/infrastructure/http-board-source.ts"]
+    },
+    { "path": "./lint/browser-io-only-in-infrastructure.grit", "includes": ["**/src/**", "!**/src/infrastructure/**"] },
+    { "path": "./lint/no-japanese-literal.grit", "includes": ["**/src/**", "!**/src/interface/copy/ui-labels.ts"] },
+    { "path": "./lint/state-hooks-only-in-app.grit", "includes": ["**/src/**", "!**/src/interface/app/**"] },
+    {
+      "path": "./lint/light-attr-only-in-spin-light.grit",
+      "includes": ["**/src/**", "!**/src/interface/parts/SpinLight.tsx"]
+    },
+    { "path": "./lint/no-inline-style.grit", "includes": ["**/src/**"] },
+    { "path": "./lint/no-color-literal-in-svg.grit", "includes": ["**/src/**"] },
+    { "path": "./lint/svg-paint-literal-only.grit", "includes": ["**/src/**"] },
+    { "path": "./lint/no-raw-controls.grit", "includes": ["**/src/interface/**"] },
+    { "path": "./lint/types-only-file.grit", "includes": ["**/src/contract/loop-board.types.ts"] },
+    {
+      "path": "./lint/free-text-reveal-only-in-prose.grit",
+      "includes": ["**/src/**", "!**/src/interface/parts/Prose.tsx", "!**/src/contract/free-text.ts"]
+    },
+    {
+      "path": "./lint/free-text-mentions-only-in-done-view.grit",
+      "includes": ["**/src/**", "!**/src/domain/views/done.view.ts", "!**/src/contract/free-text.ts"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["src/contract/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "!zod"],
+                    "message": "contract が読めるのは同じフォルダと zod だけ（DP1・DP3）。board.json の形はここに1つだけ置く"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "!@/domain/**", "!@/contract/loop-board.types"],
+                    "message": "domain が読めるのは domain と contract/loop-board.types（型だけ）だけ（DP1・DP2・DP4）。React・Astryx・zod・ほかの層・外のパッケージを読まない。../ でなく @/domain/… で書く"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/application/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "!@/application/**", "!@/domain/**", "!@/contract/loop-board.types"],
+                    "message": "application が読めるのは application・domain・contract/loop-board.types だけ（DP1・DP2・FL5）。通信・保存・時計は application/ports の口を通す。React・Astryx を読まない"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/application/use-cases/**"],
+      "linter": {
+        "rules": {
+          // CX2: use-case は手順だけ。分岐が要るなら domain の純粋な関数に出す。
+          "complexity": {
+            "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 5 } }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/infrastructure/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "!@/application/ports/**", "!@/contract/**", "!@/domain/**"],
+                    "message": "infrastructure が読めるのは application/ports（実装する口）・contract・domain だけ（DP1）。画面（interface）と組み立て（composition）を読まない"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/interface/**"],
+      "linter": {
+        "rules": {
+          // CX2: 部品は props から描くだけ。見せる形は domain/views で作る。
+          "complexity": {
+            "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 8 } }
+          },
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!@/interface/**",
+                      "!@/domain/**",
+                      "!@/application/**",
+                      "@/application/ports/**",
+                      "!@/contract/loop-board.types",
+                      "!@/contract/free-text",
+                      "!react",
+                      "!react/jsx-runtime",
+                      "!@astryxdesign/core/*",
+                      "!lucide-react",
+                      "@astryxdesign/core/*.css",
+                      "**/*.css"
+                    ],
+                    "message": "interface が読めるのは interface・domain・application（ports を除く）・contract の型と FreeText・react・lucide-react・@astryxdesign/core/<部品> だけ（DP1・DP7・AX5）。infrastructure・composition・Astryx の内部のパス・StyleX・テーマ・CSS を読まない（テーマと CSS は interface/theme だけ）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/interface/parts/RouteMap.tsx", "src/interface/parts/FlowStage.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!@/interface/**",
+                      "!@/domain/**",
+                      "!@/application/**",
+                      "@/application/ports/**",
+                      "!@/contract/loop-board.types",
+                      "!@/contract/free-text",
+                      "!react",
+                      "!react/jsx-runtime",
+                      "!@astryxdesign/core/*",
+                      "!lucide-react",
+                      "!@xyflow/react",
+                      "@astryxdesign/core/*.css",
+                      "**/*.css"
+                    ],
+                    "message": "RouteMap.tsx・FlowStage.tsx は interface の表に加えて @xyflow/react（図の部品）だけを読める（DP1・DE2）。React Flow の CSS は interface/theme だけが読む"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/interface/theme/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!@/interface/**",
+                      "!react",
+                      "!react/jsx-runtime",
+                      "!@astryxdesign/core/*",
+                      "!@astryxdesign/core/locales/ja-JP.generated.js",
+                      "!@astryxdesign/theme-matcha/built",
+                      "!@astryxdesign/theme-matcha/theme.css",
+                      "!@xyflow/react/dist/base.css"
+                    ],
+                    "message": "テーマの読み込みは interface/theme の1か所（AX5）。Astryx の CSS は core の reset.css・astryx.css とテーマの theme.css（字の形は自前の fonts.css）、React Flow の CSS は base.css だけを読む"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/composition/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!@/application/**",
+                      "!@/infrastructure/**",
+                      "!@/interface/app/**",
+                      "!react"
+                    ],
+                    "message": "composition は infrastructure の実体を application の口に結び、interface/app に渡すだけ（FL6・DP1）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/main.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!@/composition/**", "!@/interface/theme/**", "!react", "!react-dom/client"],
+                    "message": "main.tsx は composition の入口を描くだけ（FL1）"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["test/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": {
+              "level": "error",
+              "options": {
+                "strictCase": false,
+                "requireAscii": true,
+                "conventions": [
+                  { "selector": { "kind": "objectLiteralProperty" }, "formats": ["camelCase", "snake_case"] }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+}

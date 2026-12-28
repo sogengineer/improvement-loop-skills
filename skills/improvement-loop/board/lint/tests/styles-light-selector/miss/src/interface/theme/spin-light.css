@@ -1,0 +1,9 @@
+.lb-light {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-light[data-light]::before {
+    animation: none;
+  }
+}

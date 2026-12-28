@@ -1,0 +1,6 @@
+:root {
+  --board-line: var(--color-border);
+  --board-head: 85%;
+  --board-light-reach: -50%;
+  --board-spin-duration: calc(var(--duration-slow) * 7);
+}

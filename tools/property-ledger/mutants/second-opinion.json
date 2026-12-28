@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "P-SOF-01",
+      "file": "internal/engine/application/engine/engine.go",
+      "find": "lane.LastEnd() == domain.UsageLimit && lane.Seat() == SeatIndependent && e.opts.Fallback",
+      "replace": "lane.LastEnd() == domain.UsageLimit && e.opts.Fallback"
+    },
+    {
+      "id": "P-SOF-01",
+      "file": "internal/engine/application/engine/engine.go",
+      "find": "wake = stamp.At()\n\t\tcase wake == 0",
+      "replace": "wake = stamp.At().Add(domain.DefaultLimits().Wait())\n\t\tcase wake == 0"
+    },
+    {
+      "id": "P-SOF-02",
+      "file": "internal/engine/application/engine/engine.go",
+      "find": "run.Step() == domain.StepReview && issued.Seat() == SeatIndependent && e.opts.Fallback != \"\"",
+      "replace": "run.Step() == domain.StepReview && e.opts.Fallback != \"\""
+    },
+    {
+      "id": "P-SOF-03",
+      "file": "internal/engine/infrastructure/settings/settings.go",
+      "find": "case keyWritten(raw, fallbackRole):",
+      "replace": "case false:"
+    },
+    {
+      "id": "P-SOF-03",
+      "file": "internal/engine/infrastructure/settings/settings.go",
+      "find": "if strings.EqualFold(s.Fallback, noFallback) {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-SOF-04",
+      "file": "internal/engine/application/engine/brief_inputs.go",
+      "find": "if e.Run().Step() == domain.StepReview && e.Seat() == SeatFallback {\n\t\t\t\tissued[e.Token()] = e",
+      "replace": "if e.Run().Step() == domain.StepReview && e.Seat() == SeatFallback {\n\t\t\t\tseats = append(seats, e.Model())"
+    },
+    {
+      "id": "P-SOF-05",
+      "file": "internal/engine/application/engine/engine.go",
+      "find": "if id == domain.StepReview {\n\t\tseat = SeatIndependent",
+      "replace": "if true {\n\t\tseat = SeatIndependent"
+    },
+    {
+      "id": "P-SOF-06",
+      "file": "internal/engine/infrastructure/agent/agent.go",
+      "find": "if model != \"\" && !HasFlag(argv[1:], \"--model\") {",
+      "replace": "if model != \"\" {"
+    },
+    {
+      "id": "P-SOF-08",
+      "file": "internal/engine/infrastructure/settings/settings.go",
+      "find": "reviewer == \"\" || seat == \"\" || reviewer == seat",
+      "replace": "reviewer == \"\" || seat == \"\""
+    },
+    {
+      "id": "P-SOF-11",
+      "file": "internal/engine/application/engine/brief_inputs.go",
+      "find": "e.Lane() != lane || e.Round() != round",
+      "replace": "e.Lane() != lane"
+    },
+    {
+      "id": "P-SOF-11",
+      "file": "internal/engine/application/engine/brief_inputs.go",
+      "find": "e.Lane() != lane || e.Round() != round",
+      "replace": "e.Round() != round"
+    },
+    {
+      "id": "P-SOF-19",
+      "file": "internal/runner/application/runner_engine.go",
+      "find": "if lane.WakeDue(now) {",
+      "replace": "if true {"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "properties": [
+    {
+      "id": "P-FACTS-01",
+      "claim": "担当の返答を契約の検査から関門まで流すと、根拠の行つきの外れが引用のずれだけならテーマを見送らず、目的を崩す外れ（種類の欄が無い・表に無い値を含む）が1つでもあれば見送る。表に無い種類で返答を差し戻さない（差し戻すと同じ返答の目的を崩す外れまで失われる）。届かない・法務の見送りは外れの種類で変わらない",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_judge_property_test.go::TestLedgerPFacts01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/step/judge.go"
+      ],
+      "origin": "根拠つきの外れが1行でもあればテーマを丸ごと見送っていたので、要求票を書いた後にコードが進んで行番号・数・名前・場所が古くなっただけの人の要求まで落ちていた"
+    }
+  ]
+}

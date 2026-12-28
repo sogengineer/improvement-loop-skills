@@ -1,0 +1,114 @@
+{
+  "properties": [
+    {
+      "id": "P-GUARDS-01",
+      "claim": "どの既存の設定でも、ガードの項目を2回足すと2回目は何も足さず中身も変わらず、項目は足した・同じ・食い違いのどれか1つにだけ数える",
+      "kind": "core",
+      "test": "internal/engine/domain/guardsettings/ledger_property_test.go::TestLedgerPGuards01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/guardsettings/merge.go"
+      ],
+      "origin": "導入のたびに流す口が、同じ deny や env を重ねて足すと、流すほど設定が膨らみ、人が読む足した・同じの表示も当てにならなくなる"
+    },
+    {
+      "id": "P-GUARDS-02",
+      "claim": "どの既存の設定でも、ガードの項目を足した後に既存の項目は消えず上書きされず、食い違う値は残して知らせる",
+      "kind": "core",
+      "test": "internal/engine/domain/guardsettings/ledger_property_test.go::TestLedgerPGuards02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/guardsettings/merge.go"
+      ],
+      "origin": "人が手で書いた設定（許可・環境変数・プラグインの切り替え）を導入の口が上書きすると、人の決めた守りや緩めが黙って変わる"
+    },
+    {
+      "id": "P-GUARDS-03",
+      "claim": "project-dir が worktree でも、設定を書くのとプラグインを入れるのは本体のチェックアウトの根だけで、入れるのは食い違いが無く効いていないときだけ、成功と言うのは効くと確かめたときだけ",
+      "kind": "core",
+      "test": "internal/engine/application/guards/ledger_property_test.go::TestLedgerPGuards03",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/guards/install.go"
+      ],
+      "origin": "共有の設定は起動したフォルダからしか読まれず、手元の設定は本体の根のものが使われる。worktree に書くとほかの worktree の担当にガードが効かないまま回り続ける"
+    },
+    {
+      "id": "P-GUARDS-04",
+      "claim": "どの config.yaml の値でも、書いた LOOP_ALLOWED_DIRS はフックの照らし方で無関係なフォルダを許さず、値が欠けた・形が違うときは何も書かずに失敗し、正しい値なら断らない",
+      "kind": "core",
+      "test": "internal/engine/domain/guardsettings/ledger_property_test.go::TestLedgerPGuards04",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/guardsettings/values.go"
+      ],
+      "origin": "worktrees-dir・worktree-prefix を欠いた設定で LOOP_ALLOWED_DIRS が /* になり、auto-merge が真だと、無関係なフォルダからのマージの確認まで省かれた"
+    },
+    {
+      "id": "P-GUARDS-05",
+      "claim": "どの既存の設定でも、ガードの項目は足した・同じ・食い違いのうち、既存の値から決まる正しい1つに数える（節が物でない・値の型か値が違えば食い違い、無ければ足した、型と値が同じなら同じ）",
+      "kind": "core",
+      "test": "internal/engine/domain/guardsettings/ledger_property_test.go::TestLedgerPGuards05",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/guardsettings/merge.go"
+      ],
+      "origin": "項目の数え方の総数だけを見る性質では、同じ deny をプラグインの名前で数える・食い違うマージの許しを同じと数える誤りが通った。人が読む足した・同じ・食い違いの表示が当てにならず、食い違う値を見逃す"
+    },
+    {
+      "id": "P-GUARDS-06",
+      "claim": "効くかの確かめは project-dir で行い、入れる・書く前に本体でコミットから外し（追跡済みなら入れず書かない）、書くのは書く直前に読み直した中身に足したもので、一時のファイルは本体の .git の中に置く",
+      "kind": "core",
+      "test": "internal/engine/application/guards/ledger_property_test.go::TestLedgerPGuards06",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/guards/install.go"
+      ],
+      "origin": "確かめの場所を本体に変えても、CLI の確かめの間にほかの書き手が足した項目を古い中身で置き換えて消しても、Python が直に作った設定や落ちた一時のファイルが git の管理対象に残っても、性質が通った"
+    },
+    {
+      "id": "P-GUARDS-07",
+      "claim": "効くかの確かめ・読み直し・書き込みのどの口の間に人がプラグインを false にしても、その後に入れる口を呼ばず、人の false は残り、成功と言わない（入れる口の CLI が自分で読み書きする間は除く）",
+      "kind": "core",
+      "test": "internal/engine/application/guards/ledger_property_test.go::TestLedgerPGuards07",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/guards/install.go"
+      ],
+      "origin": "最初の確かめの後に読み直さずに入れていたので、CLI の確かめの間に人が切ったプラグインを、入れる口が真に戻して成功と言った"
+    },
+    {
+      "id": "P-GUARDS-08",
+      "claim": "許す範囲の env（LOOP_ALLOWED_DIRS・LOOP_REPO・LOOP_ALLOW_MERGE・LOOP_ALLOW_ISSUES）が既にあって config.yaml から作る値と型か値が違う・env が物でないときは、入れず書かずに失敗し、鍵ごとに直す行を出す。違わなければ直す行を出さない",
+      "kind": "core",
+      "test": "internal/engine/domain/guardsettings/ledger_property_test.go::TestLedgerPGuards08",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/guardsettings/merge.go"
+      ],
+      "origin": "前の版で LOOP_ALLOWED_DIRS が /*:/p のように広がっていると、既存の値として残したまま成功し、無関係なフォルダからのマージの確認が省かれ続けた"
+    },
+    {
+      "id": "P-GUARDS-09",
+      "claim": "main-branch の検めは、git check-ref-format --branch が通す名前を通し、断る名前を断る",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/agentsettings/ledger_property_test.go::TestLedgerPGuards09",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/guardsettings/values.go"
+      ],
+      "origin": "パスのワイルドカードの字をブランチにも当てたので、git が正しいとする main] を断り、git が断る a..b を通した"
+    },
+    {
+      "id": "P-GUARDS-10",
+      "claim": "install_guards の読む・確かめる・コミットから外す・入れる・書くのどの口の間に、別の書き手が settings.local.json へ書いた変更（env の鍵の追加・permissions.deny の項目の追加・enabledPlugins の対象を false にする、のどれか）も、install_guards の後のファイルに残る（消されず、元に戻されない）。入れる口の CLI が自分で読み書きする間は除く",
+      "kind": "core",
+      "test": "internal/engine/application/guards/ledger_property_test.go::TestLedgerPGuards10",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/guards/install.go"
+      ],
+      "origin": "口を呼ぶ間に別の書き手が足した項目を、古い読みのまま書いて消す・人が切ったプラグインを入れる口で真に戻す、という同じ形の穴が、箇所ごとの直しで2回出た。口ごとの個別の性質では次の箇所の同じ穴を止められない"
+    }
+  ]
+}

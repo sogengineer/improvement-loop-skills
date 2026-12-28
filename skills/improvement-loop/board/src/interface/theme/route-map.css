@@ -1,0 +1,214 @@
+.lb-flow {
+  --xy-background-color: var(--board-surface);
+  position: relative;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.lb-flow[data-scroll] {
+  inline-size: max-content;
+}
+
+.lb-flow-room {
+  display: block;
+  block-size: auto;
+}
+
+.lb-flow:not([data-scroll]) .lb-flow-room {
+  inline-size: 100%;
+}
+
+.lb-flow-stage {
+  position: absolute;
+  inset: calc(var(--spacing-1) * -1);
+}
+
+.lb-flow .react-flow__handle {
+  visibility: hidden;
+}
+
+.lb-flow .react-flow,
+.lb-flow .react-flow__pane {
+  overflow: visible;
+  cursor: default;
+}
+
+.lb-route-tall {
+  display: none;
+}
+
+.lb-flow .lb-station {
+  position: relative;
+  display: block;
+  block-size: 100%;
+  margin: 0;
+}
+
+.lb-flow .lb-stop {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  inline-size: max-content;
+  max-inline-size: none;
+  transform: translateX(-50%);
+  border-radius: var(--board-radius);
+  pointer-events: auto;
+  cursor: default;
+  text-decoration: none;
+}
+
+.lb-flow .lb-stop[href] {
+  cursor: pointer;
+}
+
+.lb-flow .lb-stop[href]:hover {
+  background: var(--color-overlay-hover);
+}
+
+.lb-flow .lb-stop[href]:active {
+  background-image: linear-gradient(var(--color-overlay-pressed) 0 0);
+}
+
+.lb-stop-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-0-5);
+  min-inline-size: var(--size-element-lg);
+}
+
+.lb-stop-dot {
+  position: relative;
+  flex: none;
+}
+
+.lb-stop-dot > svg {
+  display: block;
+  overflow: visible;
+}
+
+.lb-flow .lb-station[data-state="ahead"] {
+  color: var(--board-edge);
+}
+
+.lb-flow .lb-stop-ring {
+  color: var(--color-text-primary);
+  fill: var(--board-surface);
+  stroke-width: calc(var(--board-line-width) * 2);
+}
+
+.lb-flow .lb-station:not([data-state="done"]) .lb-stop-dot > svg circle {
+  fill: var(--board-surface);
+}
+
+.lb-station-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lb-station-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--text-body-leading);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.lb-station-name {
+  box-sizing: border-box;
+  padding-inline: var(--spacing-1);
+  border-radius: var(--board-radius-inner);
+  color: var(--color-text-primary);
+}
+
+.lb-route .lb-route-flat .lb-station-name {
+  inline-size: max-content;
+  max-inline-size: calc(var(--spacing-6) * 2 + var(--spacing-3));
+  white-space: normal;
+  word-break: auto-phrase;
+}
+
+.lb-flow .lb-station[data-state="ahead"] .lb-station-name {
+  color: var(--color-text-secondary);
+}
+
+.lb-flow .lb-station[data-state="here"] .lb-station-text > :not(.lb-station-why),
+.lb-flow .lb-station[data-shown="true"] .lb-station-name {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-flow .lb-station[data-shown="true"] .lb-station-name {
+  background: var(--color-accent-muted);
+}
+
+.lb-station-text .lb-station-why {
+  grid-column: 1 / -1;
+  padding-inline: var(--spacing-1);
+  color: var(--color-text-yellow);
+}
+
+.lb-route-flat {
+  max-inline-size: calc(var(--size-element-md) * 14);
+}
+
+.lb-route-tall .lb-stop {
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  transform: translateY(-50%);
+}
+
+.lb-route-tall .lb-stop-face {
+  flex-direction: row;
+  gap: var(--spacing-1);
+  min-block-size: var(--size-element-lg);
+}
+
+.lb-route-tall .lb-station-text {
+  display: grid;
+  grid-template-columns: calc(var(--spacing-6) * 4 + var(--spacing-1-5)) auto;
+  align-items: center;
+  justify-items: start;
+  text-align: start;
+}
+
+.lb-station-lap {
+  margin-inline-start: var(--spacing-1);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-rail {
+  color: var(--color-icon-gray);
+}
+
+.lb-rail[data-ahead="true"] {
+  color: var(--board-edge);
+}
+
+.lb-rail-label {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-rail-why {
+  fill: var(--color-text-yellow);
+  font-weight: var(--font-weight-normal);
+}
+
+@media (max-width: 660px) {
+  .lb-route .lb-route-flat {
+    display: none;
+  }
+
+  .lb-route .lb-route-tall {
+    display: block;
+  }
+}

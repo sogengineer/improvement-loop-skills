@@ -1,0 +1,143 @@
+{
+  "findings": [
+    {
+      "id": "F-PR100-01",
+      "kind": "unchecked-input-widens-scope",
+      "severity": "高",
+      "origin": {
+        "pr": 100
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_harness/application/guard_install.py",
+        "skills/improvement-loop/loopctl/loop_harness/domain/guard_settings.py"
+      ],
+      "summary": "worktrees-dir・worktree-prefix を欠いた設定で install-guards を流すと、マージを許すフォルダの範囲が全フォルダに広がった",
+      "guards": [
+        {
+          "id": "P-GUARDS-04",
+          "scope": "site"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/application/guard_install.py",
+          "find": "    problems = value_problems(values)\n",
+          "replace": "    problems = []\n"
+        },
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/domain/guard_settings.py",
+          "find": "    if not prefix or prefix in",
+          "replace": "    if prefix in"
+        }
+      ]
+    },
+    {
+      "id": "F-PR100-02",
+      "kind": "concurrent-overwrite",
+      "severity": "高",
+      "origin": {
+        "pr": 100
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_harness/application/guard_install.py"
+      ],
+      "summary": "効くかを CLI で確かめる間に別の書き手が設定へ足した env の鍵を、確かめる前の読みのまま書いて消した",
+      "guards": [
+        {
+          "id": "P-GUARDS-06",
+          "scope": "site"
+        },
+        {
+          "id": "P-GUARDS-10",
+          "scope": "kind"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/application/guard_install.py",
+          "find": "        applied.append(merge(now, wanted))",
+          "replace": "        applied.append(merge(current, wanted))"
+        }
+      ]
+    },
+    {
+      "id": "F-PR100-03",
+      "kind": "inherited-env-redirects-target",
+      "severity": "高",
+      "origin": {
+        "pr": 100
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_harness/infrastructure/claude_agent_settings.py"
+      ],
+      "summary": "親のプロセスの GIT_DIR などを git にそのまま渡し、指したフォルダでない別のリポジトリの本体を書き先にした",
+      "guards": [
+        {
+          "id": "skills/improvement-loop/loopctl/tests/test_guard_install.py::RealGatewayTest::test_parent_git_variables_do_not_redirect_the_main_root",
+          "scope": "site"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/infrastructure/claude_agent_settings.py",
+          "find": "check=False, env=child_environ())",
+          "replace": "check=False, env=None)"
+        }
+      ]
+    },
+    {
+      "id": "F-PR100-04",
+      "kind": "secret-left-committable",
+      "severity": "高",
+      "origin": {
+        "pr": 100
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_harness/infrastructure/claude_agent_settings.py"
+      ],
+      "summary": "書き込みの途中で止まると、env を含む設定の一時のファイルが .claude の下に残り、git の除外に当たらずコミットされえた",
+      "guards": [
+        {
+          "id": "P-GUARDS-06",
+          "scope": "site"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/infrastructure/claude_agent_settings.py",
+          "find": "suffix=\".json\", dir=scratch_dir)",
+          "replace": "suffix=\".json\", dir=os.path.dirname(path))"
+        }
+      ]
+    },
+    {
+      "id": "F-PR100-05",
+      "kind": "concurrent-overwrite",
+      "severity": "高",
+      "origin": {
+        "pr": 100
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_harness/application/guard_install.py"
+      ],
+      "summary": "効くかを確かめる間に人がプラグインを false にしても、入れる口を呼んで true に戻した",
+      "guards": [
+        {
+          "id": "P-GUARDS-07",
+          "scope": "site"
+        },
+        {
+          "id": "P-GUARDS-10",
+          "scope": "kind"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/application/guard_install.py",
+          "find": "            if not blockers(fresh):\n",
+          "replace": "            if True:\n"
+        }
+      ]
+    }
+  ]
+}

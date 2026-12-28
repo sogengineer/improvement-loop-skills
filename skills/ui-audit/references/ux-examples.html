@@ -1,0 +1,530 @@
+<!doctype html>
+<!--
+良い画面の基準（ux-criteria.md）の実例。場面の型ごとに、id の付いた区画を1つずつ置く（id は基準の9章の表の「実例の id」）。最後の2つの区画（id="parts" と id="grouping"）は型ではなく、実例に出てくる部品の表の見本と、まとまりの作り方の見本。
+写すのは置き方（何を・どこに・どの順で）。色・書体・角丸・文言はプロジェクトのものを使う。
+題材（運動の記録アプリ）と、下の CSS 変数の色・書体・角丸は、置き方を見せるための中立の仮の値。外部の読み込み（フォント・スクリプト・画像）は使わない。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>良い画面の実例</title>
+<style>
+/* 色・書体・角丸はここにまとめる。プロジェクトに当てるときは、ここをプロジェクトの値に読み替え、置き方だけを写す。 */
+:root {
+  --page: #eef0f3;          /* 資料の地 */
+  --app: #f8fafc;           /* アプリの地 */
+  --surface: #ffffff;       /* 情報を載せる面 */
+  --line: #e2e8f0;          /* 面の中の区切り */
+  --ink: #0f172a;           /* 文字 */
+  --muted: #475569;         /* 補助の文字 */
+  --accent: #2563eb;        /* 主な行動・選択中・フォーカス */
+  --accent-pressed: #1d4ed8; /* 主な行動を押している */
+  --accent-ink: #ffffff;    /* アクセントの上の文字 */
+  --accent-soft: #e8efff;   /* 選ぶ・増減する部品の地 */
+  --waiting: #fef3c7;       /* 利用者の対応を待つものの面 */
+  --danger: #b91c1c;        /* 削除 */
+  --keyboard: #d1d5db;      /* キーボードの代わりの枠 */
+  --font: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --radius: 8px;            /* 部品の角丸 */
+  --frame-radius: 24px;     /* 端末の枠（資料の部分。アプリの角丸ではない） */
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font-family: var(--font); font-size: 15px; line-height: 1.6;
+  padding: 28px 16px 56px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0; }
+p { margin: 0; }
+.lead { max-width: 40em; }
+.head { display: flex; flex-direction: column; gap: 10px; }
+.board { display: grid; gap: 40px 28px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+.example { display: flex; flex-direction: column; gap: 12px; align-items: center; min-width: 0; }
+.note { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; }
+.note h2 { font-size: 16px; margin: 0; }
+.note .ids { color: var(--muted); }
+.note ul { margin: 0; padding-left: 1.2em; }
+
+/* ここから下がアプリの画面 */
+.phone { width: 100%; max-width: 320px; min-height: 640px; background: var(--app); border-radius: var(--frame-radius); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); }
+.screen { padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+.title { font-size: 20px; font-weight: 700; line-height: 1.3; }
+.sub { font-size: 13px; color: var(--muted); }
+.label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.panel { background: var(--surface); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.big { font-size: 32px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.big small { font-size: 15px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.row b { font-weight: 600; }
+.row .v { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 6px; text-align: right; }
+.chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); flex: none; }
+.list { background: var(--surface); border-radius: var(--radius); padding: 0 16px; }
+.list .row + .row { border-top: 1px solid var(--line); }
+button { font: inherit; color: var(--ink); }
+.primary { border: 0; font-weight: 700; font-size: 16px; color: var(--accent-ink); background: var(--accent); border-radius: var(--radius); min-height: 52px; width: 100%; }
+.choice { border: 0; font-weight: 600; font-size: 14px; background: var(--accent-soft); border-radius: var(--radius); min-height: 48px; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.textlink { border: 0; background: none; font-size: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 0; text-align: left; }
+.bottom { margin-top: auto; padding: 12px 16px 16px; background: var(--app); display: flex; flex-direction: column; gap: 8px; box-shadow: 0 -2px 8px rgba(15, 23, 42, .08); }
+.tabs { background: var(--surface); display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px 10px; border-top: 1px solid var(--line); }
+.screen + .tabs { margin-top: auto; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); min-height: 48px; justify-content: center; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: var(--accent); font-weight: 700; }
+.rec .row { min-height: 60px; }
+.when { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; display: block; }
+.waiting { background: var(--waiting); margin: 0 -16px; padding: 0 16px; }
+.waiting .v { color: var(--ink); font-weight: 600; }
+.switch { width: 48px; height: 28px; border-radius: 14px; background: var(--accent); position: relative; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); }
+.danger { color: var(--danger); font-weight: 600; font-size: 14px; display: flex; align-items: center; min-height: 44px; margin-top: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > .name { font-weight: 600; }
+.hint { font-size: 13px; color: var(--muted); }
+.input { background: var(--surface); border-radius: var(--radius); min-height: 48px; padding: 0 12px; display: flex; align-items: center; border: 1px solid var(--line); }
+.input.focus { border: 2px solid var(--accent); }
+.input.empty { color: var(--muted); }
+.date { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 6px; }
+.date .input { gap: 2px; font-variant-numeric: tabular-nums; }
+.date .input small { font-size: 13px; color: var(--muted); }
+.pick { border: 0; font-size: 14px; font-weight: 600; background: var(--accent-soft); border-radius: var(--radius); min-height: 48px; padding: 0 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 10px; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.tag .x { color: var(--muted); }
+.addrow { border: 1px solid var(--line); font-size: 15px; font-weight: 600; background: var(--surface); border-radius: var(--radius); min-height: 48px; width: 100%; }
+.steps { display: flex; gap: 6px; }
+.steps i { height: 6px; flex: 1; border-radius: 3px; background: var(--line); }
+.steps i.now { background: var(--accent); }
+.dimmed { opacity: .35; flex: 0 1 auto; }
+.sheet { margin-top: auto; background: var(--surface); border-radius: 16px 16px 0 0; padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -6px 20px rgba(15, 23, 42, .14); }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; }
+.candidates { display: flex; flex-wrap: wrap; gap: 8px; }
+.candidates button { border: 0; background: var(--accent-soft); border-radius: var(--radius); padding: 0 12px; min-height: 44px; font-size: 14px; font-weight: 600; }
+.addline { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.addline .primary { width: auto; padding: 0 18px; min-height: 48px; }
+.keyboard { background: var(--keyboard); min-height: 170px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.presets button { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); min-height: 48px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.presets button.on { border: 2px solid var(--accent); color: var(--accent); }
+.stepper { display: grid; grid-template-columns: 48px 1fr 48px; gap: 8px; align-items: center; }
+.stepper button { border: 0; font-size: 20px; font-weight: 700; background: var(--accent-soft); border-radius: var(--radius); min-height: 48px; }
+.stepper .input { justify-content: center; font-size: 20px; font-weight: 700; gap: 4px; font-variant-numeric: tabular-nums; }
+.stepper .input small { font-size: 14px; }
+.back { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px; color: var(--accent); }
+.back .chev { transform: rotate(-135deg); border-color: var(--accent); }
+.parts { width: 100%; background: var(--surface); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.parts h2 { font-size: 16px; margin: 0; }
+.tablewrap { overflow-x: auto; }
+.parts table { border-collapse: collapse; width: 100%; min-width: 880px; font-size: 14px; }
+.parts th, .parts td { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.parts th { border-top: 0; color: var(--muted); font-size: 13px; }
+.grouping { width: 100%; display: grid; gap: 24px 28px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+.grouping h2 { grid-column: 1 / -1; font-size: 16px; margin: 0; }
+.grouping .lead { grid-column: 1 / -1; }
+.boxed { display: flex; flex-direction: column; gap: 8px; }
+.boxed .box { border: 1px solid var(--muted); border-radius: var(--radius); padding: 8px 12px; background: var(--surface); }
+.spaced { display: flex; flex-direction: column; gap: 24px; }
+.spaced .grp { display: flex; flex-direction: column; gap: 4px; }
+.spaced .grp .label { padding: 0 4px; }
+.states { display: flex; flex-wrap: wrap; gap: 6px; }
+.states .s { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 10px; border-radius: var(--radius); font-size: 13px; white-space: nowrap; }
+.s.p-normal { background: var(--accent); color: var(--accent-ink); }
+.s.p-pressed { background: var(--accent-pressed); color: var(--accent-ink); }
+.s.p-busy { background: var(--accent); color: var(--accent-ink); opacity: .7; }
+.s.p-disabled { background: var(--line); color: var(--muted); }
+.s.o-normal { background: var(--surface); border: 1px solid var(--line); }
+.s.o-pressed { background: var(--app); border: 1px solid var(--muted); }
+.s.o-disabled { background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.s.c-normal { background: var(--accent-soft); }
+.s.c-on { background: var(--accent); color: var(--accent-ink); }
+.s.i-normal { background: var(--surface); border: 1px solid var(--line); }
+.s.i-focus { background: var(--surface); border: 2px solid var(--accent); }
+.s.i-error { background: var(--surface); border: 2px solid var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1>良い画面の実例</h1>
+    <p class="lead">良い画面の基準の、場面の型ごとの実例です。写すのは置き方（何を・どこに・どの順で）で、色・書体・角丸・文言はプロジェクトのものを使います。題材は運動の記録アプリで、中身は置き方を見せるための仮のものです。</p>
+  </header>
+
+  <div class="board">
+
+    <section class="example" id="home">
+      <div class="phone">
+        <div class="screen">
+          <div class="title">きょう</div>
+          <div class="panel">
+            <div>
+              <div class="label">今週の目標まで</div>
+              <div class="big">あと40<small>分</small></div>
+              <div class="sub">今週 110分・2回</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="row" style="min-height:0">
+              <b>前回の記録</b>
+              <span class="sub">11/9 7:10・ランニング 32分</span>
+            </div>
+            <div>きつさはどうでしたか？</div>
+            <div class="choices">
+              <button type="button" class="choice">楽</button>
+              <button type="button" class="choice">ふつう</button>
+              <button type="button" class="choice">きつい</button>
+            </div>
+            <button type="button" class="textlink">答えずに閉じる</button>
+          </div>
+          <div class="list">
+            <div class="row"><b>距離の測り方を確かめる</b><span class="chev"></span></div>
+          </div>
+        </div>
+        <div class="bottom">
+          <button type="button" class="primary">記録をはじめる</button>
+        </div>
+        <nav class="tabs" aria-label="主な移動先">
+          <span class="tab on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l9 6-9 6z" fill="currentColor"/></svg>きょう</span>
+          <span class="tab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>記録</span>
+          <span class="tab"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>設定</span>
+        </nav>
+      </div>
+      <div class="note">
+        <h2>最初の画面</h2>
+        <p class="ids">当たる基準: 印象2・置き方1・置き方2・置き方3・位置1・位置2</p>
+        <ul>
+          <li>答え（目標まであと何分）が画面で最大の文字で、いちばん上にある。</li>
+          <li>前回の続き（対応を待つもの）→ 準備の入口1行 の順。設定・説明文・削除は出さない。</li>
+          <li>主な行動「記録をはじめる」は下に固定し、塗りはこれ1つだけ。その下に主な移動先のタブ。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="example" id="records">
+      <div class="phone">
+        <div class="screen">
+          <div class="title">記録</div>
+          <div class="panel">
+            <div>
+              <div class="label">今月</div>
+              <div class="big">12<small>回</small> 5<small>時間</small>40<small>分</small></div>
+              <div class="sub">先月より 2回多い</div>
+            </div>
+          </div>
+          <div>
+            <div class="row" style="min-height:32px"><b>これまで</b><span class="sub">新しい順・12件</span></div>
+            <div class="list rec">
+              <div class="row waiting"><span><span class="when">11/09 07:10・32分</span><b>きつさが未入力です</b></span><span class="v">答える<span class="chev"></span></span></div>
+              <div class="row"><span><span class="when">11/07 19:30・45分</span><b>ランニング 6.2km</b></span><span class="v">ふつう<span class="chev"></span></span></div>
+              <div class="row"><span><span class="when">11/05 06:50・20分</span><b>ウォーキング 1.8km</b></span><span class="v">楽<span class="chev"></span></span></div>
+              <div class="row"><span><span class="when">11/03 18:00・60分</span><b>水泳</b></span><span class="v">きつい<span class="chev"></span></span></div>
+            </div>
+          </div>
+        </div>
+        <nav class="tabs" aria-label="主な移動先">
+          <span class="tab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l9 6-9 6z" fill="currentColor"/></svg>きょう</span>
+          <span class="tab on"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>記録</span>
+          <span class="tab"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>設定</span>
+        </nav>
+      </div>
+      <div class="note">
+        <h2>記録の一覧</h2>
+        <p class="ids">当たる基準: 印象1・印象2・置き方2・置き方4・置き方5</p>
+        <ul>
+          <li>要点のまとめが最大の文字で先頭にあり、その下に並び順と件数。</li>
+          <li>色の面は、対応を待つ行（きつさが未入力）だけ。色に加えて文言でも示す。</li>
+          <li>記録の設定・削除は置かない（設定の画面にまとめる）。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="example" id="settings">
+      <div class="phone">
+        <div class="screen">
+          <div class="title">設定</div>
+          <div>
+            <div class="label" style="padding:0 4px 6px">あなた</div>
+            <div class="list">
+              <div class="row"><b>プロフィール</b><span class="v">30代・ランニング ほか<span class="chev"></span></span></div>
+              <div class="row"><b>週の目標</b><span class="v">週3回・150分<span class="chev"></span></span></div>
+            </div>
+          </div>
+          <div>
+            <div class="label" style="padding:0 4px 6px">記録</div>
+            <div class="list">
+              <div class="row"><b>位置情報で距離を測る</b><span class="switch" role="img" aria-label="オン"></span></div>
+              <div class="row"><b>残すものと残さないもの</b><span class="chev"></span></div>
+            </div>
+          </div>
+          <div>
+            <div class="label" style="padding:0 4px 6px">お知らせ</div>
+            <div class="list">
+              <div class="row"><b>週の振り返りの通知</b><span class="v">日曜 20:00<span class="chev"></span></span></div>
+            </div>
+          </div>
+          <div class="danger" style="padding:0 4px">記録を全て削除する…</div>
+        </div>
+        <nav class="tabs" aria-label="主な移動先">
+          <span class="tab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l9 6-9 6z" fill="currentColor"/></svg>きょう</span>
+          <span class="tab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>記録</span>
+          <span class="tab on"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>設定</span>
+        </nav>
+      </div>
+      <div class="note">
+        <h2>設定の一覧</h2>
+        <p class="ids">当たる基準: 印象3・置き方5・置き方6</p>
+        <ul>
+          <li>まとまりの見出し → 行（項目名・いまの値・矢印）。開かなくても、いまの値がわかる。</li>
+          <li>入力欄そのものは置かず、行から開く。右向きの矢印の行は、どれも次の画面へ移る。</li>
+          <li>削除はいちばん下に離して置く。</li>
+          <li>動き: スイッチは押した時点で反映する。矢印の行は次の画面へ移る。</li>
+          <li>まとまり2: まとまりの見出しは、前の組より自分の行に近い。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="example" id="form">
+      <div class="phone">
+        <div class="screen">
+          <div class="back"><span class="chev"></span>設定</div>
+          <div class="title">プロフィール</div>
+          <div class="field">
+            <span class="name">表示名 *</span>
+            <span class="hint">20文字まで</span>
+            <div class="input">ラン好き</div>
+          </div>
+          <div class="field">
+            <span class="name">生年月日 *</span>
+            <div class="date">
+              <div class="input">1992<small>年</small></div>
+              <div class="input">4<small>月</small></div>
+              <div class="input">18<small>日</small></div>
+              <button type="button" class="pick">選ぶ</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="name">よくする種目</span>
+            <span class="hint">5つまで</span>
+            <div class="tags">
+              <span class="tag">ランニング <span class="x">×</span></span>
+              <span class="tag">水泳 <span class="x">×</span></span>
+            </div>
+            <button type="button" class="addrow">＋ 種目を足す</button>
+          </div>
+          <div class="list">
+            <div class="row"><b>身長・体重</b><span class="v">170cm・62kg<span class="chev"></span></span></div>
+            <div class="row"><b>単位</b><span class="v">km・kg<span class="chev"></span></span></div>
+          </div>
+        </div>
+        <div class="bottom">
+          <div class="sub">変更 1件・まだ保存していません</div>
+          <button type="button" class="primary">保存する</button>
+        </div>
+      </div>
+      <div class="note">
+        <h2>1つの目的の入力</h2>
+        <p class="ids">当たる基準: 置き方1・位置1・位置2・入力2・入力4</p>
+        <ul>
+          <li>よく直す欄を上に、あまり直さない項目は行にして開く。</li>
+          <li>年月日は分かれた欄（1つ入れたら次へ進む）と「選ぶ」の2つの手段。</li>
+          <li>「保存する」は下に固定。「＋ 種目を足す」は1行ぶんの幅で、札が増えても左右に動かない。</li>
+          <li>動き: 種目を足す・消すは、下の「保存する」を押すまで仮。</li>
+          <li>反応2: 保存していない変更があることを、「保存する」のすぐ上に出す。</li>
+          <li>備え2: 「保存する」を押せないとき（表示名が空など）は、ボタンのすぐ上に理由と直し方（「表示名を入れると保存できます」）を出す。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="example" id="add-sheet">
+      <div class="phone">
+        <div class="screen dimmed" aria-hidden="true">
+          <div class="back"><span class="chev"></span>設定</div>
+          <div class="title">プロフィール</div>
+          <div class="field">
+            <span class="name">よくする種目</span>
+            <div class="tags">
+              <span class="tag">ランニング <span class="x">×</span></span>
+              <span class="tag">水泳 <span class="x">×</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="sheet">
+          <span class="grab"></span>
+          <div class="row" style="min-height:0"><b style="font-size:17px">種目を足す</b><span class="sub">あと3つ</span></div>
+          <div>
+            <div class="label" style="padding-bottom:6px">よく選ばれる種目</div>
+            <div class="candidates">
+              <button type="button">ウォーキング</button>
+              <button type="button">自転車</button>
+              <button type="button">ヨガ</button>
+              <button type="button">筋トレ</button>
+            </div>
+          </div>
+          <div class="addline">
+            <div class="input focus empty">自分で入れる（20文字まで）</div>
+            <button type="button" class="primary">足す</button>
+          </div>
+        </div>
+        <div class="keyboard">キーボード</div>
+      </div>
+      <div class="note">
+        <h2>足すシート</h2>
+        <p class="ids">当たる基準: 入力2・入力3・位置2</p>
+        <ul>
+          <li>下から出るシートで足す。画面は移らず、足すたびに閉じない。</li>
+          <li>残りの数 → 押すだけの候補 → キーボードのすぐ上に入力欄と「足す」。</li>
+          <li>動き: 足した種目は、元の画面の「保存する」を押すまで仮。シートは外側を押す・下へ引くで閉じる。</li>
+          <li>備え1: 足した札は確認なしで外せ、外した直後に「取り消す」を出す。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="example" id="number">
+      <div class="phone">
+        <div class="screen">
+          <div class="back"><span class="chev"></span>設定</div>
+          <div class="title">週の目標</div>
+          <div class="field">
+            <span class="name">回数 *</span>
+            <div class="presets"><button type="button">2回</button><button type="button" class="on">3回</button><button type="button">4回</button></div>
+            <div class="stepper">
+              <button type="button" aria-label="1回減らす">−</button>
+              <div class="input">3<small>回</small></div>
+              <button type="button" aria-label="1回増やす">＋</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="name">時間 *</span>
+            <div class="presets"><button type="button">90分</button><button type="button" class="on">150分</button><button type="button">200分</button></div>
+            <div class="stepper">
+              <button type="button" aria-label="10分減らす">−</button>
+              <div class="input">150<small>分</small></div>
+              <button type="button" aria-label="10分増やす">＋</button>
+            </div>
+          </div>
+        </div>
+        <div class="bottom">
+          <button type="button" class="primary">保存する</button>
+        </div>
+      </div>
+      <div class="note">
+        <h2>数値の入力</h2>
+        <p class="ids">当たる基準: 入力1・入力2・位置1</p>
+        <ul>
+          <li>よく選ぶ値（押すだけ）→ 増減のボタン → 直接入力の欄 の順。打つのは最後の手段。</li>
+          <li>既定値が選ばれた状態で開き、条件の長い説明は置かない。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="example" id="first-run">
+      <div class="phone">
+        <div class="screen">
+          <div class="steps" role="img" aria-label="3段階のうち1段階目"><i class="now"></i><i></i><i></i></div>
+          <div>
+            <div class="title">あなたのことを<br>教えてください</div>
+            <div class="sub" style="margin-top:6px">あとから「設定」で直せます</div>
+          </div>
+          <div class="field">
+            <span class="name">表示名 *</span>
+            <div class="input focus">ラン</div>
+          </div>
+          <div class="field">
+            <span class="name">生年月日 *</span>
+            <div class="date">
+              <div class="input empty">年</div>
+              <div class="input empty">月</div>
+              <div class="input empty">日</div>
+              <button type="button" class="pick">選ぶ</button>
+            </div>
+          </div>
+        </div>
+        <div class="bottom">
+          <button type="button" class="primary">次へ</button>
+          <div class="sub" style="text-align:center">次は 週の目標（週3回・150分で用意しています）</div>
+        </div>
+      </div>
+      <div class="note">
+        <h2>はじめての登録</h2>
+        <p class="ids">当たる基準: 置き方7・入力1・位置1</p>
+        <ul>
+          <li>段階の表示 → 問い（1画面に1つの話題）→ 必須の欄だけ。</li>
+          <li>「次へ」は下に固定し、その下に次の段階の予告。既定値で済む欄は聞かず、後から直せると伝える。</li>
+        </ul>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="parts" id="parts">
+    <h2>部品の表（見本）</h2>
+    <p class="lead">上の実例に出てくる部品の表です。役割・見た目・状態・動きを1行ずつ書き、状態は持つものだけを並べます。押せる部品には、どれも押している間の見た目があります（反応1）。当たる基準: 部品1・部品2・反応1・置き方3・置き方6。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>部品</th><th>役割</th><th>見た目</th><th>状態</th><th>動き（反映の時機・閉じ方・結果の返し方・取り消し方）</th></tr></thead>
+        <tbody>
+          <tr><td>主なボタン</td><td>画面の主な行動。1画面に1つ</td><td>アクセントの塗り・部品の角丸・下に固定</td><td><div class="states"><span class="s p-normal">通常</span><span class="s p-pressed">押している</span><span class="s p-busy">処理中…</span><span class="s p-disabled">押せない</span></div></td><td>押した時点で実行する。処理中は押せなくし、終わったら結果の文を出す。取り消せる操作は、結果の文に「元に戻す」を添える</td></tr>
+          <tr><td>副のボタン</td><td>主な行動と並べる、弱い操作（足す・選ぶ）</td><td>枠線か薄い地。塗りは使わない</td><td><div class="states"><span class="s o-normal">通常</span><span class="s o-pressed">押している</span><span class="s o-disabled">押せない</span></div></td><td>押した時点で、シートを開く・候補を出すなど画面の中で済ませる</td></tr>
+          <tr><td>移動する行</td><td>次の画面へ移る入口。いまの値を右に出す</td><td>項目名・いまの値・右向きの矢印</td><td><div class="states"><span class="s o-normal">通常</span><span class="s o-pressed">押している</span></div></td><td>押すと次の画面へ移る。戻るは左上と端末の「戻る」</td></tr>
+          <tr><td>スイッチの行</td><td>オンとオフだけの設定</td><td>項目名とスイッチ。オンはアクセント</td><td><div class="states"><span class="s c-on">オン</span><span class="s o-normal">オフ</span><span class="s o-disabled">押せない</span></div></td><td>押した時点で反映する（保存を待たない）。もう一度押すと戻る</td></tr>
+          <tr><td>候補の札</td><td>打たずに選ぶ値</td><td>薄いアクセントの地</td><td><div class="states"><span class="s c-normal">通常</span><span class="s c-on">選んでいる</span><span class="s o-disabled">押せない</span></div></td><td>押すと入る。上限に達したら押せなくし、残りの数で示す</td></tr>
+          <tr><td>入力欄</td><td>打って入れる値</td><td>枠線・部品の角丸。条件は欄の近くに出す</td><td><div class="states"><span class="s i-normal">通常</span><span class="s i-focus">入力中</span><span class="s i-error">誤り</span></div></td><td>「保存する」で反映する。誤りは欄の下に文で出す</td></tr>
+          <tr><td>分かれた入力欄</td><td>年・月・日など、続けて入れる値</td><td>欄を横に並べ、最後に「選ぶ」</td><td><div class="states"><span class="s i-normal">通常</span><span class="s i-focus">入力中</span><span class="s i-error">誤り</span></div></td><td>1つが確定したら次の欄へ進む。前の欄に戻れる。送信はしない</td></tr>
+          <tr><td>増減</td><td>数値を少しずつ変える</td><td>「−」・値の欄・「＋」</td><td><div class="states"><span class="s c-normal">通常</span><span class="s o-disabled">押せない（上限・下限）</span></div></td><td>押すごとに値が変わる。「保存する」で反映する</td></tr>
+          <tr><td>下から出るシート</td><td>画面を移らずに足す・選ぶ</td><td>面の地・上の角だけ丸め・重なりの影</td><td><div class="states"><span class="s o-normal">開いている</span></div></td><td>外側を押す・下へ引くで閉じる。入力の途中なら、捨ててよいかを確かめる。足したものは元の画面の「保存する」まで仮</td></tr>
+          <tr><td>下のタブ</td><td>主な移動先（3つ）</td><td>アイコンと文字。今いるタブはアクセント</td><td><div class="states"><span class="s c-on">今いる</span><span class="s o-normal">ほか</span></div></td><td>画面を移っても同じ場所に残る。今いるタブをもう一度押すと、そのタブの先頭に戻る</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="grouping" id="grouping">
+    <h2>まとまりの作り方（見本）</h2>
+    <p class="lead">同じ中身（見出しと行のまとまり3つ）を、2つの形で並べています。当たる基準: まとまり1・まとまり2・まとまり3。</p>
+    <div class="example">
+      <div class="phone" style="min-height:0">
+        <div class="screen boxed">
+          <div class="title">設定</div>
+          <div class="box"><span class="label">あなた</span></div>
+          <div class="box"><div class="row"><b>プロフィール</b><span class="chev"></span></div></div>
+          <div class="box"><div class="row"><b>週の目標</b><span class="chev"></span></div></div>
+          <div class="box"><span class="label">記録</span></div>
+          <div class="box"><div class="row"><b>位置情報で距離を測る</b><span class="switch" role="img" aria-label="オン"></span></div></div>
+          <div class="box"><span class="label">お知らせ</span></div>
+          <div class="box"><div class="row"><b>週の振り返りの通知</b><span class="chev"></span></div></div>
+        </div>
+      </div>
+      <div class="note">
+        <h2>全部を縁取りで囲んだ形（避ける）</h2>
+        <ul>
+          <li>見出しも行も同じ強さの枠で、組の境目が読む前に見えない。</li>
+          <li>見出しと自分の行の間隔が、前の組との間隔と同じ。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="example">
+      <div class="phone" style="min-height:0">
+        <div class="screen spaced">
+          <div class="title">設定</div>
+          <div class="grp"><span class="label">あなた</span>
+            <div class="list"><div class="row"><b>プロフィール</b><span class="chev"></span></div><div class="row"><b>週の目標</b><span class="chev"></span></div></div></div>
+          <div class="grp"><span class="label">記録</span>
+            <div class="list"><div class="row"><b>位置情報で距離を測る</b><span class="switch" role="img" aria-label="オン"></span></div></div></div>
+          <div class="grp"><span class="label">お知らせ</span>
+            <div class="list"><div class="row"><b>週の振り返りの通知</b><span class="chev"></span></div></div></div>
+        </div>
+      </div>
+      <div class="note">
+        <h2>余白と見出しだけで組にした形</h2>
+        <ul>
+          <li>まとまり1: 組は余白で作り、行の区切りだけ細い線にする。囲みの中に囲みを入れない。</li>
+          <li>まとまり2: 組の間（24px）は組の中（4px）の2倍以上。見出しは自分の行にいちばん近い。</li>
+          <li>まとまり3: 左端の線は、見出しと行の2本だけ。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "improvement-loop-guards",
+  "version": "0.9.0",
+  "description": "改善ループを無人で回すためのガードのフック集。マージ（有効にしたとき）と Issue の操作だけ確認を省き（PR の作成と push はエンジンが行う）、エンジンが起こしたエージェントによる PR のマージと draft の解除は断る。コードと画面の編集時にコメントの決まりと画面の設計原則を文脈として渡し、性質の台帳・性質のテスト・検査の口の黙った弱めを断る。入れると常に効くため、スキル本体とは別のプラグインにしている。",
+  "author": {
+    "name": "sogengineer",
+    "email": "sogen0921@icloud.com"
+  },
+  "homepage": "https://github.com/sogengineer/improvement-loop-skills",
+  "repository": "https://github.com/sogengineer/improvement-loop-skills",
+  "license": "MIT",
+  "keywords": ["hooks", "permissions", "unattended", "improvement-loop"]
+}

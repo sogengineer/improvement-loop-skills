@@ -1,0 +1,27 @@
+{
+  "properties": [
+    {
+      "id": "P-QCARD-01",
+      "claim": "人に問うカードの見出しから私の考えまでの欄に、英数の記号（全角で書いたもの・スラッシュでつないだ片を含む）を初めて出す所の直後の、かな・漢字を2字以上含む全角の括弧の説明なしに入れると、司令塔の ask は events を1バイトも変えずに断り、止まりの返答の受け取りはカードの誤りとし、どちらの断りの文もその語を名指す。説明を付ければ通り、印・よく使う普通の語（GitHub・UTF-8 など）・スラッシュでつないだ普通の語（CI/CD など）・文末の括弧書きは止めない",
+      "kind": "core",
+      "test": "internal/engine/application/reply/ledger_question_property_test.go::TestLedgerPQcard01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/reply/plain.go",
+        "internal/engine/application/reply/question.go"
+      ],
+      "origin": "エージェントが止まって人に問うとき、60字の理由の1文が前提も説明も無く問いになり、gorules-3・RecordPorts・S4 のような記号が並んで、オーナーが何を決めればよいか読めなかった"
+    },
+    {
+      "id": "P-QCARD-02",
+      "claim": "問いを立てる段の止まりの返答は、カードが無いか、見出し・そもそも・何が起きていたか・原因・選択肢・推す案のどれかの欄を外す・空にすると差し戻され、差し戻しの文はその欄を名指す。欄のそろったカードと、問いを立てずに省く振り返りの止まりは通る",
+      "kind": "core",
+      "test": "internal/engine/application/reply/ledger_question_property_test.go::TestLedgerPQcard02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/reply/question.go"
+      ],
+      "origin": "止まりの返答が理由の1文だけで通り、何が止まり・何が起き・何を選べるかの無い問いが Loop Board に出た"
+    }
+  ]
+}

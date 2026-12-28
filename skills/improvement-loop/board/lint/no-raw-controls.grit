@@ -1,0 +1,9 @@
+language js
+
+or {
+  JsxOpeningElement(name=$name) as $hit,
+  JsxSelfClosingElement(name=$name) as $hit
+} where {
+  $name <: r"(?:button|a|input|select|textarea|dialog|details|summary)",
+  register_diagnostic(span=$hit, message="操作できる要素は Astryx の部品（@astryxdesign/core の Button・Link など）で書く（AX1）。キーボードの操作・焦点の見た目・テーマを部品にそろえるため。生の button・a・input などを書かない", severity="error")
+}

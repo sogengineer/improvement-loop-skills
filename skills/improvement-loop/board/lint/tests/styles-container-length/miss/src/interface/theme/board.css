@@ -1,0 +1,5 @@
+@container lb-relay (min-width: 900px) {
+  .lb-board {
+    display: block;
+  }
+}

@@ -1,0 +1,44 @@
+{
+ "schema": 2,
+ "pulls": [
+  {
+   "repo": "example/ouchi-app",
+   "number": 226,
+   "url": "https://github.com/example/ouchi-app/pull/226",
+   "state": "open",
+   "draft": true,
+   "conflict": "none",
+   "checks": "failed",
+   "head": "0123456789abcdef0123456789abcdef01234567",
+   "base": "main",
+   "approve": {
+    "needed": true,
+    "state": "none",
+    "at": null
+   },
+   "blocked": "draft",
+   "files": 4,
+   "openedAt": 1797897000000,
+   "endedAt": null,
+   "title": "読み取りが失敗した枚があっても合計の金額を見逃さない",
+   "body": "## 何を変えたか\n\n- 読み取りが失敗した枚があっても、次の枚で金額を拾う\n\n<details><summary>背景</summary>\n\n失敗した枚の金額が、明細に残りませんでした。\n\n</details>\n",
+   "additions": 64,
+   "deletions": 5,
+   "runs": [
+    {
+     "name": "build",
+     "state": "passed"
+    },
+    {
+     "name": "test",
+     "state": "running"
+    },
+    {
+     "name": "types",
+     "state": "failed"
+    }
+   ]
+  }
+ ],
+ "unknown": []
+}

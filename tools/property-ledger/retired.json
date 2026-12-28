@@ -1,0 +1,312 @@
+{
+  "retired": [
+    {
+      "id": "P-CACHE-03",
+      "reason": "引退: Python の import をたどる仕組みは Go に写していない。Go の指紋は go list -deps で導く"
+    },
+    {
+      "id": "P-CACHE-06",
+      "reason": "引退: Go は M1 の入力を導かず毎回流す。残る性質は TestUnitsDeriveOneUnitPerSpecAndLedgersAreAlwaysUnknown が確かめる"
+    },
+    {
+      "id": "P-FACTS-02",
+      "reason": "引退: 前提確認・要件・設計を1つの文書に書くので、票と依頼文の間で行を渡す仕組みが無い"
+    },
+    {
+      "id": "P-KIT-01",
+      "reason": "引退: Python のテストの道具の性質。Go は rapid の失敗の出力（種と再現の引数）を使う"
+    },
+    {
+      "id": "P-LAU-02",
+      "reason": "引退: ランナーが出力をエンジンへ渡す仕組みが無くなった（同じプロセスで使用量を結果に入れる）"
+    },
+    {
+      "id": "P-LAU-05",
+      "reason": "引退: 互換の名前の設定が Go に無い（人の判断が要る）"
+    },
+    {
+      "id": "P-METRIC-03",
+      "reason": "引退: 引退の確かめ (ii)。目標の「採ってから PR まで」は記録から直に測る中央値で、内訳に頼らない。内訳は周の種類別の合計で、数字の表の欄に「周の合計」と出した（eab574ea）"
+    },
+    {
+      "id": "P-METRIC-04",
+      "reason": "引退: 区間の優先の順と予期せぬ停止の区間が Go に無い。落ちた実行は回数で数える"
+    },
+    {
+      "id": "P-METRIC-06",
+      "reason": "引退: Go の数字の表に until が無い"
+    },
+    {
+      "id": "P-METRIC-07",
+      "reason": "引退: 検査の時間は記録の check_ran の行を足すだけ。会話の記録から拾う作りが無い"
+    },
+    {
+      "id": "P-METRIC-08",
+      "reason": "引退: 記録が1系統になり、別のログと時刻を合わせる仕組みが無い"
+    },
+    {
+      "id": "P-METRIC-09",
+      "reason": "引退: Go は会話の記録を読まず、トークンは実行の終わりの行から取る"
+    },
+    {
+      "id": "P-QCARD-03",
+      "reason": "引退: 段階3は版1の記録を読み替えない。画面の描画も Python と一緒に消える"
+    },
+    {
+      "id": "P-QCARD-04",
+      "reason": "引退: 返答の部分のやり直しを消した。契約に合わない返答は同じステップのやり直しになる"
+    },
+    {
+      "id": "P-SOF-07",
+      "reason": "引退: 使用量の上限でループ全体が待つことが Go に無い。券はレーンごとに決まり、記録は読み直している"
+    },
+    {
+      "id": "P-SOF-09",
+      "reason": "引退: Go は会話の続き（--resume）を使わない。起動はいつも新しい会話"
+    },
+    {
+      "id": "P-SOF-10",
+      "reason": "引退: Go には外からモデルを渡す道が無い。モデルはエンジンだけが決める"
+    },
+    {
+      "id": "P-SOF-12",
+      "reason": "引退: PR の本文はエンジンが記録から組むので、成果物の差し戻しの仕組みは無くなる"
+    },
+    {
+      "id": "P-SOF-13",
+      "reason": "引退: 突き合わせのステップと再レビューの周が無い"
+    },
+    {
+      "id": "P-SOF-14",
+      "reason": "引退: ループ全体の上限の待ちも原因を調べる役も Go に無い（別系統に戻る点は P-SOF-02）"
+    },
+    {
+      "id": "P-SOF-15",
+      "reason": "引退: 成果物の文を照らす検査は P-SOF-12 と一緒に無くなる"
+    },
+    {
+      "id": "P-SOF-16",
+      "reason": "残り: Loop Board の Go（段階4）が無いので書けない。Board を Go にするときに足す"
+    },
+    {
+      "id": "P-SOF-17",
+      "reason": "引退: Go は会話の続きを使わない"
+    },
+    {
+      "id": "P-SOF-18",
+      "reason": "引退: 代わりのモデルだけのコマンドの設定が無く、いつも --model を足して起こす"
+    },
+    {
+      "id": "T-SOF-01",
+      "reason": "引退: 使用量の上限によるループ全体の待ちが Go に無い（待ちはレーンごと）"
+    },
+    {
+      "id": "T-SOF-02",
+      "reason": "P-SOF-01 と同じ Go のテスト（internal/engine/application/engine/fallback_seat_property_test.go::TestAReviewAtTheLimitMovesToTheFallbackSeatAtOnceAndBackToTheIndependentSeatAfterAWait）に移した"
+    },
+    {
+      "id": "T-SOF-03",
+      "reason": "P-SOF-01 と同じ Go のテスト（internal/engine/application/engine/fallback_seat_property_test.go::TestAReviewAtTheLimitMovesToTheFallbackSeatAtOnceAndBackToTheIndependentSeatAfterAWait）に移した"
+    },
+    {
+      "id": "T-SOF-04",
+      "reason": "引退: 使用量の上限によるループ全体の待ちが Go に無い"
+    },
+    {
+      "id": "T-SOF-05",
+      "reason": "P-SOF-01 と同じ Go のテスト（internal/engine/application/engine/fallback_seat_property_test.go::TestAReviewAtTheLimitMovesToTheFallbackSeatAtOnceAndBackToTheIndependentSeatAfterAWait）に移した"
+    },
+    {
+      "id": "T-SOF-07",
+      "reason": "引退: P-SOF-07 と同じ"
+    },
+    {
+      "id": "T-SOF-08",
+      "reason": "P-SOF-01 と同じ Go のテスト（internal/engine/application/engine/fallback_seat_property_test.go::TestAReviewAtTheLimitMovesToTheFallbackSeatAtOnceAndBackToTheIndependentSeatAfterAWait）に移した"
+    },
+    {
+      "id": "T-SOF-09",
+      "reason": "P-SOF-01 と同じ Go のテスト（internal/engine/application/engine/fallback_seat_property_test.go::TestAReviewAtTheLimitMovesToTheFallbackSeatAtOnceAndBackToTheIndependentSeatAfterAWait）に移した"
+    },
+    {
+      "id": "T-SOF-10",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-SOF-19 に改めた"
+    },
+    {
+      "id": "P-SLICE-01",
+      "reason": "P-SLICE-10・P-SLICE-11 と同じ Go のテスト（internal/engine/application/engine/brief_conflicts_property_test.go::TestTheImplementBriefNamesEveryConflictedFileAndHasNoSectionWithoutOne）に移した"
+    },
+    {
+      "id": "P-SLICE-02",
+      "reason": "引退: テーマの中断と理由の文が Go に無い。残る部分は T-SLICE-03"
+    },
+    {
+      "id": "P-SLICE-03",
+      "reason": "引退: 再開の頼みが Go に無い（人の「もう一度」で試行を0に戻す）。残る部分は T-SLICE-02・04・10"
+    },
+    {
+      "id": "P-SLICE-04",
+      "reason": "引退: 頼みのファイルが Go に無い。指示は記録がその場で受けるか断る"
+    },
+    {
+      "id": "T-SLICE-01",
+      "reason": "P-SLICE-10・P-SLICE-08・P-STOP-04 と同じ Go のテスト（internal/engine/application/engine/brief_conflicts_property_test.go::TestTheImplementBriefNamesEveryConflictedFileAndHasNoSectionWithoutOne）に移した"
+    },
+    {
+      "id": "T-SLICE-02",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-SLICE-08 に改めた"
+    },
+    {
+      "id": "T-SLICE-03",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-SLICE-09 に改めた"
+    },
+    {
+      "id": "T-SLICE-05",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-SLICE-07 に改めた"
+    },
+    {
+      "id": "T-SLICE-06",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-SLICE-10 に改めた"
+    },
+    {
+      "id": "T-SLICE-07",
+      "reason": "引退: 頼みを後で当てる仕組みが無い。指示は記録が断ればその場で誤りを返す"
+    },
+    {
+      "id": "T-SLICE-09",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-SLICE-11 に改めた"
+    },
+    {
+      "id": "P-SLICE-05",
+      "reason": "引退: 問いを開き直す作りが Go に無い（閉じたレーンは開け直せない）"
+    },
+    {
+      "id": "P-SLICE-06",
+      "reason": "引退: 開き直した問いが Go に無い"
+    },
+    {
+      "id": "T-SLICE-11",
+      "reason": "引退: 問いを閉じて後で開き直す作りが Go に無い"
+    },
+    {
+      "id": "T-SLICE-13",
+      "reason": "P-SLICE-11 と同じ Go のテスト（internal/engine/application/engine/brief_answers_property_test.go::TestTheBriefCopiesTheHumanAnswerFromTheRecordAndNeverARowWithNoAnswerText）に移した"
+    },
+    {
+      "id": "P-STOP-05",
+      "reason": "引退: Python のランナーの構文木を見る検査。Go に印が無く、終わりの条件は P-STOP-02 が守る"
+    },
+    {
+      "id": "P-STOP-07",
+      "reason": "引退: 順番待ち・準備の状態と見張りの時刻が Go に無い"
+    },
+    {
+      "id": "P-STOP-09",
+      "reason": "引退: 見張りの時刻が Go に無い"
+    },
+    {
+      "id": "P-STOP-10",
+      "reason": "引退: 予期せぬ停止の表の規則が Go に無い"
+    },
+    {
+      "id": "P-STOP-11",
+      "reason": "引退: 予期せぬ停止の表と見張りの時刻が Go に無い。エスカレーション済みは人の「もう一度」だけで動く"
+    },
+    {
+      "id": "P-STOP-13",
+      "reason": "引退: 見張りの予期せぬ停止と、その前の状態が Go に無い"
+    },
+    {
+      "id": "P-STOP-14",
+      "reason": "残り: 守りは Go の時計の規則（tools/gorules の TestHitSamplesAllFireAndMissSamplesStayQuiet/clock。テストで実時間に眠る書き方を止める）にあり、lint（GO1）が毎回止める。tools/gorules は別のモジュールで、台帳の道具は根のモジュールのテストしか回せないので、台帳には載せられない"
+    },
+    {
+      "id": "P-STOP-15",
+      "reason": "引退: Python のテストの道具の性質"
+    },
+    {
+      "id": "P-STOP-16",
+      "reason": "引退: Python のテストの道具の性質"
+    },
+    {
+      "id": "T-STOP-01",
+      "reason": "引退: 消える仕様の印の性質。Go に印が無い"
+    },
+    {
+      "id": "T-STOP-02",
+      "reason": "引退: 消える仕様の印の性質。Go に印が無い"
+    },
+    {
+      "id": "T-STOP-03",
+      "reason": "P-STOP-02 と同じ Go のテスト（internal/runner/application/runner_engine_test.go::TestRunnerFinishesOnlyWhenTheEngineIsOverAndNoNumberIsOpen）に移した"
+    },
+    {
+      "id": "T-STOP-05",
+      "reason": "引退: 予期せぬ停止の表が Go に無い"
+    },
+    {
+      "id": "T-STOP-07",
+      "reason": "P-STOP-12 と同じ Go のテスト（internal/runner/application/runner_property_test.go::TestAReplyAfterTheLeaseReachesTheRecordWithoutAHuman）に移した"
+    },
+    {
+      "id": "T-STOP-08",
+      "reason": "引退: 予期せぬ停止の表が Go に無い"
+    },
+    {
+      "id": "P-STOP-17",
+      "reason": "引退: 「続きから」が Go に無い。2つ目を起こさない所は T-STOP-11 が守る"
+    },
+    {
+      "id": "P-STOP-18",
+      "reason": "引退: 引退の確かめ (i)。Go に検査の見張りは無く、検査はステップのリースで切る。安全（リースが切れても黙らず、試行の上限で理由つきのエスカレーション）は P-STOP-24 のテストが守り、検査の長いプロジェクトは harness.lease の check-seconds・publish-seconds でリースを延ばせる（197650d1）"
+    },
+    {
+      "id": "P-STOP-19",
+      "reason": "引退: Go のランナーは検査の順番のファイルを読まない"
+    },
+    {
+      "id": "T-STOP-09",
+      "reason": "引退: 「続きから」が Go に無い"
+    },
+    {
+      "id": "T-STOP-10",
+      "reason": "引退: 検査の見張りが Go に無い。安全は P-STOP-24 のテストが守り、長い検査は harness.lease で延ばす（P-STOP-18 と同じ）"
+    },
+    {
+      "id": "P-STOP-20",
+      "reason": "引退: 上限の延長が Go に無い（リースは固定）"
+    },
+    {
+      "id": "P-STOP-21",
+      "reason": "引退: 状態で写すかを分ける作りが無い。Go のエンジンの道は結果のファイル"
+    },
+    {
+      "id": "P-STOP-22",
+      "reason": "引退: 検査の順番のつなぎが Go に無い"
+    },
+    {
+      "id": "P-STOP-23",
+      "reason": "引退: 見張りの時刻が Go に無い"
+    },
+    {
+      "id": "T-STOP-12",
+      "reason": "引退: 上限の延長が Go に無い。長い検査は harness.lease で延ばす（P-STOP-18 と同じ）"
+    },
+    {
+      "id": "T-STOP-13",
+      "reason": "引退: 上限の延長が Go に無い"
+    },
+    {
+      "id": "T-STOP-14",
+      "reason": "Go のテストに移したので、テストの性質の記号 P-STOP-24 に改めた"
+    },
+    {
+      "id": "T-STOP-15",
+      "reason": "引退: 「続きから」が Go に無い"
+    },
+    {
+      "id": "T-STOP-16",
+      "reason": "引退: 上限の延長が Go に無い"
+    }
+  ]
+}

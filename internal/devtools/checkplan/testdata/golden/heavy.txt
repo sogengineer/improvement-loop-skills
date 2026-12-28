@@ -1,0 +1,12 @@
+## 重い検査と流す基準（tools/check-plan.json から導いた）
+
+| 重い検査 | 目標（分） | 選ぶ組 | 差分のファイルで絞る組 | 引き金 |
+|---|---|---|---|---|
+| T1 TLA+ の仕様の全状態の検査（Docker） | 5 | - | - | skills/improvement-loop/loopctl/formal/tla/**、tools/tla/**、tools/tla_check.py、tools/input_graph.py、tools/docker_target.py、tools/check_cache.py、skills/improvement-loop/loopctl/loop_harness/domain/stage.py、skills/improvement-loop/loopctl/loop_harness/application/next_stage_policy.py |
+| M1 性質の変異（直しを戻すと落ちるか） | 10 | PT 検査の表、TLA 仕様の検査の口とコンテナの定義、PRP 性質の台帳・通過判定・変異の口、FND 指摘の台帳と関門、IMP 影響分析の表の検査・時間の数字・不安定なテストの隔離の口、CORE 核、SKL スキル・フック・直下のテスト | - | - |
+| L9 壊し方の試験（変異。約20分） | 10 | BCFG 画面の組み立ての設定、FX1 見本の中身、SRC 画面のソース、CSS CSS・テーマ、TL テスト（logic 組）、TD テスト（dom 組）、TS テストの土台 | MUT（skills/improvement-loop/board/scripts/mapping-mutations.ts・skills/improvement-loop/board/scripts/test-mapping-mutations.ts・skills/improvement-loop/board/scripts/mutation-exit.ts） | - |
+| L7 描いた後の色（本物の Chrome） | 10 | BCFG 画面の組み立ての設定、FX1 見本の中身、SRC 画面のソース、CSS CSS・テーマ | MEAS（skills/improvement-loop/board/scripts/check-colors.ts・skills/improvement-loop/board/scripts/color-rules.ts・skills/improvement-loop/board/scripts/chrome-guard.ts・skills/improvement-loop/board/scripts/chrome-watchdog.ts） | - |
+| L6 名前の収まり（本物の Chrome） | 5 | BCFG 画面の組み立ての設定、SRC 画面のソース、CSS CSS・テーマ | FX1（skills/improvement-loop/board/test/fixtures/running-round.board.json）、MEAS（skills/improvement-loop/board/scripts/test-name-fit.ts・skills/improvement-loop/board/scripts/chrome-guard.ts・skills/improvement-loop/board/scripts/chrome-watchdog.ts） | - |
+| L5 偽の Chrome でのスクリプトの試験 | 5 | BCFG 画面の組み立ての設定、MEAS 測定のスクリプト | - | - |
+| D1 本物の Docker で組む | 10 | - | - | skills/improvement-loop/board/Dockerfile、skills/improvement-loop/board/.dockerignore、skills/improvement-loop/board/index.html、skills/improvement-loop/board/package.json、skills/improvement-loop/board/pnpm-lock.yaml、skills/improvement-loop/board/pnpm-workspace.yaml、skills/improvement-loop/board/tsconfig.json、skills/improvement-loop/board/vite.config.ts、skills/improvement-loop/board/scripts/emit-licenses.ts |
+[exit 0]

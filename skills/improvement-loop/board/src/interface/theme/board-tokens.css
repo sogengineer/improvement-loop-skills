@@ -1,0 +1,14 @@
+:root {
+  --board-line: var(--color-border);
+  --board-edge: var(--color-border-emphasized);
+  --board-surface: var(--color-background-surface);
+  --board-wash: var(--color-background-muted);
+  --board-radius: var(--radius-element);
+  --board-radius-inner: var(--radius-inner);
+  --board-text-card: calc(var(--font-size-3xs) * 2);
+  --board-line-width: var(--border-width);
+  --board-spin-duration: calc(var(--duration-slow) * 7);
+  --board-light-reach: -50%;
+  --board-tail: 65%;
+  --board-head: 85%;
+}

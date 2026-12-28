@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--
+周回ごとの確認の記録のページ。<evidence-host> に置く。外部のリソース（フォント・スクリプト・画像の URL）は読まない。
+画像は同じ場所に置いた相対パスで参照する。画像が無いときは、その <figure> を「未添付（理由）」と保存先のファイル名の1行に置き換える。PR ごとに「check・build」「受け入れの条件」「第二意見」「画面」の節を繰り返す。
+扱いの値は「直した／取り下げ（理由）／受け入れ（理由）／検討事項へ」、指摘敵対の判定は「生存／撤回／深刻度の変更／検討事項へ」。
+-->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>改善ループ r&lt;N&gt; の確認の記録</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;line-height:1.7;color:rgb(34,34,34);background:#fff}
+h1{font-size:1.4rem} h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #ddd;padding-bottom:.3rem} h3{font-size:1rem}
+pre{background:#f4f4f4;padding:.8rem;border-radius:8px;overflow:auto;font-size:.85rem;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;font-size:.9rem} th,td{border:1px solid #ddd;padding:.4rem .6rem;text-align:left;vertical-align:top}
+.shots{display:flex;flex-wrap:wrap;gap:1rem}
+figure{margin:0;max-width:360px} img{width:100%;border:1px solid #ddd;border-radius:8px} figcaption{font-size:.85rem;color:rgb(68,68,68)}
+</style></head><body>
+<h1>改善ループ r&lt;N&gt; の確認の記録</h1>
+<p>この周の PR: &lt;pr-list&gt;。各 PR の check・build の出力、受け入れの条件ごとの確かめた手段、第二意見のレビュー結果、画面の前後。</p>
+
+<!-- ここから PR ごとに繰り返す -->
+<h2>PR &lt;pr-number&gt;: &lt;theme&gt;</h2>
+<p>&lt;変更の要点を1〜2行&gt;</p>
+
+<h3>check・build（オーケストレータの再実行、&lt;commit&gt;）</h3>
+<pre>&lt;check-command&gt; と &lt;build-command&gt; の出力の末尾（集計の行と終了コード）</pre>
+
+<h3>受け入れの条件</h3>
+<table>
+<tr><th>受け入れの条件（番号）</th><th>確かめた手段</th><th>結果</th></tr>
+<tr><td>番号。要件定義書が無ければ「なし」</td><td>テスト名／画面／ログ／人の確認</td><td>満たす／満たさない（理由）／未確認（理由）</td></tr>
+</table>
+
+<h3>第二意見（独立性: 別系統／同モデル別セッション）</h3>
+<table>
+<tr><th>パス</th><th>初めの周</th><th>再レビュー（無ければ「なし」）</th></tr>
+<tr><td>通常レビュー</td><td>指摘なし／指摘の要約</td><td>…</td></tr>
+<tr><td>対象敵対</td><td>…</td><td>…</td></tr>
+<tr><td>指摘敵対（中以上が出たときだけ）</td><td>生存／撤回／深刻度の変更／検討事項へ の件数。無ければ「実施せず」</td><td>…</td></tr>
+</table>
+<table>
+<tr><th>指摘</th><th>深刻度</th><th>扱い</th></tr>
+<tr><td>指摘。無ければ「なし」</td><td>一次情報で判定</td><td>直した／取り下げ（理由）／受け入れ（理由）／検討事項へ</td></tr>
+</table>
+<p>反証を試みたが壊せなかった点: …</p>
+
+<h3>画面</h3>
+<div class="shots">
+<figure><img src="<shot-before>.png" alt="変更前"><figcaption>変更前: &lt;場面と撮り方&gt;</figcaption></figure>
+<figure><img src="<shot-after>.png" alt="変更後"><figcaption>変更後: &lt;何が変わったか&gt;</figcaption></figure>
+</div>
+<!-- ここまで -->
+
+<h2>事実の調べ</h2>
+<p>事実票の観点（前提・今の挙動と関係するテスト・触れる決定と要件・論理・法務）ごとの結果と、申し送りへの扱い。</p>
+</body></html>

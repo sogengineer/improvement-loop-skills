@@ -1,0 +1,107 @@
+{
+  "properties": [
+    {
+      "id": "P-CACHE-01",
+      "claim": "重い検査の単位は、控えが無いときと控えが壊れているときは流し、通って控えた後に、入力のどれか1つのファイルの1バイト・省く決まりの口（check_cache.py・input_graph.py）の1バイト・検査が起こす python3 の版・ファイルでない入力（その台帳の変異の記載）・検査のコマンドの定義（argv・cwd・コマンドの数）のどれかが変われば流し、何も変わらなければ省く。検査が起こす python3 を起こせなければ指紋を取らずに流す",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache01",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/cache.go",
+        "internal/devtools/checkplan/units.go"
+      ],
+      "origin": "入力の指紋から1つでもファイルが漏れる・指紋に入れると決めたもの（省く決まりの口・Python の版・変異の記載・検査のコマンド）を外す・起こせない python3 に決まった版を当てる・壊れた控えを信じると、通っていない変更を前に通ったことにして重い検査を省く"
+    },
+    {
+      "id": "P-CACHE-02",
+      "claim": "重い検査を流して通った単位だけを控え、落ちた・途中で止まった検査の単位と、流している間に入力が変わった単位は控えず、次も流す（変わった後の中身でも、流す前の中身に戻した後でも省かない）",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache02",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/cache.go",
+        "internal/devtools/checkplan/units.go"
+      ],
+      "origin": "落ちた結果や途中の結果を控える・流す前の指紋で控えると、次の回に落ちたままの入力や、流す間に変わって確かめていない入力を通ったことにして省く"
+    },
+    {
+      "id": "P-CACHE-04",
+      "claim": "仕様の .tla から EXTENDS・INSTANCE（LOCAL を含む）・同じ名の .cfg の [モジュール] の参照で推移的に届くモジュールがちょうど入力に入り、コメントの中の参照は数えず、見つからないモジュールの参照は分からないとする",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache04",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/units.go"
+      ],
+      "origin": "仕様の参照の1つの形を拾わないと、仕様が読むモジュールを変えても T1 を省いてしまう（TLC にもそのモジュールが渡らない）"
+    },
+    {
+      "id": "P-CACHE-05",
+      "claim": "静的に導いた入力のファイルと、省く決まりの口・M1 の変異の json のうち、検査の選び方の表の引き金・組に当たらないものは、lint が検査ごとに1つ残らず名指しで落とし、すべて当たるときは何も出さない",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache05",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/units.go"
+      ],
+      "origin": "手で書いた引き金の一覧がコードの実際の依存とずれたまま残ると、入力が変わっても重い検査が選ばれない"
+    },
+    {
+      "id": "P-CACHE-07",
+      "claim": "T1・M1 でない検査の木の単位は、控えが無ければ流し、通って控えた後は、作業ツリー（無視されていない新しいファイル・消したファイルを含む）・index・HEAD の木・merge-base・結果を変えうる環境変数・道具と python3 の版・検査のコマンドの定義・（Chrome を使う検査だけ）Chrome の版のどれか1つでも変われば流し、どれも同じ（途中で変えて戻した・git が無視するファイルだけを変えた・木が同じままコミットをまとめた）なら前の結果を使い、使った結果のコミットと時刻を返す",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache07",
+      "min_cases": 40,
+      "guards": [
+        "internal/devtools/checkplan/units.go",
+        "internal/devtools/checkplan/cache.go"
+      ],
+      "origin": "木のハッシュから追跡していない新しいファイル・index・HEAD・merge-base・環境変数・道具の版の1つでも外すと、通っていない変更を前に通ったことにして、本当は落ちる検査の結果を使い回す（決定 AH）"
+    },
+    {
+      "id": "P-CACHE-08",
+      "claim": "検査の選び方がすべて回すのは、すべて回す組（依存の定義・選び方と省く決まりの口・表に無い画面のファイル）かどの組にも当たらないファイルが差分にあるとき・差分が無いとき・検査の表の形かすべて回す組の定義かそこへのファイルの当たり方を変えたときだけで、検査の表そのもの・画面の組み立ての設定はすべて回さず、検査の表のほかの手入れ（組の行・検査の定義・引き金・すべて回さない組の足し）は手を入れた組の行と検査だけを選び、Chrome の版の変化は Chrome を使う検査だけを足す",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache08",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/select.go"
+      ],
+      "origin": "検査の表・画面の組み立ての設定・Chrome の版のどれかが差分にあるだけで全部回すと、1回の検査が重い検査まで含めて伸びる。逆に依存の定義やすべて回す組の定義を変えても全部回さないと、依存の変化で落ちる検査を選び漏らす（決定 AH）"
+    },
+    {
+      "id": "P-CACHE-09",
+      "claim": "同じ木で前に通った検査でも、流す検査が使う組み立て（requires）と依存の入れ直し（installs_deps）は流し、組み立てがさらに依存を使えば入れ直しも流す。流す検査が使わない検査は使い回す",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache09",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/units.go",
+        "internal/devtools/checkplan/select.go"
+      ],
+      "origin": "依存の入れ直しを含む S1 を前の結果で省くと、後ろの検査が別のロックの node_modules で通って控えられ、同じ木では本当は落ちる検査が通り続ける（決定 AH の独立レビュー）"
+    },
+    {
+      "id": "P-CACHE-10",
+      "claim": "控えは、最後に書くか使ってから14日（仮の値）を過ぎたものだけが次に書く時に消え、その間に使った控えは残る。runs.jsonl は最新の5000行（仮の値）だけを残す",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache10",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/cache.go"
+      ],
+      "origin": "控えの置き場（passed/ と runs.jsonl）が上限なく溜まり続けていた（決定 AH の独立レビュー）"
+    },
+    {
+      "id": "P-CACHE-11",
+      "claim": "検査を選ぶとき、選んだ検査が使う組み立て（requires）と、依存を使う検査（uses_deps）の入れ直し（installs_deps）は、requires で引き込まれた検査からも含め、増えなくなるまで選ぶ",
+      "kind": "root",
+      "test": "internal/devtools/checkplan/ledger_property_test.go::TestLedgerPCache11",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/checkplan/select.go"
+      ],
+      "origin": "依存を使わない検査が依存を使う組み立てを requires で引き込むと、組み立ての番が先に過ぎていて入れ直しの検査が選ばれなかった（決定 AH の2回目の独立レビュー）"
+    }
+  ]
+}

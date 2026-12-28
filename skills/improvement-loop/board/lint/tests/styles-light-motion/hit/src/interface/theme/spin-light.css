@@ -1,0 +1,9 @@
+.lb-light-block {
+  animation: lb-spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-light[data-light]::before {
+    animation: none;
+  }
+}

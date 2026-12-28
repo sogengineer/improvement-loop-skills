@@ -1,0 +1,13 @@
+# 2026/12/19 20:11:07.044351 [TestAClaudeLaunchAlwaysEndsWithStreamJsonAndOneVerboseWhateverTheCommandAlreadyWrites] [rapid] draw command: "claude -p"
+# 2026/12/19 20:11:07.044362 [TestAClaudeLaunchAlwaysEndsWithStreamJsonAndOneVerboseWhateverTheCommandAlreadyWrites] [rapid] draw format: false
+# 2026/12/19 20:11:07.044363 [TestAClaudeLaunchAlwaysEndsWithStreamJsonAndOneVerboseWhateverTheCommandAlreadyWrites] [rapid] draw verbose: false
+# 2026/12/19 20:11:07.044365 [TestAClaudeLaunchAlwaysEndsWithStreamJsonAndOneVerboseWhateverTheCommandAlreadyWrites] [rapid] draw seat: "main"
+# 2026/12/19 20:11:07.044367 [TestAClaudeLaunchAlwaysEndsWithStreamJsonAndOneVerboseWhateverTheCommandAlreadyWrites] 起こす引数 ["claude" "-p" "--output-format" "stream-json"]（起動の文 "claude -p"）の出力の形 "stream-json"・--verbose が決まりに合わない
+# 
+v0.4.8#17642174527434347214
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0

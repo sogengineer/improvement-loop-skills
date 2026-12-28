@@ -1,0 +1,48 @@
+.lb-light {
+  position: relative;
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.lb-light[data-light] {
+  overflow: hidden;
+  padding: calc(var(--board-line-width) * 2);
+  border-radius: calc(var(--board-radius) + var(--board-line-width) * 2);
+  background: var(--board-line);
+}
+
+.lb-light[data-light]::before {
+  content: "";
+  position: absolute;
+  inset: var(--board-light-reach);
+  background: conic-gradient(transparent 0 var(--board-tail), var(--board-light) var(--board-head), transparent);
+  animation: lb-spin var(--board-spin-duration) linear infinite;
+}
+
+.lb-light[data-light] > * {
+  position: relative;
+  border-radius: var(--board-radius);
+  background: var(--board-surface);
+}
+
+.lb-light[data-light]:has(:focus-visible) {
+  outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
+  outline-offset: var(--focus-outline-offset);
+}
+
+.lb-light-block {
+  display: block;
+}
+
+@keyframes lb-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-light[data-light]::before {
+    animation: none;
+    background: var(--board-light);
+  }
+}

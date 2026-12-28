@@ -1,0 +1,46 @@
+language js
+
+pattern global_object() {
+  or {
+    r"[(\s]*(?:globalThis|window|self|top|parent|frames|document\s*\.\s*defaultView)(?:\s*\??\.\s*(?:globalThis|window|self|top|parent|frames))*[)\s!]*",
+    or {
+      TsAsExpression(),
+      TsSatisfiesExpression(),
+      TsTypeAssertionExpression(),
+      JsParenthesizedExpression()
+    } as $asserted where {
+      $asserted <: r"[(\s]*(?:<[\s\S]*>\s*)?(?:globalThis|window|self|top|parent|frames|document\s*\.\s*defaultView)(?:\s*\??\.\s*(?:globalThis|window|self|top|parent|frames))*(?:\s+(?:as|satisfies)\s[\s\S]*)?[)\s]*"
+    }
+  }
+}
+
+or {
+  JsIdentifierExpression(name=$name) where { $name <: `fetch` },
+  JsShorthandPropertyObjectMember(name=$name) where { $name <: `fetch` },
+  JsStaticMemberExpression(object=$global, member=$member) where { $member <: `fetch`, $global <: global_object() },
+  JsVariableDeclarator(id=$binding, initializer=$init) where {
+    $init <: JsInitializerClause(expression=$global),
+    $global <: global_object(),
+    $binding <: contains or {
+      JsObjectBindingPatternProperty() as $property where { $property <: r"fetch\s*:.*" },
+      JsObjectBindingPatternShorthandProperty() as $shorthand where { $shorthand <: r"fetch(?:\s*=.*)?" }
+    }
+  },
+  JsFormalParameter(binding=$binding, initializer=$init) where {
+    $init <: JsInitializerClause(expression=$global),
+    $global <: global_object(),
+    $binding <: contains or {
+      JsObjectBindingPatternProperty() as $property where { $property <: r"fetch\s*:.*" },
+      JsObjectBindingPatternShorthandProperty() as $shorthand where { $shorthand <: r"fetch(?:\s*=.*)?" }
+    }
+  },
+  JsAssignmentExpression(left=$target, right=$global) where {
+    $global <: global_object(),
+    $target <: contains or {
+      JsObjectAssignmentPatternProperty() as $property where { $property <: r"fetch\s*:.*" },
+      JsObjectAssignmentPatternShorthandProperty() as $shorthand where { $shorthand <: r"fetch(?:\s*=.*)?" }
+    }
+  }
+} as $raw where {
+  register_diagnostic(span=$raw, message="fetch を直接読まない（AS1）。通信の相手は board.json と送る口（/answer・/instruct・/restart・/open・/pull・/merge・/settings・/steer・/request）だけで、取るのと送るのは src/infrastructure/http-board-source.ts だけ。ほかの宛先の口を作らない", severity="error")
+}

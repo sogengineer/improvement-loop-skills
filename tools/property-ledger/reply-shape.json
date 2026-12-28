@@ -1,0 +1,15 @@
+{
+  "properties": [
+    {
+      "id": "P-SKETCH-01",
+      "claim": "依頼文の返答の形の見本は、どのステップのどの文の欄（並びの中の文と、問いの欄を含む）にも、返答を確かめる側と同じ字数の上限を出す",
+      "kind": "core",
+      "test": "internal/engine/application/reply/ledger_sketch_property_test.go::TestLedgerPSketch01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/reply/sketch.go"
+      ],
+      "origin": "見本が文の欄を「文字列」とだけ出し、エージェントが字数の上限を知らずに書いて、要求の題・受け渡しのメモ・問いの欄の字数で返答の差し戻しが続き、試行を使い切った"
+    }
+  ]
+}

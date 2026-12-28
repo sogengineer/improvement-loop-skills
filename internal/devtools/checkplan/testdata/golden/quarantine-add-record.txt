@@ -1,0 +1,20 @@
+{
+  "limits": {
+    "max_entries": 2,
+    "max_days": 14
+  },
+  "entries": [
+    {
+      "check": "U1",
+      "test": "t.A",
+      "since": "2026-12-19",
+      "request": "r1"
+    },
+    {
+      "check": "U2",
+      "test": "t.B",
+      "since": "2026-12-19",
+      "request": "r2"
+    }
+  ]
+}

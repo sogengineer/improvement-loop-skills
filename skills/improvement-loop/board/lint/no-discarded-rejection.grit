@@ -1,0 +1,54 @@
+language js
+
+pattern empty_body() {
+  r"\{(?:\s|/\*[\s\S]*?\*/|//[^\n]*|;|(?:(?:\(\s*)*(?:void\s+)*(?:[A-Za-z_$][\w$]*|-?\d[\w.]*|\"[^\"\n]*\"|'[^'\n]*'|`[^`$\n]*`)(?:\s*\))*|return\s+(?:undefined|void\s+0))\s*;)*(?:(?:\(\s*)*(?:void\s+)*(?:[A-Za-z_$][\w$]*|-?\d[\w.]*|\"[^\"\n]*\"|'[^'\n]*'|`[^`$\n]*`)(?:\s*\))*|return\s+(?:undefined|void\s+0))?(?:\s|/\*[\s\S]*?\*/|//[^\n]*)*\}"
+}
+
+pattern discarding_handler() {
+  or {
+    JsArrowFunctionExpression(body=$body) where {
+      $body <: or {
+        empty_body(),
+        r"[(\s]*(?:undefined|void\s+0)[)\s]*"
+      }
+    },
+    JsFunctionExpression(body=$body) where { $body <: empty_body() },
+    JsParenthesizedExpression(expression=$inner) where { $inner <: discarding_handler() },
+    TsSatisfiesExpression(expression=$inner) where { $inner <: discarding_handler() },
+    TsAsExpression(expression=$inner) where { $inner <: discarding_handler() }
+  }
+}
+
+pattern member_named($name) {
+  or {
+    JsStaticMemberExpression(member=$member) where { $member <: $name },
+    JsComputedMemberExpression(member=$member) where {
+      $member <: r"[\s(]*[\"'`]([A-Za-z]+)[\"'`][\s)]*"($text),
+      $text <: $name
+    }
+  }
+}
+
+pattern settles_with($handler) {
+  or {
+    JsCallExpression(callee=member_named(name="catch"), arguments=JsCallArguments(args=[$handler, ...])),
+    JsCallExpression(callee=member_named(name="then"), arguments=JsCallArguments(args=[$fulfilled, $handler, ...])),
+    JsCallExpression(callee=JsStaticMemberExpression(object=member_named(name="catch"), member=`call`), arguments=JsCallArguments(args=[
+      $receiver, $handler, ...
+    ])),
+    JsCallExpression(callee=JsStaticMemberExpression(object=member_named(name="then"), member=`call`), arguments=JsCallArguments(args=[
+      $receiver, $fulfilled, $handler, ...
+    ])),
+    JsCallExpression(callee=JsStaticMemberExpression(object=member_named(name="catch"), member=`apply`), arguments=JsCallArguments(args=[
+      $receiver, JsArrayExpression(elements=[$handler, ...]), ...
+    ])),
+    JsCallExpression(callee=JsStaticMemberExpression(object=member_named(name="then"), member=`apply`), arguments=JsCallArguments(args=[
+      $receiver, JsArrayExpression(elements=[$fulfilled, $handler, ...]), ...
+    ]))
+  }
+}
+
+settles_with($handler) where {
+  $handler <: discarding_handler(),
+  register_diagnostic(span=$handler, message="Promise の拒否を空の受け手で捨てない（AS2）。取れなかったことは use-case が状態に入れて頭の帯に出す。テストで拒否を確かめるなら await expect(…).rejects で受ける", severity="error")
+}

@@ -1,0 +1,6 @@
+{
+  // FL4: domain と contract を DOM と環境の型なしで検査する。document・window・fetch を書けば型の誤りになる。
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [], "jsx": "preserve" },
+  "include": ["src/domain", "src/contract"]
+}

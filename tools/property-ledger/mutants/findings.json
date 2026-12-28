@@ -1,0 +1,46 @@
+{
+  "mutants": [
+    {
+      "id": "P-FND-01",
+      "file": "internal/devtools/ledger/findings_judge.go",
+      "find": "m.kills(g, asRecord(mut)); reason != \"\"",
+      "replace": "m.kills(g, asRecord(mut)); reason != \"\" && i < 0"
+    },
+    {
+      "id": "P-FND-02",
+      "file": "internal/devtools/ledger/findings_judge.go",
+      "find": "if len(peers) > 0 && len(kindGuards) == 0 {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-FND-03",
+      "file": "internal/devtools/ledger/findings_model.go",
+      "find": "sortedSet(said, made)",
+      "replace": "sortedSet(said, said)"
+    },
+    {
+      "id": "P-FND-04",
+      "file": "internal/devtools/ledger/findings_judge.go",
+      "find": "if len(shape) > 0 || len(problems) > 0 {",
+      "replace": "if len(shape) > 0 {"
+    },
+    {
+      "id": "P-FND-05",
+      "file": "internal/devtools/ledger/findings_judge.go",
+      "find": "ok && !sameValue(e[\"revert\"], prev)",
+      "replace": "ok && false && !sameValue(e[\"revert\"], prev)"
+    },
+    {
+      "id": "P-FND-06",
+      "file": "internal/devtools/ledger/findings_model.go",
+      "find": "if !places[f] || testLike(f) {",
+      "replace": "if !places[f] {"
+    },
+    {
+      "id": "P-FND-07",
+      "file": "internal/devtools/ledger/findings_judge.go",
+      "find": "if stuck := placeProblems(e, r); len(stuck) > 0 {",
+      "replace": "if stuck := placeProblems(e, r); false && len(stuck) > 0 {"
+    }
+  ]
+}

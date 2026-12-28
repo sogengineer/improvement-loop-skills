@@ -1,0 +1,37 @@
+{
+  "properties": [
+    {
+      "id": "P-START-01",
+      "claim": "実装の試行が数えるコミットは、そのレーンの最後の通す・戻すの後に始まった試行（返答を断られた試行を含む）が積んだ物をそろって含み、それより前の物を含まない",
+      "kind": "core",
+      "test": "internal/engine/application/wrap/ledger_start_property_test.go::TestLedgerPStart01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/wrap/run.go"
+      ],
+      "origin": "コミットを試行の始まりの先頭から数えていたので、返答を断られた試行がコミットした後の試行は0件と数え、コードが済んでいるのに「コミットが無い」のやり直しを繰り返してレーンの試行の上限に着いた"
+    },
+    {
+      "id": "P-START-02",
+      "claim": "検査・レビュー・受け入れ・PR の公開で戻された後の直しの実装は、数えたコミットが0件でも通し、次の検査で確かめ直す。戻される前の最初の実装の0件はやり直す",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_fixzero_property_test.go::TestLedgerPStart02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/step/judge.go"
+      ],
+      "origin": "検査が環境の理由（依存の無い作業の場所）で落ちて戻された後、コードは直さなくてよいのに、直しの実装が「コミットが無い」のやり直しを繰り返して試行の上限に着いた"
+    },
+    {
+      "id": "P-START-03",
+      "claim": "試行の準備でエンジンの手の取り込みがマージコミットを作っても、実装の試行が数えるコミットは数え始めの後にエージェントが積んだ物だけで、触ったファイルは返答を断られた試行の分も含めてその全部になる",
+      "kind": "core",
+      "test": "internal/engine/application/wrap/ledger_taken_property_test.go::TestLedgerPStart03",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/wrap/run.go"
+      ],
+      "origin": "数え始めから数えるようにした後、準備の取り込みのマージコミットまで数えて何もしない試行が通りえ、スライスでないテーマのレーンでは触ったファイルを試行の始まりから数えて、断られた試行のファイルが PR の本文から落ちた"
+    }
+  ]
+}

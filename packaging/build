@@ -1,0 +1,197 @@
+#!/bin/sh
+# 配るパッケージ（Homebrew の bottle 4つ）とフォーミュラを組み立てる。Go の toolchain が要り、Mac で流す。
+# 使い方: packaging/build [<出す先>]（省くと、リポジトリの直下の dist）
+set -eu
+
+fail() { printf 'build: %s\n' "$1" >&2; exit 1; }
+# WHY: bin/install の pick は呼び出せる形でないので、版の読み方だけを写した
+pick() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -n 1; }
+
+[ $# -le 1 ] || { echo "使い方: packaging/build [<出す先>]" >&2; exit 2; }
+[ "$(uname -s)" = Darwin ] || fail "Mac で流す（アプリの署名に codesign が要る）"
+for tool in go codesign bsdtar shasum; do
+	command -v "$tool" >/dev/null 2>&1 || fail "$tool が無い。入れてからやり直す"
+done
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd -P)
+out=${1:-$repo/dist}
+case $out in
+/*) ;;
+*) out=$PWD/$out ;;
+esac
+manifest=.claude-plugin/plugin.json
+version=$(pick "$repo/$manifest")
+[ -n "$version" ] || fail "$repo/$manifest から版を読めない"
+guards_version=$(pick "$repo/plugins/improvement-loop-guards/$manifest")
+[ -n "$guards_version" ] || fail "ガードの $manifest から版を読めない"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/loop-build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+mkdir "$work/out"
+
+screen=$(cd "$repo" && LOOP_SKILLS_ROOT="$repo" go run ./cmd/loopctl board --screen) || fail "画面を組み立てられない"
+[ -f "$screen/index.html" ] || fail "画面のフォルダに index.html が無い: $screen"
+goroot=$(cd "$repo" && go env GOROOT) || fail "go env GOROOT が失敗した"
+
+# 使い方: modules <モジュールのフォルダ> <組むパッケージ> [<-tags の値>]。os・arch・stage を読む
+modules() {
+	(cd "$1" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch go list -deps ${3:+-tags "$3"} \
+		-f '{{with .Module}}{{.Path}}{{"\t"}}{{.Dir}}{{end}}' "$2") >"$work/modules" || fail "$2 が使うモジュールを求められない"
+	sort -u "$work/modules" >"$work/modules.sorted"
+	tab=$(printf '\t')
+	while IFS=$tab read -r path dir; do
+		case $path in
+		'' | github.com/sogengineer/improvement-loop-skills | github.com/sogengineer/improvement-loop-skills/*) continue ;;
+		esac
+		found=
+		for file in "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/COPYING* "$dir"/NOTICE* "$dir"/PATENTS*; do
+			[ -n "$dir" ] && [ -f "$file" ] || continue
+			mkdir -p "$stage/licenses/$path"
+			cp -f "$file" "$stage/licenses/$path/"
+			found=yes
+		done
+		[ -n "$found" ] || fail "モジュール $path のライセンスの文が見つからない"
+	done <"$work/modules.sorted"
+}
+
+# os・arch・stage を読んで、stage の下に Loop Board.app を作る
+app() {
+	bundle="$stage/Loop Board.app"
+	mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+	(cd "$repo/apps/desktop" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -tags purego,production -trimpath \
+		-ldflags "-s -w -X main.version=$version -X main.loopctlVersion=$guards_version" \
+		-o "$bundle/Contents/MacOS/loop-board" .) || fail "$os-$arch のアプリを組めない"
+	cp -R "$screen" "$bundle/Contents/Resources/screen"
+	cp "$repo/apps/desktop/icon/app.icns" "$bundle/Contents/Resources/app.icns"
+	cat >"$bundle/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleName</key><string>Loop Board</string>
+<key>CFBundleDisplayName</key><string>Loop Board</string>
+<key>CFBundleIdentifier</key><string>io.github.sogengineer.loop-board</string>
+<key>CFBundleExecutable</key><string>loop-board</string>
+<key>CFBundleIconFile</key><string>app</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>$version</string>
+<key>CFBundleDevelopmentRegion</key><string>ja</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+	# WHY: Homebrew が空のフォルダを消すので、署名の前に無くしておかないと署名の確かめが壊れうる
+	find "$bundle" -type d -empty -delete
+	codesign --force --sign - "$bundle" || fail "$os-$arch のアプリに署名できない"
+}
+
+# WHY: Homebrew は、bottle をこのファイル名と improvement-loop/<版>/ の並びでしか見つけられない
+for pair in darwin-arm64:arm64_ventura darwin-amd64:ventura linux-arm64:arm64_linux linux-amd64:x86_64_linux; do
+	target=${pair%:*}
+	tag=${pair#*:}
+	os=${target%-*}
+	arch=${target#*-}
+	stage=$work/$tag/improvement-loop/$version
+	mkdir -p "$stage/bin" "$stage/libexec" "$stage/licenses/go"
+	(cd "$repo" && CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$stage/bin/loopctl" ./cmd/loopctl) ||
+		fail "$target の loopctl を組めない"
+	cp "$repo/packaging/loopctl-setup" "$stage/bin/loopctl-setup"
+	printf '%s\n' "$version" >"$stage/libexec/version"
+	printf '%s\n' "$guards_version" >"$stage/libexec/guards-version"
+	cp "$repo/LICENSE" "$stage/LICENSE"
+	cp "$goroot/LICENSE" "$stage/licenses/go/LICENSE" || fail "$goroot/LICENSE を写せない"
+	modules "$repo" ./cmd/loopctl
+	if [ "$os" = darwin ]; then
+		modules "$repo/apps/desktop" . purego,production
+		app
+	fi
+	find "$stage" -type d -empty -delete
+	find "$work/$tag" -type d -exec chmod 755 {} +
+	find "$stage" -type f -exec chmod 644 {} +
+	chmod 755 "$stage/bin/loopctl" "$stage/bin/loopctl-setup"
+	if [ "$os" = darwin ]; then
+		chmod 755 "$stage/Loop Board.app/Contents/MacOS/loop-board"
+	fi
+	# WHY: 公開する物なので、作った人の名と Mac だけの付加の情報を入れない
+	COPYFILE_DISABLE=1 bsdtar --uid 0 --gid 0 --uname root --gname wheel --no-xattrs --no-mac-metadata \
+		-czf "$work/out/improvement-loop-$version.$tag.bottle.tar.gz" -C "$work/$tag" improvement-loop || fail "$tag の bottle を作れない"
+done
+
+sum() {
+	line=$(shasum -a 256 "$work/out/improvement-loop-$version.$1.bottle.tar.gz") || fail "$1 の sha256 を求められない"
+	printf '%s' "${line%% *}"
+}
+arm64_ventura=$(sum arm64_ventura)
+ventura=$(sum ventura)
+arm64_linux=$(sum arm64_linux)
+x86_64_linux=$(sum x86_64_linux)
+base=https://github.com/sogengineer/improvement-loop-skills/releases/download/v$version
+
+# WHY: bottle の節が無いと、Homebrew はソースから組む物とみなし、開発の道具が OS より古い Mac で断る
+cat >"$work/out/improvement-loop.rb" <<FORMULA
+class ImprovementLoop < Formula
+  desc "Unattended improvement loop for your repository, run by coding agents"
+  homepage "https://github.com/sogengineer/improvement-loop-skills"
+  license "MIT"
+
+  bottle do
+    root_url "$base"
+    sha256 cellar: :any_skip_relocation, arm64_ventura: "$arm64_ventura"
+    sha256 cellar: :any_skip_relocation, ventura:       "$ventura"
+    sha256 cellar: :any_skip_relocation, arm64_linux:   "$arm64_linux"
+    sha256 cellar: :any_skip_relocation, x86_64_linux:  "$x86_64_linux"
+  end
+
+  depends_on "gh"
+
+  on_macos do
+    depends_on macos: :ventura
+
+    on_arm do
+      url "$base/improvement-loop-$version.arm64_ventura.bottle.tar.gz"
+      sha256 "$arm64_ventura"
+    end
+    on_intel do
+      url "$base/improvement-loop-$version.ventura.bottle.tar.gz"
+      sha256 "$ventura"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "$base/improvement-loop-$version.arm64_linux.bottle.tar.gz"
+      sha256 "$arm64_linux"
+    end
+    on_intel do
+      url "$base/improvement-loop-$version.x86_64_linux.bottle.tar.gz"
+      sha256 "$x86_64_linux"
+    end
+  end
+
+  def install
+    prefix.install Dir["#{version}/*"]
+  end
+
+  def caveats
+    <<~EOS
+      仕上げに、次の1行を流します（入れた後と、上げた後に毎回）。
+        loopctl-setup
+      Claude Code にスキルを登録し、フックの実行ファイルと、Mac なら Loop Board のアプリを置きます。
+    EOS
+  end
+
+  test do
+    assert_match "loopctl", shell_output("#{bin}/loopctl 2>&1", 2)
+  end
+end
+FORMULA
+
+mkdir -p "$out"
+mv -f "$work/out/"* "$out/"
+for file in "$out/improvement-loop-$version."*.bottle.tar.gz "$out/improvement-loop.rb"; do
+	size=$(du -h "$file" | cut -f1 | tr -d ' ')
+	printf 'build: %s (%s)\n' "$file" "$size"
+done

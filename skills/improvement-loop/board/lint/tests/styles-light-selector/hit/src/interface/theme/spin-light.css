@@ -1,0 +1,9 @@
+.lb-head::before {
+  content: "";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-light[data-light]::before {
+    animation: none;
+  }
+}

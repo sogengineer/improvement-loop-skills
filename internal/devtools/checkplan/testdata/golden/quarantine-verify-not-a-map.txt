@@ -1,0 +1,2 @@
+隔離の記録の形が読めない（limits と entries が要る）
+[exit 1]

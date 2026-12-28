@@ -1,0 +1,135 @@
+# 改善ループの設定の見本。
+# このファイルを config.yaml に写して値を埋める。ここに無いキーを書いても、エンジンは何も言わずに読み飛ばす。
+# 各スキルの SKILL.md と references/、ガードのフックの <名前> は、この値で読み替える。
+# <N>（周の番号）・<theme>・<branch>・<area> など、雛形を使うたびに埋める値はここに置かない。
+# エンジンとランナーは、loopctl start のときに取った写しを読む。途中で書き換えても効かない。
+# 秘密情報（API キー・トークン）はここに書かない。
+
+# --- 対象のリポジトリ ---
+repo: owner/name                       # <repo>            GitHub の owner/リポジトリ名。この形でないとガードを入れられない
+project-dir: /path/to/checkout         # <project-dir>     作業用ではない本体のチェックアウト（必須）
+main-branch: main                      # <main-branch>     PR の向き先。空だとガードを入れられない
+agents-file: AGENTS.md                 # <agents-file>     プロジェクトの作業指示（守る決まり・コマンド）
+decisions-file: docs/decisions.md      # <decisions-file>  設計判断の記録。無ければ空にする
+requirements-dir: docs/                # <requirements-dir> 要件を置くフォルダ。設計と実装の依頼文に渡し、要件を反映する文書はテーマの PR で直す。無ければ空にする
+irreversible-paths-regex: ''           # <irreversible-paths-regex> 取り消せない変更になりうるファイルの正規表現（例: '(^|/)(migrations?|db/migrate)/|schema\.(sql|prisma)$'）。設計の依頼文に渡す
+product-summary: ''                    # <product-summary> 対象のアプリ・サービスの一行の説明（要求の採否と設計の依頼文に渡す。誰が何のために使うか、扱うデータの性質まで書くと調べる話題が絞れる）
+consent-screen-file: ''                # <consent-screen-file> 同意・開示の画面のファイル（あれば）
+terms-check-file: ''                   # <terms-check-file> 外部サービスの利用条項を確かめた記録（任意）
+
+# --- ループと作業の場所 ---
+reports-dir: /path/to/agent-reports/<loop-name>   # <reports-dir>   ループの記録・設計書・レビューのフォルダ（必須）。セッションに縛られない場所。変えると別のループになる
+loop-name: ''                                     # <loop-name>     Loop Board に出すループの名（任意）。空なら始めた時刻で呼ぶ。始めた後に書き換えても、画面はこのファイルから読む
+requests-dir: ''                                  # <requests-dir>  要求の受け箱。人が自由な文で1要求1ファイルを置く。空なら <reports-dir>/requests/
+worktrees-dir: /path/to/agent-worktrees           # <worktrees-dir> 実装用の git worktree の親（絶対パス）。空だとガードを入れられない
+worktree-prefix: proj-                            # <worktree-prefix> worktree のディレクトリ名の接頭辞。空だとガードを入れられない
+
+# --- コマンド ---
+check-command: make check              # <check-command>   lint・整形・型・テストを1回で通すコマンド。対象に tools/check-plan.json があるときは、検査のステップは表から選んで回し、このコマンドは baseline-check に使う。表もこのコマンドも無いと、ランナーの事前点検が断る
+test-command: 'npx vitest run <file> -t <name> --reporter=junit --outputFile=<junit>'  # <test-command> 単一のテストをファイルと名前で絞って回す形。実装と受け入れの依頼文にそのまま入る（<file>・<name>・<junit> はエージェントが使うときに埋める）
+build-command: make build              # <build-command>   本番と同じ構成のビルド。検査の表が無いときは check-command の後に回す
+prepare-command: ''                    # prepare-command（任意）テーマ・スライスの作業の場所を用意するたびに回す、依存を入れるコマンド。済んでいれば何もしない形にする（例: bun install --frozen-lockfile）。空なら回さない
+verify: /path/to/checkout/.claude/skills/verify-app/SKILL.md  # <verify> アプリを利用者のように動かして確かめるスキル（起動・生きているかの確認・操作の手段・証拠の保存先と形・後片付け・機能の地図）の絶対パス。受け入れの依頼文に渡す。動かせるものが無ければ none
+second-opinion-command: >-             # <second-opinion-command> 独立レビューを起こすコマンド（別ベンダーの CLI など。例は codex）。空なら harness.runner.command で起こす。空白で分けて起こす
+  codex exec --sandbox read-only
+second-opinion-fallback: fable          # second-opinion-fallback（任意）独立レビューの CLI が使用量の上限で終わったとき、待たずに1本だけ代える席（roles と同じモデルの名前）。書かなければ fable。空・none・null なら代えない。second-opinion-command と harness.runner.command が同じ CLI のときも代えない。起こすコマンドは harness.runner.by-role の second-opinion-fallback（無ければ harness.runner.command）。代わりの席も上限なら、上限が明けるまでループ全体が待つ
+pre-pr-check-command: null            # pre-pr-check-command（任意。使わないなら null か、キーごと消す。false や 0 を書くと、その文字がコマンドとして回る）PR の公開のステップで、PR を出す前に回すコマンド。端末の負荷が大きい検査（変異テストなど）を check のたびに回さず、PR の前にだけ回すときに書く。同じ木で通っていれば回さない。落ちたら PR を出さず、直しの実装へ戻す
+publish-command: null                 # publish-command（任意。使わないなら null か、キーごと消す。false や 0 を書くと、その文字がスクリプトのパスになる）PR を出す出し口のシェルのスクリプト。書かなければ、付属のスクリプトが draft の PR を出す。自分のスクリプトで出すときは、エンジンが bash <publish-command> <worktree> <base> <題名> <本文のファイル> の形で呼ぶので、シェルのスクリプトのパスを1つだけ書く（コマンドと引数の並びは書けない）。終了コード: 0=出した、3=前提が成り立たず拒否、ほかは失敗。開いている PR にだけ出すときは、環境変数 PUBLISH_EXISTING_ONLY=1 が付く
+
+# --- ループの設定 ---
+rounds: 3                              # <rounds>          何周で止めて報告するか。1以上でないと loopctl start が断る
+themes-per-round: 2                    # <themes-per-round> 採用枠。1周のテーマ数の上限（テーマごとに PR を分ける。要求でなくテーマの数で数え、同じテーマにまとめた要求は1つと数える）。吟味を通った要求が足りなければ、満たない数のまま進む
+refactor-quota: {window: 10, max: 1, min: 1}   # <refactor-quota> リファクタリング系（利用者から見た挙動が変わらない変更）の上限と下限。直近 window 本の PR のうち max 本まで。min 本未満なら、その周のテーマの1つをリファクタリングにする。要求の採否の依頼文に渡す。window が 0 以下か書かなければ渡さない
+auto-merge: false                      # <auto-merge>      true のときだけ、ガードのフックが gh pr merge の確認を省く。エンジンはマージしない
+discussion-issues: false               # <discussion-issues> true のときだけ、ガードのフックが gh issue の操作の確認を省く。エンジンは Issue を立てない
+user-persona: 'アプリの利用者'          # <user-persona>    誰の困りごとか（例: 利用者とその家族、管理者）。要求の採否と設計の依頼文に渡す
+core-value: ''                         # <core-value>      事業の中心にある、利用者にとっての価値（例: 「使ったお金が、手間なく正しく分かること」）。要求の採否と設計の依頼文に渡し、impact-axes が空のときは吟味の軸にもする
+
+# --- エンジンが読まない値（単体で使うスキルが読む） ---
+max-design-revise-rounds: 1            # <max-design-revise-rounds> design-review・design-revise スキルの、設計の改訂と収束確認の上限の回数
+max-revise-rounds: 3                   # <max-revise-rounds> diff-second-opinion・design-review スキルの、コードの修正と再レビューの上限の回数
+max-fix-attempts: 3                    # <max-fix-attempts> implement-with-evidence スキルで、check・build が落ちたときに直す上限の回数
+outcome-check-after-rounds: 1          # <outcome-check-after-rounds> requirement-impact-review スキルの基準が読む。0 ならマージ後の確認を起こさないものとして扱う
+evidence-host: ''                      # <evidence-host>   implement-with-evidence スキルが、PR の確認の記録のページを置く場所（GitHub Pages・社内の共有ページなど）。空なら PR コメントだけ
+
+# --- 観察の取り方（任意。対象のサービスごとに決める） ---
+# 要求の採否の依頼文に渡り、エージェントがここに書いた手段で利用者の観察（何が・どれくらい起きているか）を取る。
+# 読み取り専用の手段だけを書く。秘密情報（API キー・トークン）は書かず、手段の側（CLI のプロファイル・MCP の設定）に持たせる。
+# 無人で回すときは、その手段の読み取りを、エージェントを起こすコマンドの許可に足しておく（足さないとエージェントが止まる）。
+observation-sources: []                # <observation-sources> 名前・見るもの・取り方・載せてよいものの組。下は書き方の例
+#  - 名前: アプリのログ
+#    見るもの: 画面ごとの操作の回数・離脱・応答の時間
+#    取り方: クラウドのログサービスを読み取り専用で引く（ログ検索の MCP か CLI。対象のロググループ名を書く）
+#    載せてよいもの: 集計した数字だけ。利用者 ID・メールアドレス・入力の原文は載せない
+#  - 名前: エラーの監視
+#    見るもの: 例外・クラッシュの件数と、影響を受けた利用者の数
+#    取り方: Sentry の Issue の一覧を読み取り専用で引く（組織名とプロジェクト名を書く）
+#    載せてよいもの: エラーの種類・件数・初めて出た日時だけ
+
+# --- 要求の吟味の軸（プロジェクトごとに決める。要求の採否で、エージェントが全部の軸で採点する） ---
+impact-axes:                           # <impact-axes> 軸と問いの組。空なら「事業の核」（core-value を書いたときだけ）と「利用者の困りごと」で吟味する
+  - 軸: 事業
+    問い: 売上・継続・紹介など、事業の数字のどれが、どちら向きに、どの道筋で動くか。やらなかったら何を失うか
+  - 軸: 買う人・見守る人の満足           # 例: 家計を預かる人の満足度
+    問い: お金を払う人・見守る人が、安心・納得・続けたい気持ちを得る（または失う）場面はどこか。その人は変化に気づけるか
+  - 軸: 使う人の使いやすさ               # 例: 記録する人の入力のしやすさ
+    問い: 実際に手を動かす人が、迷う・待つ・失敗する・飽きる場面がどれだけ減るか。その人の力（年齢・慣れ）で、助けなしに使えるか
+
+# --- 市場の情報（要求の採否で Web で調べる） ---
+# 調べるのは、受け箱の要求が themes-per-round に満たず、候補を洗い出す周だけ。
+# 分野ごとに見るものを書く。プロダクトに合わせて書き換える（下は既定の例）。空（[]）にすると市場の情報を集めない。
+market-topics:                         # <market-topics> 分野と見るものの組
+  - 分野: AI
+    見るもの: 使っている AI・音声・画像などの提供元の公式の発表（新機能・料金・規約の変更）、関わる技術の新しいもの
+  - 分野: 同じ分野の製品
+    見るもの: 新しく注目されている製品・サービス、資金調達、ストアの評判、利用者の声
+  - 分野: 研究
+    見るもの: 利用者・分野に関わる新しい論文（査読の有無を書く）
+  - 分野: 規制・安全
+    見るもの: 個人情報・プライバシーの法令、AI の規制、業界の指針
+  - 分野: 伸ばし方
+    見るもの: 似た製品の集客・継続・値付けの事例
+
+# --- 法務の観点（プロジェクトごとに決める。要件と設計の依頼文に表で渡す。design-review スキルの references/brief-review-legal.md の表は例） ---
+legal-viewpoints:                      # <legal-viewpoints> 観点と問いの組。空なら渡さない
+  - 観点: 利用者のデータ
+    問い: 個人に関わる入力・記録が、端末の外・ログ・保存に新しく出ないか。目的と保持期間を説明できるか
+  - 観点: 同意と開示
+    問い: 利用者（または代理で同意する人）への開示・同意の流れを弱めていないか
+
+# --- 役割（役割ごとのモデルの名前。claude 互換のコマンドで起こすステップに --model で足す。空なら足さない） ---
+roles:
+  impact-reviewer: ''                  # 要求の採否（空なら requirement-analyst、それも空なら planner-implementer）
+  requirement-analyst: ''              # 要件と設計（空なら planner-implementer）
+  planner-implementer: ''              # 受け入れの確かめと振り返り。上の2つと implementer が空のときの代わり
+  implementer: ''                      # スライスの実装と直し。空なら planner-implementer と同じ。全体の検査はエンジンが回すので、軽いモデルに寄せてよい
+  second-opinion: ''                   # 独立レビュー（起こすコマンドが claude 互換のときだけ足す）
+
+# --- 画面の設計原則（任意） ---
+ui-paths-regex: '(^|/)src/.*\.(tsx|jsx|css|html)$'   # <ui-paths-regex>  この正規表現に合うファイルの編集時に、ガードのフックが原則を渡す
+ui-principles-file: /path/to/checkout/.claude/ui-design-principles.md   # <ui-principles-file> ui-audit スキルの references/ui-design-principles.md をプロジェクトに写し、例外の節を書いた先の絶対パス（ガードのフックの LOOP_UI_PRINCIPLES_FILE にも入る）
+design-system-file: ''                 # <design-system-file> プロジェクトのデザインシステムの文書（値と部品の決まり）の絶対パス。実装の依頼文と ui-audit スキルに渡す。空ならエンジンは何も渡さない
+comment-policy-file: /path/to/checkout/.claude/comment-policy.md        # <comment-policy-file> コメントは壊れる理由とツールの指示だけ、の基準。implement-with-evidence スキルの references/comment-policy.md をエージェントが読める場所に写した先の絶対パス
+
+# --- エンジンとランナーの設定 ---
+harness:
+  runner:
+    command: 'claude -p'               # ランナーがエージェントを起こすコマンド。空なら claude -p。空白で分けて起こす
+    by-role: {}                        # 読むキーは second-opinion-fallback だけ（独立レビューの代わりの席を起こすコマンド）。command が claude 互換なら書かなくてよい（エンジンが --model を足す。effort は足さないので、決めたいなら {second-opinion-fallback: 'claude -p --effort medium'} のように書く）。互換でないラッパーならモデルと effort を書く（例: {second-opinion-fallback: '/path/to/wrapper --effort medium --model fable'}）
+    claude-compatible: []              # claude と同じ引数を受ける実行ファイルの名前の並び（例 [claude-headless]）。claude で始まる名前は書かなくても互換。起動の文の名前（env・nice などの前置きと場所は剥がす）がここにあるときは、経過の出力（stream-json と --verbose）と役割のモデルを足す。起動の文に stream-json 以外の --output-format を書かない（断るのは、command と second-opinion-command に claude で始まる名前を書いたときだけ。ここに書いたほかの名前と、by-role のコマンドでは断らない）
+  baseline-check: true                 # 要求の採否とスライスの実装の前に、<main-branch> の中身で <check-command> を回す。落ちたら人に問う
+  check-concurrency: 1                 # 1つのループで同時に走らせる重い検査と公開の数。1以上の整数。書かなければ 1。2以上にすると、公開どうしの git fetch がぶつかることがある
+  min-free-space: 20GB                 # 作業の場所（worktree）を新しく作る直前に測る、ディスクの空きの下限。50GB のように単位まで書く。0 なら測らない。下回るか測れなければ、そのテーマだけを人の答え待ちにする
+  areas: []                          # 候補を探す範囲（パスの並び）。空なら全体を1つの範囲にする。{name: 名前} の形で書くと name を渡す
+  disable: []                          # 要求の採否で外す仕事。書けるのは growth（成長施策の要求票）だけで、ほかの名は断る。候補の洗い出しは外せない（受け箱の要求が themes-per-round に満たない周は必ず求める）。市場の調べは market-topics を空にして外す
+  follow:
+    fetch-seconds: 0                   # GitHub から <main-branch> を取る間の下限（秒）。0 以下は既定の 300
+    pull-seconds: 0                    # ループが出した開いている PR の状態を聞き直す間（秒）。0 以下は既定の 900
+  lease:
+    check-seconds: 0                   # 検査のステップのリース（秒）。検査が長いプロジェクトで延ばす。0 以下は既定の 3600
+    publish-seconds: 0                 # PR の公開のステップのリース（秒）。pre-pr-check-command や push が長いプロジェクトで延ばす。0 以下は既定の 3600
+  guard-test-command: ''               # 重大な指摘の直しを守るテストを1件回すコマンド（例: 'go test -count=1 -run <name> ./...'）。<file> と <name> は引用符で囲まない。空なら確かめない
+  guard-lint-command: ''               # 重大な指摘の形を lint の規則で止めたかを確かめるコマンド（例: 'golangci-lint run ./...'）。guard-test-command があるときだけ使う
+  guard-lint-paths: []                 # lint の規則と設定を置く場所の並び（リポジトリの根からの相対。例: [tools/eslint-rules]）
+  question-notify:
+    command: ''                        # あなたの対応待ち（問いと予期せぬ停止）の行をランナーが書けたら、1件ごとに起こすコマンド。空なら何もしない。シェルを通さず語に分け、{title}・{message} を置き換え、{url} は空にする。Mac の例は setup.md の「問いと予期せぬ停止の通知」

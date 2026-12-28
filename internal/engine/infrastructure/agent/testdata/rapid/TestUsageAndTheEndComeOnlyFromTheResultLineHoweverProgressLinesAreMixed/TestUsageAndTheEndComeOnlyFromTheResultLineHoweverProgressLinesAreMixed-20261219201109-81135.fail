@@ -1,0 +1,27 @@
+# 2026/12/19 20:11:09.301905 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] [rapid] draw input: 1
+# 2026/12/19 20:11:09.301907 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] [rapid] draw output: 1
+# 2026/12/19 20:11:09.301907 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] [rapid] draw cache: 0
+# 2026/12/19 20:11:09.301908 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] [rapid] draw n: 0
+# 2026/12/19 20:11:09.301908 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] [rapid] draw n: 1
+# 2026/12/19 20:11:09.301909 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] [rapid] draw noise: 1
+# 2026/12/19 20:11:09.301912 [TestUsageAndTheEndComeOnlyFromTheResultLineHoweverProgressLinesAreMixed] 結果の行だけから読まない: "" {input:0 output:0 cache:0 missing:} <nil>
+# 
+v0.4.8#15592971785592052461
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x1

@@ -1,0 +1,2 @@
+add には --check・--test・--request が要る
+[exit 2]

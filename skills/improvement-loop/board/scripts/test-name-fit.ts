@@ -1,0 +1,404 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+import { captureGuarded, PROFILE_TOKEN } from "./chrome-guard.ts";
+
+const WIDTHS = [1440, 1264, 1024, 768, 390];
+const KANBAN_WIDTHS = [1100, 1016];
+const ENDED_WIDTHS = [1264, 1016, 768, 390];
+const FIXTURE = "test/fixtures/running-round.board.json";
+const ENDED_FIXTURE = "test/fixtures/scene6.board.json";
+const FEEDS: Readonly<Record<string, string>> = {
+  "/board.json": FIXTURE,
+  "/theme.json": "test/fixtures/returned.theme.json",
+  "/pulls.json": "test/fixtures/open.pulls.json",
+  "/pull.json": "test/fixtures/open.pull.json",
+  "/conflict.json": "test/fixtures/open.conflict.json",
+};
+const NAV_OPEN_MAX = 1264;
+const REVIEW_AT = 5;
+const boardSchema = z.object({
+  loops: z.array(
+    z.object({
+      key: z.string(),
+      view: z.object({
+        themes: z.array(
+          z.object({
+            lane: z.string(),
+            state: z.string(),
+            turns: z.array(z.object({ kind: z.string() })),
+            lap: z.number(),
+          }),
+        ),
+      }),
+    }),
+  ),
+});
+
+/** 新設: 測る画面1つ。nav は狭い幅で左の一覧を、window は開く窓か、答えを替えて配る形（流用しない） */
+type Shot = { readonly route: string; readonly nav: boolean; readonly window?: z.infer<typeof windowKind> };
+
+const windowKind = z.enum(["ask", "modes", "solve", "foot", "pick", "talk", "mute", "lost", "ended"]);
+const windowSchema = windowKind.optional();
+const WINDOW_WIDTHS: ReadonlySet<number> = new Set([1440, 390]);
+const LOST_WIDTHS: ReadonlySet<number> = new Set([1440, 1264]);
+const LINKS = 40;
+
+/** 見本の PR は押せない形なので、確かめの窓の回だけ、配る答えを押せる形に替える */
+const mergeableText = (body: string): string =>
+  body
+    .replaceAll('"draft": true', '"draft": false')
+    .replace(/"conflict": "[a-z]+"/g, '"conflict": "none"')
+    .replace(/"checks": "[a-z]+"/g, '"checks": "passed"')
+    .replace(/"blocked": "[a-z]*"/g, '"blocked": ""')
+    .replace(/"needed": true/g, '"needed": false');
+
+/** 解消の窓の回だけ、見本の PR をコンフリクトにし、ぶつかった所をその PR の長い名前にする */
+const conflictedText = (body: string): string =>
+  body
+    .replace(/"conflict": "[a-z]+"/g, '"conflict": "found"')
+    .replace(/"blocked": "[a-z]*"/g, '"blocked": "conflict"')
+    .replace('"number": 227', '"number": 226')
+    .replace(
+      "apps/api/src/warmup.ts",
+      "apps/api/src/a-very-long-file-name-that-has-no-break-points-at-all.integration.ts",
+    );
+
+/** 下の欄の回だけ、欄がいちばん高くなるコンフリクトの形で、リンクの並ぶ長い本文にする */
+const linkedText = (body: string): string =>
+  conflictedText(body).replace('"body": "', `"body": "${"[資料](https://example.com/notes)\\n\\n".repeat(LINKS)}`);
+
+/** 聞けない回だけ、記録の draft を外す。draft のままだと、聞けないことを示すバッジが出ない */
+const listedText = (body: string): string => body.replaceAll('"state": "draft"', '"state": "open"');
+
+/** 会話のできないループの回だけ、追加の指定を会話の無い形にする */
+const muteText = (body: string): string => body.replaceAll('"talks": true', '"talks": false');
+
+/** 会話の回だけ、折れる所の無い語を含む会話を、開く前のタブに残しておく */
+function keptTalk(route: string): string {
+  const asked = new URLSearchParams(route);
+  const key = JSON.stringify([asked.get("loop") ?? "", asked.get("item") ?? ""]);
+  const long = `https://example.com/${"a-very-long-word".repeat(12)}\n${"長い文".repeat(60)}`;
+  const lines = (["human", "ai", "human", "ai"] as const).map((from) => ({ from, text: long }));
+  const draft = { title: "", change: "a", criteria: "" };
+  const kept = JSON.stringify({ [key]: { lines, input: long, before: draft, mended: ["change", "criteria"] } });
+  return `<script>sessionStorage.setItem("loop-board-talks", ${JSON.stringify(kept)})</script>`;
+}
+
+/** 範囲は「すべて」とループ1つ。引き出しは、問い・エスカレーション・戻った道と、別の駅を見る形。完了は一覧と中身。追加の指定は宛先がある形 */
+function routesOf(board: string): readonly string[] {
+  const [loop] = boardSchema.parse(JSON.parse(board)).loops;
+  if (loop === undefined) {
+    throw new Error(`${FIXTURE} にループが無い`);
+  }
+  const { themes } = loop.view;
+  const picks = [
+    themes.find((t) => t.turns[0]?.kind === "question"),
+    themes.find((t) => t.turns[0]?.kind === "escalation"),
+    themes.find((t) => t.lap > 1),
+  ];
+  const chosen = `loop=${encodeURIComponent(loop.key)}`;
+  const drawers = picks.flatMap((t) => (t === undefined ? [] : [`${chosen}&item=${encodeURIComponent(t.lane)}`]));
+  const elsewhere = drawers.slice(0, 1).map((route) => `${route}&at=${String(REVIEW_AT)}`);
+  const back = drawers.slice(-1).map((route) => `${route}&at=${String(REVIEW_AT)}`);
+  const ended = themes.find((t) => t.state === "awaiting_merge");
+  const done = ended === undefined ? [] : [`${chosen}&view=done&item=${encodeURIComponent(ended.lane)}`];
+  const steer = drawers.slice(-1).map((route) => route.replace("&item=", "&view=steer&item="));
+  return ["", chosen, ...drawers, ...elsewhere, ...back, "view=done", ...done, ...steer];
+}
+
+/** 進捗だけは5列のまま狭くなる幅も、終わった周は3列の一番狭い幅と1列の幅も測る。どちらも一覧は畳んだまま */
+function progressShots(routes: readonly string[]): readonly { readonly width: number; readonly shot: Shot }[] {
+  const progress = routes.filter((route) => !route.includes("item=") && !route.includes("view="));
+  const narrow = KANBAN_WIDTHS.flatMap((width) => progress.map((route) => ({ width, shot: { route, nav: false } })));
+  const ended = ENDED_WIDTHS.flatMap((width) =>
+    progress
+      .filter((route) => route !== "")
+      .map((route) => ({ width, shot: { route, nav: false, window: "ended" as const } })),
+  );
+  return [...narrow, ...ended];
+}
+
+/** 一覧を畳む幅だけ、一覧を開いた形も測る。窓は広い幅と狭い幅の1つずつ */
+function shotsOf(width: number, routes: readonly string[]): readonly Shot[] {
+  const closed = routes.map((route) => ({ route, nav: false }));
+  const plain = routes.filter((route) => !route.includes("item="));
+  const item = routes.filter((route) => route.includes("view=done&item="));
+  const steer = routes.filter((route) => route.includes("view=steer"));
+  const windows: readonly Shot[] = WINDOW_WIDTHS.has(width)
+    ? [
+        ...(["ask", "modes"] as const).map((window) => ({ route: "view=done", nav: false, window })),
+        ...item.flatMap((route) => (["solve", "foot"] as const).map((window) => ({ route, nav: false, window }))),
+        ...steer.flatMap((route) =>
+          (["pick", "talk", "mute"] as const).map((window) => ({ route, nav: false, window })),
+        ),
+      ]
+    : [];
+  const opened = width < NAV_OPEN_MAX ? [...closed, ...plain.map((route) => ({ route, nav: true }))] : closed;
+  const lost: readonly Shot[] = LOST_WIDTHS.has(width) ? [{ route: "", nav: false, window: "lost" }] : [];
+  return [...opened, ...windows, ...lost];
+}
+
+const MIME: Readonly<Record<string, string>> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
+const ANSWER_META = '<head><meta name="loop-board-answer" content="fit">';
+const fitSchema = z.array(z.object({ text: z.string(), box: z.number(), content: z.number() }));
+
+const MEASURE = `<script>setTimeout(() => {
+  const asked = new URLSearchParams(location.search);
+  if (asked.has("nav")) document.querySelector(".lb-nav-toggle")?.click();
+  if (asked.has("ask")) document.querySelector(".lb-done-every")?.click();
+  if (asked.has("modes")) document.querySelector(".lb-modes-open")?.click();
+}, 2000);
+setTimeout(() => {
+  const asked = new URLSearchParams(location.search);
+  if (asked.has("ask")) document.querySelector(".lb-pick-bar button:last-of-type")?.click();
+  if (asked.has("solve")) document.querySelector(".lb-solve-open")?.click();
+  if (asked.has("pick")) document.querySelector(".lb-steer-pick")?.click();
+  if (asked.has("talk")) document.querySelector(".lb-talk-now button")?.click();
+}, 2500);
+setTimeout(() => {
+  const asked = new URLSearchParams(location.search);
+  const spots = ".lb-head, .lb-head *, .lb-attention, .lb-attention *, .lb-nav, .lb-nav *, .lb-title, .lb-title *, "
+    + ".lb-chips, .lb-chips *, .lb-card-foot, .lb-card-foot *, .lb-col-head, .lb-col-head *, "
+    + ".lb-col-ready, .lb-col-ready *, .lb-card-go, .lb-card-go *, "
+    + ".lb-figures, .lb-figures *, .lb-final, .lb-final *, .lb-folds, .lb-folds *, "
+    + ".lb-drawer-head h2, .lb-drawer-head h2 *, .lb-drawer button, .lb-drawer button *, .lb-station-text > span, "
+    + ".lb-handoff, .lb-handoff *, .lb-purpose, .lb-purpose *, .lb-elsewhere, .lb-elsewhere *, "
+    + ".lb-done-tools, .lb-done-tools *, .lb-done-head, .lb-done-head *, .lb-done-row, .lb-done-row *, "
+    + ".lb-pull-head, .lb-pull-head *, .lb-pull-facts, .lb-pull-facts *, .lb-body-parts, .lb-body-parts *, "
+    + ".lb-merge-note, .lb-merge-note *, .lb-pick-bar, .lb-pick-bar *, .lb-pull-actions, .lb-pull-actions *, "
+    + ".lb-pull-foot, .lb-pull-foot *, "
+    + ".lb-pull-why, .lb-ask, .lb-ask *, .lb-modes, .lb-modes *, "
+    + ".lb-steer, .lb-steer *:not(.lb-steer-picked *)";
+  const all = [...document.querySelectorAll(spots)];
+  const widthOf = (e) => (e.matches("[data-light]") ? e.firstElementChild : e).scrollWidth;
+  const out = all.filter((e) => e.clientWidth > 1 && widthOf(e) > e.clientWidth + 1)
+    .map((e) => ({ text: e.textContent.trim(), box: e.clientWidth, content: widthOf(e) }));
+  const columns = [...document.querySelectorAll(".lb-drawer-main, .lb-drawer-side, .lb-drawer-body, .lb-done-scroll, .lb-pull, .lb-ask, .lb-modes, .lb-steer-form, .lb-steer-now, .lb-talk, .lb-talk-now-body, .lb-talk-scroll")]
+    .filter((e) => e.getClientRects().length > 0);
+  const drawer = columns[0]?.getBoundingClientRect();
+  const names = [...document.querySelectorAll(".lb-drawer .lb-station-text, .lb-drawer .lb-rail-label")]
+    .map((e) => ({ text: e.textContent.trim(), rect: e.getBoundingClientRect() }))
+    .filter((n) => n.rect.width > 0);
+  for (const [i, n] of names.entries()) {
+    const past = n.rect.left < drawer.left - 1 || n.rect.right > drawer.right + 1;
+    const hit = names.slice(i + 1).some((o) => n.rect.left < o.rect.right - 1 && o.rect.left < n.rect.right - 1
+      && n.rect.top < o.rect.bottom - 1 && o.rect.top < n.rect.bottom - 1);
+    if (past || hit) out.push({ text: n.text, box: Math.round(n.rect.left), content: Math.round(n.rect.right) });
+  }
+  for (const column of columns) {
+    if (column.scrollWidth > column.clientWidth) out.push({ text: column.className, box: column.clientWidth, content: column.scrollWidth });
+  }
+  const page = document.documentElement;
+  if (page.scrollWidth > page.clientWidth) out.push({ text: "page", box: page.clientWidth, content: page.scrollWidth });
+  const seen = (selector) => (document.querySelector(selector)?.getBoundingClientRect().height ?? 0) > 0;
+  const narrow = page.clientWidth < ${String(NAV_OPEN_MAX)};
+  const done = location.hash.includes("view=done");
+  const steer = location.hash.includes("view=steer");
+  const opened = location.hash.includes("item=");
+  const two = page.clientWidth >= 1024;
+  const ready = document.querySelector(".lb-col-ready");
+  const kanban = [".lb-col-head", ".lb-title"].every(seen) && (!opened || (names.length > 0 && seen(".lb-handoff")))
+    && ((ready?.textContent ?? "") === "") === asked.has("lost");
+  const closed = [".lb-final-top", ".lb-groups", ".lb-token", ".lb-deferred-title"].every(seen);
+  const ended = seen(".lb-done-row") === (two || !opened) && seen(".lb-pull-body") === (two || opened);
+  const form = asked.has("mute") ? [".lb-steer-now h2"] : [".lb-talk-now button", ".lb-talk-log article", ".lb-talk-send"];
+  const steered = [".lb-steer-pick", ".lb-steer-fields textarea", ...form].every(seen);
+  const loaded = page.clientWidth === Number(frameElement.width) && seen(".lb-head-title h3") && seen(".lb-nav-toggle") === narrow
+    && seen(".lb-nav-link") === (!narrow || asked.has("nav"))
+    && (asked.has("ended") ? closed : steer ? steered : done ? ended : kanban)
+    && (!asked.has("lost") || [...document.querySelectorAll(".lb-card .lb-chip")].some((e) => e.textContent.trim() === "確認できません"))
+    && (!asked.has("ask") || seen(".lb-ask .lb-numbered > li"))
+    && (!asked.has("modes") || seen(".lb-mode-list > li"))
+    && (!asked.has("solve") || seen(".lb-solve .lb-spot"))
+    && (!asked.has("foot") || (seen(".lb-pull-foot .lb-solve-open") && document.querySelectorAll(".lb-pull-body a").length >= ${String(LINKS)}))
+    && (!asked.has("pick") || seen(".lb-steer-option"))
+    && (!asked.has("talk") || (seen(".lb-talk-now-body") && seen(".lb-steer-swap") && document.querySelectorAll(".lb-talk-log article").length === 5));
+  if (ready !== null) {
+    const heights = [["", "false"], ["あ", "false"], ["あ", "true"]].map(([said, some]) => {
+      ready.textContent = said;
+      ready.dataset.some = some;
+      return ready.getBoundingClientRect().height;
+    });
+    const [low, high] = [Math.min(...heights), Math.max(...heights)];
+    if (high - low > 0.5) out.push({ text: "lb-col-ready（空・0件・1件以上の高さ）", box: low, content: high });
+  }
+  const foot = document.querySelector(".lb-pull-foot");
+  const edge = () => foot.getBoundingClientRect();
+  if (foot !== null && edge().height > 0 && !asked.has("nav")) {
+    if (edge().bottom > innerHeight + 1) out.push({ text: "lb-pull-foot", box: innerHeight, content: Math.round(edge().bottom) });
+    const lower = (e) => Math.round(e.getBoundingClientRect().bottom);
+    const under = [...document.querySelectorAll(".lb-pull > :not(.lb-pull-foot) :is(a, button, input, summary)")].find((e) => {
+      e.focus();
+      return document.activeElement === e && lower(e) > edge().top + 1;
+    });
+    if (under !== undefined) out.push({ text: "focus: " + under.textContent.trim(), box: Math.round(edge().top), content: lower(under) });
+  }
+  const pre = document.createElement("pre");
+  pre.id = "lb-fit";
+  pre.textContent = JSON.stringify(out) + "|" + (loaded ? all.length : 0);
+  parent.document.body.append(pre);
+}, 3000);</script>`;
+
+function chromePath(): string | null {
+  const cache = join(homedir(), "Library/Caches/ms-playwright");
+  const bundled = existsSync(cache)
+    ? readdirSync(cache)
+        .filter((n) => n.startsWith("chromium-"))
+        .map((n) =>
+          join(cache, n, "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"),
+        )
+    : [];
+  const candidates = [
+    process.env["CHROME_BIN"] ?? "",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    ...bundled,
+  ];
+  return candidates.find((p) => p !== "" && existsSync(p)) ?? null;
+}
+
+/** Chrome の窓は約 500px より狭くならず、バーも幅を取りうるので、決めた幅の枠の中に置き、バーを隠して測る */
+function frameOf(width: number, shot: Shot): string {
+  const flag = shot.window ?? (shot.nav ? "nav" : "");
+  const src = `/${flag === "" ? "" : `?${flag}`}#${shot.route}`.replaceAll("&", "&amp;");
+  return `<!doctype html><body><iframe src="${src}" width="${String(width)}" height="900" frameborder="0"></iframe></body>`;
+}
+
+async function measure(chrome: string, port: number, width: number, shot: Shot): Promise<string> {
+  const query = new URLSearchParams({
+    width: String(width),
+    route: shot.route,
+    ...(shot.nav ? { nav: "" } : {}),
+    ...(shot.window === undefined ? {} : { window: shot.window }),
+  });
+  const url = `http://127.0.0.1:${String(port)}/frame?${query.toString()}`;
+  const args = [
+    "--headless=new",
+    "--disable-gpu",
+    "--hide-scrollbars",
+    "--window-size=1500,950",
+    "--virtual-time-budget=8000",
+  ];
+  const stdout = await captureGuarded(
+    chrome,
+    [...args, `--user-data-dir=${PROFILE_TOKEN}`, "--dump-dom", url],
+    60_000,
+    {
+      profilePrefix: "name-fit-",
+    },
+  );
+  const found = /<pre id="lb-fit">(.*?)<\/pre>/s.exec(stdout);
+  return (found?.[1] ?? "").replaceAll("&quot;", '"');
+}
+
+function judge(raw: string): string | null {
+  const [json = "", count = "0"] = raw.split("|");
+  if (Number(count) === 0) {
+    return "データを読んだ頭の行・一覧・列の見出し・カードの題・引き出しの駅・完了の行と本文・追加の指定の欄・会話・終わった周の数字が描かれなかった";
+  }
+  const over = fitSchema.parse(JSON.parse(json));
+  return over.length === 0
+    ? null
+    : over.map((o) => `${o.text}: 枠 ${String(o.box)} < 中身 ${String(o.content)}`).join(" / ");
+}
+
+function askedShot(query: URLSearchParams): Shot {
+  const window = windowSchema.parse(query.get("window") ?? undefined);
+  return { route: query.get("route") ?? "", nav: query.has("nav"), ...(window && { window }) };
+}
+
+const EDITS: Readonly<Partial<Record<z.infer<typeof windowKind>, (body: string) => string>>> = {
+  solve: conflictedText,
+  foot: linkedText,
+  mute: muteText,
+  lost: listedText,
+};
+
+/** 終わった周の回だけ、全部がマージ済みの見本を配る */
+const feedOf = (path: string, window: Shot["window"]): string | undefined =>
+  path === "/board.json" && window === "ended" ? ENDED_FIXTURE : FEEDS[path];
+
+/** EDITS に無い回は、見本のまま配る */
+function feedBody(feed: string, path: string, window: Shot["window"]): string {
+  const body = readFileSync(feed, "utf8");
+  if (window === "ask") {
+    return path.startsWith("/pull") ? mergeableText(body) : body;
+  }
+  return window === undefined ? body : (EDITS[window]?.(body) ?? body);
+}
+
+/** 追加の指定の画面だけ、送る欄の出る頭にする */
+function headOf({ route, window }: Shot): string {
+  if (!route.includes("view=steer")) {
+    return "<head>";
+  }
+  return window === "talk" ? ANSWER_META + keptTalk(route) : ANSWER_META;
+}
+
+async function main(): Promise<number> {
+  const chrome = chromePath();
+  if (chrome === null) {
+    process.stdout.write("名前の収まりの測定: Chrome が無いので飛ばした（CHROME_BIN で指せる）\n");
+    return 0;
+  }
+  const board = readFileSync(FIXTURE, "utf8");
+  const page = readFileSync("dist/index.html", "utf8").replace("</body>", `${MEASURE}</body>`);
+  let opening: Shot["window"];
+  let head = "<head>";
+  const server = createServer((req, res) => {
+    const { pathname: path, searchParams: query } = new URL(req.url ?? "/", "http://x");
+    const send = (type: string, body: string | Buffer): void => {
+      res.writeHead(200, { "content-type": type });
+      res.end(body);
+    };
+    const feed = feedOf(path, opening);
+    if (path === "/pulls.json" && opening === "lost") {
+      res.writeHead(503).end();
+    } else if (feed !== undefined) {
+      send("application/json", feedBody(feed, path, opening));
+    } else if (path === "/frame") {
+      const shot = askedShot(query);
+      opening = shot.window;
+      head = headOf(shot);
+      send("text/html", frameOf(Number(query.get("width")), shot));
+    } else if (path === "/" || path === "/index.html") {
+      send(
+        "text/html; charset=utf-8",
+        page.replace("<head>", () => head),
+      );
+    } else if (existsSync(join("dist", path))) {
+      send(MIME[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream", readFileSync(join("dist", path)));
+    } else {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  const failures: string[] = [];
+  const routes = routesOf(board);
+  const shots = [
+    ...WIDTHS.flatMap((width) => shotsOf(width, routes).map((shot) => ({ width, shot }))),
+    ...progressShots(routes),
+  ];
+  for (const { width, shot } of shots) {
+    const verdict = judge(await measure(chrome, port, width, shot));
+    if (verdict !== null) {
+      const opened = shot.window === undefined ? "" : `（窓 ${shot.window} を開く）`;
+      failures.push(`幅 ${String(width)} #${shot.route}${shot.nav ? "（一覧を開く）" : ""}${opened}: ${verdict}`);
+    }
+  }
+  server.close();
+  if (failures.length > 0) {
+    process.stderr.write(`名前の収まりの測定: ${String(failures.length)} 件\n${failures.join("\n")}\n`);
+    return 1;
+  }
+  process.stdout.write(`名前の収まりの測定: ${String(shots.length)} 通りで収まった\n`);
+  return 0;
+}
+
+process.exit(await main());

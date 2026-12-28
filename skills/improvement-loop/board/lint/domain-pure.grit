@@ -1,0 +1,50 @@
+language js
+
+pattern promise_name() { r"(?:[\w$]+\s*\.\s*)*[\w$]*Promise[\w$]*" }
+
+pattern promise_type() { TsReferenceType(name=promise_name()) }
+
+pattern sender_return() {
+  or {
+    TsVoidType(),
+    TsUndefinedType(),
+    promise_type()
+  }
+}
+
+or {
+  JsAwaitExpression() as $hit,
+  JsImportCallExpression() as $hit,
+  JsForOfStatement() as $hit where { $hit <: r"for\s+await\b[\s\S]*" },
+  JsFunctionDeclaration() as $hit where { $hit <: r"async\b[\s\S]*" },
+  JsFunctionExpression() as $hit where { $hit <: r"async\b[\s\S]*" },
+  JsArrowFunctionExpression() as $hit where { $hit <: r"async\b[\s\S]*" },
+  JsMethodClassMember() as $hit where {
+    $hit <: r"(?:(?:static|public|private|protected|override|readonly)\s+)*async\b[\s\S]*"
+  },
+  JsMethodObjectMember() as $hit where { $hit <: r"async\b[\s\S]*" },
+  promise_type() as $hit,
+  TsTypeofType() as $hit where { $hit <: r"typeof\s+(?:[\w$]+\s*\.\s*)*[\w$]*Promise[\w$]*\b[\s\S]*" },
+  JsIdentifierExpression(name=$name) as $hit where { $name <: r"[\w$]*Promise[\w$]*" },
+  JsStaticMemberExpression(member=$member) as $hit where { $member <: r"(?:[\w$]*Promise[\w$]*|then)" },
+  or {
+    JsStringLiteralExpression(),
+    JsTemplateExpression(),
+    TsStringLiteralType(),
+    TsTemplateLiteralType()
+  } as $hit where { $hit <: r"[\"'`](?:[\w$]*Promise[\w$]*|then)[\"'`]" },
+  or {
+    JsObjectBindingPatternShorthandProperty(),
+    JsObjectBindingPatternProperty(),
+    JsObjectAssignmentPatternShorthandProperty(),
+    JsObjectAssignmentPatternProperty()
+  } as $hit where { $hit <: r"[\"'`]?(?:[\w$]*Promise[\w$]*|then)\b[\s\S]*" },
+  TsFunctionType(return_type=$returned) as $hit where { $returned <: sender_return() },
+  or {
+    TsMethodSignatureTypeMember(return_type_annotation=$annotation),
+    TsMethodSignatureClassMember(return_type_annotation=$annotation),
+    TsCallSignatureTypeMember(return_type_annotation=$annotation)
+  } as $hit where { $annotation <: contains sender_return() }
+} where {
+  register_diagnostic(span=$hit, message="domain は同期の純粋な計算だけを書く（DP・FL3）。async・await・import()・Promise を名前に含む型と値・then と、戻り値が void・undefined・Promise の関数の型を書かない。待つ処理は application の use-case に置き、domain は値を返す", severity="error")
+}

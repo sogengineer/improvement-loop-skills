@@ -1,0 +1,8 @@
+language js
+
+or {
+  JsExport() as $hit where { not $hit <: r"export\s+type\b[\s\S]*" },
+  JsImport() as $hit where { not $hit <: r"import\s+type\b[\s\S]*" }
+} where {
+  register_diagnostic(span=$hit, message="src/contract/loop-board.types.ts は型だけを置く（DP4）。export type と import type だけを書く。domain・application・interface はここから型だけを読み、board.json の形を確かめる処理（zod）は contract/loop-board.schema.ts に閉じる", severity="error")
+}

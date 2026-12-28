@@ -1,0 +1,32 @@
+{
+  "env": {
+    "LOOP_ALLOWED_DIRS": "<worktrees-dir>/<worktree-prefix>*:<project-dir>",
+    "LOOP_REPO": "<repo>",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0",
+    "LOOP_UI_PATHS_REGEX": "(^|/)src/.*\\.(tsx|jsx|css|html)$",
+    "LOOP_UI_PRINCIPLES_FILE": "<project-dir>/.claude/ui-design-principles.md",
+    "LOOP_CODE_PATHS_REGEX": "\\.(ts|tsx|js|jsx|mjs|py|rb|go|rs|java|kt|swift)$"
+  },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push --delete *)",
+      "Bash(git push * --delete *)",
+      "Bash(git push * <main-branch>)",
+      "Bash(git push *:<main-branch>)"
+    ]
+  }
+}

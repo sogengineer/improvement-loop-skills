@@ -1,0 +1,1 @@
+{"rule": "surplus", "text": "no use from another namespace is visible to declscope", "support": ["user.go"]}

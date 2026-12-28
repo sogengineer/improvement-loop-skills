@@ -1,0 +1,22 @@
+[
+  { "loop": "aaaaaaaaaaaa", "lane": "r1-1", "kind": "turn", "hash": "#loop=aaaaaaaaaaaa&item=r1-1" },
+  { "loop": "aaaaaaaaaaaa", "lane": "round", "kind": "turn", "hash": "#loop=aaaaaaaaaaaa&item=round" },
+  {
+    "loop": "ループ A&B/1",
+    "lane": "要求 a&b/c",
+    "kind": "turn",
+    "hash": "#loop=%E3%83%AB%E3%83%BC%E3%83%97%20A%26B%2F1&item=%E8%A6%81%E6%B1%82%20a%26b%2Fc"
+  },
+  {
+    "loop": "日本語 の/ループ",
+    "lane": "",
+    "kind": "stopped",
+    "hash": "#loop=%E6%97%A5%E6%9C%AC%E8%AA%9E%20%E3%81%AE%2F%E3%83%AB%E3%83%BC%E3%83%97"
+  },
+  {
+    "loop": "x+y=z#?%",
+    "lane": "!*'()~-_. ,;:@$",
+    "kind": "ready",
+    "hash": "#loop=x%2By%3Dz%23%3F%25&item=!*'()~-_.%20%2C%3B%3A%40%24&view=done"
+  }
+]

@@ -1,0 +1,59 @@
+{
+  "properties": [
+    {
+      "id": "P-FIXGUARD-01",
+      "claim": "吟味を通って残り深刻度が高と判断された指摘の「直した」は、ガードが無い・形が欠ける・直した後に通らない・直す前の状態で落ちない（時間切れと回せないを含む）とき差し戻され、直したと数えられない。ガードが直す前に落ち直した後に通るときだけ受け付ける",
+      "kind": "core",
+      "test": "internal/engine/application/wrap/ledger_property_test.go::TestLedgerPFixguard01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/wrap/guard.go"
+      ],
+      "origin": "直しの返答に「直した」と書くだけで済み、直しを戻すと落ちるテストを付ける決まりもエンジンの確かめも無かったので、同じ穴がまた出うる"
+    },
+    {
+      "id": "P-FIXGUARD-02",
+      "claim": "吟味で撤回・検討事項へに回った指摘、確度が低の指摘、深刻度が中・低の指摘には、ガードを求めず回さず、それを理由に差し戻さない",
+      "kind": "core",
+      "test": "internal/engine/application/wrap/ledger_property_test.go::TestLedgerPFixguard02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/wrap/guard.go"
+      ],
+      "origin": "ガードを全部の直しに求めると、重大でない指摘の直しまで重くなり、オーナーが決めた範囲（重大と判断した指摘だけ）を超える"
+    },
+    {
+      "id": "P-FIXGUARD-03",
+      "claim": "深刻度が高の指摘の「直した」に lint の規則が付いたら、規則が直した後の中身で2回とも通り、直す前の中身（設定の lint の規則と設定の場所 harness.guard-lint-paths だけを直した後の物にした物）で2回とも規則の名を出して落ちるときだけ受け付ける。回せない・揺れる・前で通る・後で落ちるは、規則の名つきの訳で差し戻す。試験も規則も無ければ差し戻し、ガードの設定が無いループでは回さない",
+      "kind": "core",
+      "test": "internal/engine/application/wrap/ledger_property_test.go::TestLedgerPFixguard03",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/wrap/guard.go"
+      ],
+      "origin": "不具合を直しても、同じ形の書き方を止めるのは言い聞かせだけで、lint に規則を足しても、本物の不具合を止めた規則かをエンジンが確かめていなかった（思いつきの規則が増えうる）"
+    },
+    {
+      "id": "P-FIXGUARD-04",
+      "claim": "lint のコマンドが落ちたのを「規則が見つけた」と数えるのは、出力に規則の名が出たときだけ。名が出ずに落ちたのは回せないとして受けない（試験は名を求めない）",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/check/ledger_property_test.go::TestLedgerPFixguard04",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/check/guard.go"
+      ],
+      "origin": "直す前の木で lint がほかの訳で落ちても、規則が本物の不具合を止めたと数えてしまう"
+    },
+    {
+      "id": "P-FIXGUARD-05",
+      "claim": "直す前の中身で lint が落ちたのを「規則が見つけた」と数えるのは、出力に規則の名と、直しが lint の規則と設定の場所の外で変えた、直す前からあるファイル（直す前の中身に戻ったコード）のどれかが出たときだけ。そのファイルが無い直しは回せないとして受けない",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/check/ledger_property_test.go::TestLedgerPFixguard05",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/check/guard.go"
+      ],
+      "origin": "規則のファイルを読み込めずに落ち、その誤りの文に規則の名が出ただけで、規則が本物の不具合を止めたと数えた（独立レビューの lint の指摘1）"
+    }
+  ]
+}

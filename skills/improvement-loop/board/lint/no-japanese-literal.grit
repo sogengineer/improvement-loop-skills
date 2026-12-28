@@ -1,0 +1,12 @@
+language js
+
+or {
+  JsStringLiteralExpression() as $hit,
+  JsTemplateExpression() as $hit,
+  JsxText() as $hit,
+  JsxString() as $hit,
+  TsStringLiteralType() as $hit
+} where {
+  $hit <: r"[\s\S]*[\p{Hiragana}\p{Katakana}\p{Han}ー々〆][\s\S]*",
+  register_diagnostic(span=$hit, message="画面に日本語の字を直書きしない（VC2）。値の名前は board.json の vocab から nameOf() で引く。ボタン・見出しなど画面の枠の言葉は src/interface/copy/ui-labels.ts の表に置き、そこから読む", severity="error")
+}

@@ -1,0 +1,128 @@
+{
+  "properties": [
+    {
+      "id": "P-STOP-01",
+      "claim": "終わらない回りは、レーンの状態・実行の券・済んでいないこと・眠りによらず、間隔が過ぎていれば生存の印と見張りの時刻を1つずつ送る",
+      "kind": "core",
+      "test": "internal/engine/interface/enginecli/ledger_property_test.go::TestLedgerPStop01",
+      "min_cases": 1,
+      "guards": [
+        "internal/engine/interface/enginecli/status.go"
+      ],
+      "origin": "券の無い準備のレーンしか無い間、ランナーが見張りの時刻を止めたので、別のレーンの失敗した通知が永久に出し直されず、生存の印も止まってランナーが落ちたように見えた"
+    },
+    {
+      "id": "P-STOP-02",
+      "claim": "ランナーの決めが終わりの命令を出すのは、止める・保存・done の済んでいない行が無い回りだけで、終わりは並びの最後に置く",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop02",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner_engine.go"
+      ],
+      "origin": "置き場が閉じていれば済んでいない行があっても終わったので、止めるに失敗した回りや next の直後に届いた止める指示で、止めも保存もせずに終わった"
+    },
+    {
+      "id": "P-STOP-03",
+      "claim": "止める指示が1回りのどの時点に届いても、止める・保存・done が何回失敗しても、ランナーは全部済むまで終わらず、済めば終わる",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop03",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go"
+      ],
+      "origin": "止めるの失敗で run_pending が抜けた回りと、next の後に取り直した status の止める指示を、決めがそのまま終わりにして保存を飛ばした"
+    },
+    {
+      "id": "P-STOP-04",
+      "claim": "どの止まりの種類にも、待つ・止める以外に札を閉じて進める指示があり、実行の券の無いレーンでその指示の後に同じ札へ戻らない",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop04",
+      "min_cases": 1,
+      "guards": [
+        "internal/record/domain/lane.go"
+      ],
+      "origin": "エンジンに仕事の無いレーンの進みの止まりに起こし直すが出て、受け付けると準備の期限の後に同じ進みの止まりへ戻る空回りになった"
+    },
+    {
+      "id": "P-STOP-06",
+      "claim": "券の無い順番待ちのレーンが残っていても、ほかの単位が人の番の札を持つ間は順番待ちを止まりにせず、見張りの回りが失敗した通知を同じ ID で出し直し続ける",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop06",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go",
+        "internal/runner/application/runner_engine.go"
+      ],
+      "origin": "順番待ちは担当の枠を使う単位が無いとすぐ止まりにしたので、期限で止めない例外をランナーが持つしかなく、その例外が見張りの時刻を止めた"
+    },
+    {
+      "id": "P-STOP-08",
+      "claim": "出せた札の通知は、済みの記録が残らないまま何度聞かれてもコマンドを回さない。途中で落ちて結果の分からない通知は、待ちの中では回さない",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop08",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner_engine.go"
+      ],
+      "origin": "出した通知の控えがランナーのプロセスの中にしか無く、起き直したランナーが待ちの中に同じ通知を重ねて出した"
+    },
+    {
+      "id": "P-STOP-12",
+      "claim": "黙って動くエージェントに時間の札が立った後、エージェントが返答を書いて終われば、人の指示なしで記録へ渡し札を閉じる",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop12",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go"
+      ],
+      "origin": "loop-8b で、時間の上限で札が立った実行の返答が、人が続きを出すまで記録へ渡らなかった"
+    },
+    {
+      "id": "T-STOP-04",
+      "claim": "止める指示が届けば、止める・保存・done の失敗が尽きた後で、ランナーはいつか止めて保存して終わる",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::HaltStops",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go"
+      ],
+      "origin": "終わりを止めるだけの直しでは、止めるの失敗が続いたあとに終われない並びを作りうる"
+    },
+    {
+      "id": "T-STOP-06",
+      "claim": "券が待つ間、ランナーは黙らない。券はいつか使われるか、人の番の止まりとして知らせた札で待つ",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::EndsOrTells",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go",
+        "internal/runner/application/runner_engine.go"
+      ],
+      "origin": "券が待っているのに起こせず、知らせもしない並びがあった"
+    },
+    {
+      "id": "T-STOP-11",
+      "claim": "生きている担当のレーンは、いつも担当として見張られている（準備に戻って2つ目の担当を起こす形にならない）",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::OneWriter",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go",
+        "internal/runner/application/runner_engine.go"
+      ],
+      "origin": "担当が全体の検査を流して黙っている間に進みの止まりの札が立ち、人が「続きから」を出すと、ランナーは動いていた担当を止め、同じ実行で新しい担当を起こした。説明は続きから再開なのに実際は起こし直しで、動いていた検査が無駄になった（決定 AE）"
+    },
+    {
+      "id": "P-STOP-24",
+      "claim": "生きている担当は status に出る段の上限（延ばした値＋止まっていた長さ）を過ぎて動き続けない（段は必ず有限の時刻で終わるか、止めて札・立て直しになる）",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPStop24",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner.go"
+      ],
+      "origin": "オーナーの決定 A: 段の上限を延ばしても、ステップは必ず有限の時刻で終わるか札になる"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# 2026/12/19 20:11:08.210511 [TestTheModelIsNeverStackedOnALaunchThatNamesOneAndIsAddedOtherwise] [rapid] draw named: "--model x"
+# 2026/12/19 20:11:08.210514 [TestTheModelIsNeverStackedOnALaunchThatNamesOneAndIsAddedOtherwise] --model がちょうど1つでない: "claude -p --model x --model fable"（起動の文 "claude -p --model x"）
+# 
+v0.4.8#17678328570624785884
+0x0
+0x1

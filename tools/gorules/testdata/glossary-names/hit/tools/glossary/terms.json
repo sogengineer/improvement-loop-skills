@@ -1,0 +1,31 @@
+{
+ "terms": [
+  {
+   "term": "エンジン",
+   "english": "Engine",
+   "old": "核",
+   "ban": [
+    "core",
+    "cores"
+   ]
+  },
+  {
+   "term": "ステップ",
+   "english": "Step",
+   "old": "段",
+   "ban": [
+    "stage",
+    "stages"
+   ]
+  },
+  {
+   "term": "予期せぬ停止",
+   "english": "UnexpectedStop",
+   "old": "札",
+   "ban": [
+    "card",
+    "cards"
+   ]
+  }
+ ]
+}

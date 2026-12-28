@@ -1,0 +1,138 @@
+#!/bin/sh
+# brew で取ってきた改善ループを、Claude Code と自分のホームに仕上げる。入れた後と、上げた後に毎回流す。
+# 使い方: loopctl-setup（引数なし）
+# 置くもの: Claude Code のスキル集のプラグイン、フックが呼ぶ loopctl、Mac なら ~/Applications の Loop Board。
+set -eu
+
+say() { printf 'loopctl-setup: %s\n' "$1"; }
+warn() { printf 'loopctl-setup: %s\n' "$1" >&2; }
+fail() { warn "$1"; exit 1; }
+# WHY: bin/install の pick は呼び出せる形でなく、ソースと Go も要るので、版の読み方だけを写した
+pick() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1; }
+# WHY: claude が標準入力を読みにいくと、返事を待ったまま止まる
+cc() { claude "$@" </dev/null || fail "claude $* が失敗した。原因を直してから、もう一度 loopctl-setup を流す"; }
+
+[ $# -eq 0 ] || { echo "使い方: loopctl-setup（引数なし）" >&2; exit 2; }
+
+# WHY: brew は bin に symlink を張るので、本当の場所から辿らないとパッケージの中身が見つからない
+self=$(readlink -f "$0") || fail "自分の場所が分からない。brew reinstall improvement-loop を流す"
+root=$(cd "$(dirname "$self")/.." && pwd -P)
+reinstall="brew reinstall improvement-loop を流してから、もう一度 loopctl-setup を流す"
+[ -x "$root/bin/loopctl" ] || fail "$root/bin/loopctl が無い。$reinstall"
+version=$(cat "$root/libexec/version") || fail "$root/libexec/version を読めない。$reinstall"
+guards_version=$(cat "$root/libexec/guards-version") || fail "$root/libexec/guards-version を読めない。$reinstall"
+# WHY: 判定できない loopctl を置くと、フックがすべての道具を断る。別の機械用の物も終了コード2を返すので、0を見る
+printf '{}' | "$root/bin/loopctl" hook pr-permission >/dev/null ||
+	fail "このパッケージの loopctl は、この機械で動かない。この機械用の Homebrew（Apple シリコンの Mac なら /opt/homebrew）で入れ直してから、もう一度 loopctl-setup を流す"
+
+command -v claude >/dev/null 2>&1 || fail "claude が無い。Claude Code を入れてから、もう一度 loopctl-setup を流す"
+
+status=0
+running=$(pgrep -fl 'loopctl[^ ]* runner ') || status=$?
+case $status in
+0)
+	warn "ランナーが動いている:"
+	printf '%s\n' "$running" >&2
+	fail "loopctl runner instruct --config <設定> halt で止めてから、もう一度 loopctl-setup を流す"
+	;;
+1) ;;
+*) fail "ランナーが動いているかを確かめられない（pgrep の終了コード ${status}）。pgrep を使えるようにして、もう一度 loopctl-setup を流す" ;;
+esac
+
+cc plugin marketplace add sogengineer/improvement-loop-skills
+cc plugin marketplace update improvement-loop-skills
+
+copy=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills
+copy_guards=$(pick "$copy/plugins/improvement-loop-guards/.claude-plugin/plugin.json")
+[ "$copy_guards" = "$guards_version" ] || fail "ガードの版が違う（このパッケージは ${guards_version}、Claude Code の写しは ${copy_guards:-読めない}）。brew upgrade improvement-loop の後に、もう一度 loopctl-setup を流す"
+
+cc plugin install improvement-loop-skills@improvement-loop-skills
+cc plugin update improvement-loop-skills@improvement-loop-skills
+
+tmp=
+work=
+app_dest=
+cleanup() {
+	replaced=yes
+	if [ -f "$tmp" ]; then
+		replaced=
+		rm -f "$tmp"
+	fi
+	[ -n "$work" ] || return 0
+	# WHY: loopctl を替える前に止まったのに新しいアプリを残すと、前の loopctl と混ざる
+	if [ -z "$replaced" ] && [ -d "$work/old.app" ]; then
+		# WHY: 自分の写しが手元にあれば、置かれているのは同時に流した別の loopctl-setup の物なので、触ると壊す
+		[ -d "$work/$name" ] || mv "$app_dest" "$work/$name" || :
+		[ -d "$app_dest" ] || mv "$work/old.app" "$app_dest" || { warn "前の版を戻せない。$work/old.app に残した"; return 0; }
+	fi
+	rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+# WHY: bin/install はソースと Go が要るので流用しない。置く場所はそろえる
+home=${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}
+dest=$home/$guards_version
+again="書き込めるかを確かめて、もう一度 loopctl-setup を流す"
+guards_changed=
+if [ ! -e "$dest/loopctl" ]; then
+	for other in "$home"/*/loopctl; do
+		[ ! -e "$other" ] || guards_changed=yes
+	done
+fi
+mkdir -p "$dest" || fail "$dest を作れない。$again"
+tmp=$dest/loopctl.$$
+# WHY: symlink にすると、brew upgrade で前の版が消えた時にフックが判定できなくなる
+cp "$root/bin/loopctl" "$tmp" || fail "loopctl を $dest に写せない。$again"
+chmod 755 "$tmp" || fail "$tmp の権限を変えられない。$again"
+
+name="Loop Board.app"
+app_open=
+if [ -d "$root/$name" ] && [ "$(uname -s)" = Darwin ]; then
+	apps=$HOME/Applications
+	app_dest=$apps/$name
+	# 入れ替えを名前の付け替えで済ませるため、置き先と同じ場所へ写してから動かす
+	mkdir -p "$apps" || fail "$apps を作れない。$again"
+	work=$(mktemp -d "$apps/.loop-board.XXXXXX") || fail "$apps に一時のフォルダを作れない。$again"
+	cp -R "$root/$name" "$work/$name" || fail "アプリを $apps に写せない。$again"
+	if pgrep -f "$app_dest/Contents/MacOS/loop-board" >/dev/null 2>&1; then
+		app_open=yes
+	fi
+	if [ -d "$app_dest" ]; then
+		mv "$app_dest" "$work/old.app" || fail "前の版の $app_dest を退けられない。$again"
+	fi
+	# WHY: 行き先の名前まで書くと、同時に流した別の loopctl-setup が先に置いた .app の中へ入ってしまう
+	mv "$work/$name" "$apps/" || fail "$app_dest を置けない。$again"
+fi
+# WHY: アプリより先に置くと、アプリを置けなかったときに、前のアプリと新しい loopctl が混ざって残る
+mv -f "$tmp" "$dest/loopctl" || fail "$dest/loopctl を置けない。$again"
+
+say "置いた: Claude Code のプラグイン improvement-loop-skills"
+say "置いた: $dest/loopctl"
+if [ -n "$app_dest" ]; then
+	say "置いた: ${app_dest}（版 ${version}）"
+fi
+if [ -n "$app_open" ]; then
+	say "開いたままの Loop Board は前の版。終了してから開き直す"
+fi
+
+if [ -n "$guards_changed" ]; then
+	say "ガードの版が ${guards_version} に変わった。前にループを回した対象のリポジトリごとに、その本体のフォルダで次を流す"
+	say "  claude plugin update improvement-loop-guards@improvement-loop-skills --scope local"
+fi
+
+copy_version=$(pick "$copy/.claude-plugin/plugin.json")
+if [ "$copy_version" != "$version" ]; then
+	say "Claude Code の写しのスキル集は ${copy_version:-読めない}、このパッケージは ${version}。brew upgrade improvement-loop の後にもう一度流すと、そろう"
+fi
+
+found=$(command -v loopctl || true)
+if [ -n "$found" ]; then
+	real=$(readlink -f "$found" || printf '%s' "$found")
+	if [ "$real" != "$root/bin/loopctl" ]; then
+		say "いま loopctl と打つと、このパッケージの物ではなく ${real} が動く（PATH で先に見つかるのは ${found}）"
+	fi
+fi
+
+say "次にすること: 設定を書く（https://github.com/sogengineer/improvement-loop-skills#設定を書く）"
+say "開いている Claude Code は、開き直す"

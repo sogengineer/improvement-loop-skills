@@ -1,0 +1,66 @@
+{
+  "properties": [
+    {
+      "id": "P-STEER-01",
+      "claim": "公開の起動が受けられたときは、それより前に届いたどの追加の指定も、届いた後に起動した設計か実装が通り、その後に起動したレビューが通り、受け入れがその指定を満たしたと判定している",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_steering_property_test.go::TestLedgerPSteer01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/progress/fold.go",
+        "internal/engine/domain/progress/progress.go",
+        "internal/engine/domain/step/next.go",
+        "internal/record/domain/lane.go"
+      ],
+      "origin": "取り込んだ数を実装の通過の時に数えるか、指定を受け入れの条件に足さないと、実装が動いている間に届いてエージェントが見ていない指定まで済みになり、指定を満たさない PR が出る"
+    },
+    {
+      "id": "P-STEER-02",
+      "claim": "追加の指定の直しとして通った実装の数は、届いた指定の数を超えない。指定が届いただけで、コミットの無いスライスの実装が通ることもない",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_steering_property_test.go::TestLedgerPSteer02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/progress/fold.go",
+        "internal/engine/domain/step/judge.go"
+      ],
+      "origin": "直しが通っても取り込んだ数を進めないと、同じ指定の直しを何度も起動する。コミット0件を許す条件をスライスにも効かせると、何も書いていないスライスが取り込み済みになる"
+    },
+    {
+      "id": "P-STEER-03",
+      "claim": "追加の指定が1件も無い記録では、テーマの次のステップと受け入れの条件が、追加の指定を入れる前の決め方と同じになる",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_steering_property_test.go::TestLedgerPSteer03",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/domain/progress/fold.go",
+        "internal/engine/domain/progress/progress.go",
+        "internal/engine/domain/step/next.go"
+      ],
+      "origin": "追加の指定の直しで合格を外す動きを、検査やレビューで戻された直しにも効かせると、指定を使わないループでもレビューと受け入れを余分に回す"
+    },
+    {
+      "id": "P-STEER-04",
+      "claim": "追加の指定の行を記録のどこに挟んでも、レーンの状態・試行・番号・使った量は挟まないときと同じで、違うのは、まだ見ていない指定がある間は公開の起動を断ることだけ",
+      "kind": "core",
+      "test": "internal/record/domain/ledger_steering_property_test.go::TestLedgerPSteer04",
+      "min_cases": 100,
+      "guards": [
+        "internal/record/domain/lane.go"
+      ],
+      "origin": "ランナーが公開を決めてから起動を書くまでの間に届いた指定を断らずに受けると、指定を誰も見ないまま PR が出る"
+    },
+    {
+      "id": "P-STEER-05",
+      "claim": "設計か実装が起動した時までに届いた追加の指定だけが、届いた順に1つずつ受け入れの条件になり、起動の後に届いた指定は、まだ見ていない指定として残る",
+      "kind": "core",
+      "test": "internal/engine/domain/step/ledger_steering_property_test.go::TestLedgerPSteer05",
+      "min_cases": 1,
+      "guards": [
+        "internal/engine/domain/progress/fold.go",
+        "internal/engine/domain/progress/progress.go"
+      ],
+      "origin": "条件を1つ落としても、受け入れは残りの条件だけで通るので、指定を満たさない変更が PR になる"
+    }
+  ]
+}

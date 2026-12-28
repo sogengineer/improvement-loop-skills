@@ -1,0 +1,5 @@
+{
+  // oxlint の型の検査は、ファイルにいちばん近い tsconfig.json を読む。scripts を Node の型で見させるため、ここに置く。
+  "extends": "../tsconfig.scripts.json",
+  "include": ["."]
+}

@@ -1,0 +1,192 @@
+.lb-merge-note:focus {
+  outline: none;
+}
+
+.lb-merge-note:focus-visible {
+  outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
+  outline-offset: calc(var(--focus-outline-width) * -1);
+}
+
+.lb-merge-note-box {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  margin: 0 var(--spacing-4) var(--spacing-2);
+  padding: var(--spacing-1-5) var(--spacing-2);
+  border-radius: var(--board-radius);
+  background: var(--board-wash);
+  font-size: var(--board-text-card);
+  word-break: auto-phrase;
+}
+
+.lb-merge-note-box > :last-child:not(:first-child) {
+  flex: none;
+}
+
+.lb-merge-note-text {
+  display: grid;
+  gap: var(--spacing-0-5);
+  align-self: center;
+  min-inline-size: 0;
+}
+
+.lb-pick-bar {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1-5) var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-4);
+  border-block-start: var(--board-line-width) solid var(--board-line);
+  background: var(--board-surface);
+  box-shadow: var(--shadow-med);
+}
+
+.lb-pick-count {
+  font-size: var(--board-text-card);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1-5);
+}
+
+.lb-screen .lb-pull-why {
+  padding: var(--spacing-1-5) var(--spacing-2);
+  border-radius: var(--board-radius);
+  background: var(--board-wash);
+  font-size: var(--board-text-card);
+  word-break: auto-phrase;
+}
+
+.lb-screen .lb-pull-why[data-why="conflict"] {
+  background: var(--color-background-red);
+}
+
+.lb-ask {
+  min-block-size: 0;
+  margin: calc(var(--spacing-1) * -1);
+  padding: var(--spacing-1);
+  overflow: auto;
+}
+
+.lb-ask > * {
+  min-inline-size: 0;
+}
+
+.lb-ask .lb-confirm-actions {
+  position: sticky;
+  inset-block-end: calc(var(--spacing-1) * -1);
+  justify-content: flex-start;
+  margin-block: calc(var(--spacing-3) * -1) calc(var(--spacing-1) * -1);
+  padding-block: var(--spacing-3) var(--spacing-1);
+  background: linear-gradient(to top, var(--board-surface) calc(100% - var(--spacing-3)), transparent);
+}
+
+.lb-screen .lb-numbered {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  border: var(--board-line-width) solid var(--board-line);
+  border-radius: var(--board-radius);
+  list-style: none;
+  counter-reset: row;
+}
+
+.lb-numbered > li {
+  display: grid;
+  grid-template-columns: var(--spacing-4) minmax(0, 1fr);
+  padding: var(--spacing-1-5) var(--spacing-2);
+  counter-increment: row;
+}
+
+.lb-numbered > li::before {
+  content: counter(row);
+  font-size: var(--board-text-card);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-body-leading);
+}
+
+.lb-numbered > li + li {
+  border-block-start: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-ask-text {
+  display: grid;
+  gap: var(--spacing-0-5);
+}
+
+.lb-modes {
+  min-block-size: 0;
+  margin: calc(var(--spacing-1) * -1);
+  padding: var(--spacing-1);
+  overflow: auto;
+}
+
+.lb-modes-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.lb-modes-head > :last-child {
+  flex: none;
+}
+
+.lb-modes section {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.lb-screen .lb-modes h3 {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-screen .lb-mode-list {
+  border: var(--board-line-width) solid var(--board-line);
+  border-radius: var(--board-radius);
+}
+
+.lb-screen .lb-mode-list > li {
+  display: grid;
+  gap: var(--spacing-0-5);
+  padding: var(--spacing-1-5) var(--spacing-2);
+}
+
+.lb-screen .lb-mode-list > li + li {
+  border-block-start: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-mode-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-1) var(--spacing-2);
+}
+
+.lb-mode-text {
+  min-inline-size: 0;
+}
+
+.lb-screen .lb-mode-name {
+  font-weight: var(--font-weight-semibold);
+}
+
+@container (max-width: 660px) {
+  .lb-pick-bar {
+    padding-inline: var(--spacing-3);
+  }
+
+  .lb-merge-note-box {
+    margin-inline: var(--spacing-3);
+  }
+}

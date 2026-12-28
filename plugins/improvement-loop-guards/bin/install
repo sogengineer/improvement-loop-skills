@@ -1,0 +1,32 @@
+#!/bin/sh
+# loopctl を入れる先（この機械）で組み立て、版つきの置き場に置く。Go の toolchain が要る。
+# 使い方: install [<ソースのフォルダ>]
+# ソースの探し方: 引数 → $LOOP_SOURCE_DIR → マーケットプレイスの写し（${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills）
+# 置き場: ${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}/<plugin.json の version>/loopctl
+# ソースの plugin.json の版が、このプラグインの版と違うときは、古い写しを組まないよう断る。
+set -eu
+root=${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+source_dir=${1:-${LOOP_SOURCE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills}}
+home=${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}
+manifest=.claude-plugin/plugin.json
+pick() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -n 1; }
+
+version=$(pick "$root/$manifest")
+[ -n "$version" ] || { echo "install: $root/$manifest から版を読めない" >&2; exit 1; }
+[ -f "$source_dir/cmd/loopctl/main.go" ] || { echo "install: $source_dir に loopctl のソースが無い。引数か LOOP_SOURCE_DIR でソースのフォルダを指す" >&2; exit 1; }
+source_version=$(pick "$source_dir/plugins/improvement-loop-guards/$manifest")
+[ "$source_version" = "$version" ] || { echo "install: ソースの版（${source_version:-不明}）がこのプラグインの版（${version}）と違う。ソースを更新してから入れる" >&2; exit 1; }
+command -v go >/dev/null 2>&1 || { echo "install: go が無い。Go の toolchain を入れてからやり直す" >&2; exit 1; }
+
+dest="$home/$version"
+mkdir -p "$dest"
+tmp="$dest/loopctl.$$"
+trap 'rm -f "$tmp"' EXIT
+(cd "$source_dir" && go build -trimpath -o "$tmp" ./cmd/loopctl)
+# 組んだ物が hook を知っているかを、置く前に確かめる（使い方の文と終わり番号 2 が返る）
+status=0
+"$tmp" hook >/dev/null 2>&1 || status=$?
+[ "$status" -eq 2 ] || { echo "install: 組んだ loopctl が hook を受け付けない（終わり番号 ${status}）" >&2; exit 1; }
+mv -f "$tmp" "$dest/loopctl"
+trap - EXIT
+echo "install: $dest/loopctl を置いた"

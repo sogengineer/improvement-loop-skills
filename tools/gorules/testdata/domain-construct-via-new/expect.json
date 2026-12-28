@@ -1,0 +1,1 @@
+{"rule": "domain-construct-via-new", "typed": true, "count": 9, "support": ["domain/theme.go"]}

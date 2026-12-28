@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "base_default": "main",
+  "board": "skills/improvement-loop/board",
+  "core": "skills/improvement-loop/loopctl",
+  "no_row_groups": ["BALL"],
+  "timing": {
+    "fast_minutes": 5,
+    "theme_minutes": {"light": 12, "heavy": 40},
+    "heavy": {"T1": 5, "M1": 10, "L9": 10, "L7": 10, "L6": 5, "L5": 5, "D1": 10}
+  },
+  "groups": [
+    {"id": "PT", "label": "検査の表", "globs": ["tools/check-plan.json"]},
+    {"id": "P", "label": "選び方と省く決まりの口", "globs": ["tools/check_plan.py", "tools/check_cache.py", "tools/input_graph.py", "tools/docker_target.py"]},
+    {"id": "TLA", "label": "仕様の検査の口とコンテナの定義", "globs": ["tools/tla/**", "tools/tla_check.py"]},
+    {"id": "PRP", "label": "性質の台帳・通過判定・変異の口", "globs": ["tools/property_ledger.py", "tools/property_mutants.py", "tools/property-ledger/**"]},
+    {"id": "FND", "label": "指摘の台帳と関門", "globs": ["tools/findings_ledger.py", "tools/findings-ledger/**"]},
+    {"id": "IMP", "label": "影響分析の表の検査・時間の数字・不安定なテストの隔離の口", "globs": ["tools/check_impact.py", "tools/check_times.py", "tools/flaky_quarantine.py", "tools/flaky-quarantine.json"]},
+    {"id": "FX0", "label": "見本の版の行だけ", "only_core_version": true, "globs": ["skills/improvement-loop/board/test/fixtures/*.board.json"]},
+    {"id": "FX1", "label": "見本の中身", "globs": ["skills/improvement-loop/board/test/fixtures/**"]},
+    {"id": "DEP", "label": "依存の定義（ライブラリの定義・ロックファイル）", "globs": [
+      "skills/improvement-loop/board/package.json", "skills/improvement-loop/board/pnpm-lock.yaml", "skills/improvement-loop/board/pnpm-workspace.yaml"]},
+    {"id": "BCFG", "label": "画面の組み立ての設定", "globs": [
+      "skills/improvement-loop/board/vite.config.ts", "skills/improvement-loop/board/vitest.config.ts", "skills/improvement-loop/board/tsconfig.json",
+      "skills/improvement-loop/board/tsconfig.domain.json", "skills/improvement-loop/board/tsconfig.scripts.json", "skills/improvement-loop/board/scripts/tsconfig.json",
+      "skills/improvement-loop/board/index.html", "skills/improvement-loop/board/scripts/emit-licenses.ts"]},
+    {"id": "CSS", "label": "CSS・テーマ", "globs": ["skills/improvement-loop/board/src/interface/theme/**"]},
+    {"id": "SRC", "label": "画面のソース", "globs": ["skills/improvement-loop/board/src/**"]},
+    {"id": "TL", "label": "テスト（logic 組）", "globs": [
+      "skills/improvement-loop/board/test/contract/**", "skills/improvement-loop/board/test/domain/**",
+      "skills/improvement-loop/board/test/application/**", "skills/improvement-loop/board/test/theme/**"]},
+    {"id": "TD", "label": "テスト（dom 組）", "globs": ["skills/improvement-loop/board/test/interface/**"]},
+    {"id": "TS", "label": "テストの土台", "globs": ["skills/improvement-loop/board/test/support/**", "skills/improvement-loop/board/test/setup/**"]},
+    {"id": "LINT", "label": "lint の規則", "globs": [
+      "skills/improvement-loop/board/biome.jsonc", "skills/improvement-loop/board/.oxlintrc.json", "skills/improvement-loop/board/lint/**",
+      "skills/improvement-loop/board/scripts/check-comments.ts", "skills/improvement-loop/board/scripts/comment-scan.ts",
+      "skills/improvement-loop/board/scripts/check-styles.ts", "skills/improvement-loop/board/scripts/css-colors.ts",
+      "skills/improvement-loop/board/scripts/test-lint-rules.ts"]},
+    {"id": "POL", "label": "方針と依存の表", "globs": [
+      "skills/improvement-loop/board/scripts/check-policy.ts", "skills/improvement-loop/board/scripts/allowed-deps.ts",
+      "skills/improvement-loop/board/scripts/test-flow-names.ts"]},
+    {"id": "MEAS", "label": "測定のスクリプト", "globs": [
+      "skills/improvement-loop/board/scripts/check-colors.ts", "skills/improvement-loop/board/scripts/color-rules.ts",
+      "skills/improvement-loop/board/scripts/test-color-rules.ts", "skills/improvement-loop/board/scripts/test-name-fit.ts",
+      "skills/improvement-loop/board/scripts/chrome-guard.ts", "skills/improvement-loop/board/scripts/chrome-watchdog.ts",
+      "skills/improvement-loop/board/scripts/chrome-test-kit.ts", "skills/improvement-loop/board/scripts/test-chrome-guard.ts",
+      "skills/improvement-loop/board/scripts/test-chrome-scripts.ts"]},
+    {"id": "MUT", "label": "変異のスクリプト", "globs": [
+      "skills/improvement-loop/board/scripts/mapping-mutations.ts", "skills/improvement-loop/board/scripts/test-mapping-mutations.ts",
+      "skills/improvement-loop/board/scripts/mutation-exit.ts", "skills/improvement-loop/board/scripts/test-mutation-guards.ts"]},
+    {"id": "AGT", "label": "AGENTS・CLAUDE", "may_be_empty": true, "globs": ["**/AGENTS.md", "**/CLAUDE.md"]},
+    {"id": "BDOC", "label": "board の文書と Docker", "globs": [
+      "skills/improvement-loop/board/*.md", "skills/improvement-loop/board/Dockerfile",
+      "skills/improvement-loop/board/.dockerignore", "skills/improvement-loop/board/.gitignore"]},
+    {"id": "CORE", "label": "核", "globs": ["skills/improvement-loop/loopctl/**", "skills/improvement-loop/references/config.example.yaml"]},
+    {"id": "BALL", "label": "board の下のほかのファイル（表に無いもの）", "globs": ["skills/improvement-loop/board/**"]},
+    {"id": "GOL", "label": "Go の lint", "globs": ["tools/gorules/**", ".golangci.yml", "tools/golangci_lint.py", "tools/golangci-lint.version", "tools/declscope_lint.py", "tools/declscope.version", ".declscope.yaml", "tools/glossary/**"]},
+    {"id": "DOC", "label": "版・CHANGELOG・文書", "globs": [
+      "CHANGELOG.md", "README.md", "CONTRIBUTING.md", "LICENSE", ".claude-plugin/**", "plugins/*/.claude-plugin/**", "**/*.md"]},
+    {"id": "SKL", "label": "スキル・フック・直下のテスト", "globs": ["skills/**", "plugins/**", "tests/**", ".gitignore"]}
+  ],
+  "checks": [
+    {"id": "IA", "label": "影響分析の表の検査（表に行の無いファイルが差分にあれば落ちる）", "only_by_trigger": true,
+     "trigger_label": "表に行があるかを確かめるファイル（差分のすべて）", "commands": [
+      {"cwd": ".", "argv": ["python3", "tools/check_impact.py", "verify", "--base", "{base}"]}]},
+    {"id": "QF", "label": "不安定なテストの隔離の上限（件数・日数）", "only_by_trigger": true,
+     "trigger_label": "隔離の上限を確かめるファイル（差分のすべて）", "commands": [
+      {"cwd": ".", "argv": ["python3", "tools/flaky_quarantine.py", "verify"]}]},
+    {"id": "C1", "label": "コメントと抑制の検査（核と画面を両方回してから落ちる）", "commands": [
+      {"cwd": ".", "argv": ["python3", "-c", "import subprocess, sys\ncore = subprocess.call([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_code_comments.py'])\nboard = subprocess.call(['node', 'scripts/check-comments.ts'], cwd='skills/improvement-loop/board')\nsys.exit(core or board)\n"]}]},
+    {"id": "U1", "label": "核の unittest", "commands": [{"cwd": "skills/improvement-loop/loopctl", "argv": ["python3", "tests/run_parallel.py"]}]},
+    {"id": "U2", "label": "直下のテスト・フックのテスト・vocab-sync --check・性質の台帳の通過判定", "commands": [
+      {"cwd": ".", "argv": ["python3", "-m", "unittest", "discover", "-s", "tests"]},
+      {"cwd": ".", "argv": ["python3", "-m", "unittest", "discover", "-s", "plugins/improvement-loop-guards/hooks"]},
+      {"cwd": ".", "argv": ["python3", "plugins/improvement-loop-guards/hooks/test_pr_permission.py"]},
+      {"cwd": ".", "argv": ["python3", "skills/improvement-loop/loopctl/loopctl.py", "vocab-sync", "--check"]},
+      {"cwd": ".", "argv": ["python3", "-c", "import os, subprocess, sys, tempfile\nargs = sys.argv[1:]\ndef git(*x): return subprocess.run(['git', *x], capture_output=True, text=True)\nmb = git('merge-base', 'HEAD', args[args.index('--base') + 1])\nrel = 'tools/property_ledger.py'\nsys.exit('base を取れない') if mb.returncode else None\nmb = mb.stdout.strip()\nls = git('ls-tree', '-z', '--name-only', mb, '--', rel)\nsys.exit('base の通過判定の有無を取れない') if ls.returncode else None\npath = rel\nshow = git('show', mb + ':' + rel) if ls.stdout.strip() else None\nsys.exit('base の通過判定を取り出せない') if show is not None and show.returncode else None\npath = rel if show is None else os.path.join(tempfile.mkdtemp(), 'property_ledger_base.py')\nopen(path, 'w', encoding='utf-8').write(show.stdout) if show is not None else None\nsys.exit(subprocess.call([sys.executable, path, *args, '--root', os.getcwd(), '--no-base-run']))\n", "verify", "--base", "{base}"]}]},
+    {"id": "S1", "label": "board の静的な検査（lock・Biome・oxlint・方針・コメント・CSS・tsc）", "installs_deps": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "check:static"]}]},
+    {"id": "S1P", "label": "board の方針の検査（check-policy.ts だけ）", "uses_deps": true, "covered_by": "S1", "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "check:policy"]}]},
+    {"id": "L2", "label": "lint の見本の試験", "uses_deps": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:lint-rules"]}]},
+    {"id": "S2", "label": "board の判定の試験（色・流れの名前・Chrome を止める部品・変異の判定）", "uses_deps": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "check:judges"]}]},
+    {"id": "V1", "label": "vitest（全見本の掃きを除く。100% 網羅つき）", "uses_deps": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:unit"]}]},
+    {"id": "L1", "label": "全見本の掃き", "uses_deps": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:sweep"]}]},
+    {"id": "L4", "label": "組み立て（vite build・ライセンスの書き出し）", "uses_deps": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "build"]}]},
+    {"id": "L5", "label": "偽の Chrome でのスクリプトの試験", "uses_deps": true, "requires": "L4", "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:chrome-scripts"]}]},
+    {"id": "L6", "label": "名前の収まり（本物の Chrome）", "uses_deps": true, "requires": "L4", "uses_chrome": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:fit"]}]},
+    {"id": "L7", "label": "描いた後の色（本物の Chrome）", "uses_deps": true, "requires": "L4", "uses_chrome": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:colors"]}]},
+    {"id": "L8", "label": "組み立てた物の検査（check-policy.ts --dist）", "uses_deps": true, "requires": "L4", "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "check:dist"]}]},
+    {"id": "L9", "label": "壊し方の試験（変異。約20分）", "uses_deps": true, "pr_only": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:mutation"]}]},
+    {"id": "M1", "label": "性質の変異（直しを戻すと落ちるか）", "pr_only": true, "commands": [
+      {"cwd": ".", "argv": ["python3", "tools/property_mutants.py", "run", "--stage", "pr"]}]},
+    {"id": "F1", "label": "指摘の台帳の関門（足した高の指摘の守り・種類ごとの守り）", "pr_only": true, "commands": [
+      {"cwd": ".", "argv": ["python3", "tools/findings_ledger.py", "verify", "--base", "{base}"]}]},
+    {"id": "D1", "label": "本物の Docker で組む", "docker_build": true, "only_by_trigger": true, "commands": [
+      {"cwd": "skills/improvement-loop/board", "argv": ["docker", "--context", "{context}", "build", "--builder", "{builder}", "--output", "type=local,dest={tmp}", "."]}]},
+    {"id": "T1", "label": "TLA+ の仕様の全状態の検査（Docker）", "only_by_trigger": true,
+     "trigger_label": "仕様・コンテナの定義・ステップの移りのファイル", "commands": [
+      {"cwd": ".", "argv": ["python3", "tools/tla_check.py"]}]},
+    {"id": "GO1", "label": "Go の lint（見本の試験とリポジトリ全体。golangci-lint・declscope・gorules）", "only_by_trigger": true,
+     "trigger_label": "Go のファイル・lint の規則", "commands": [
+      {"cwd": "tools/gorules", "argv": ["go", "test", "-race", "./..."]},
+      {"cwd": ".", "argv": ["python3", "tools/golangci_lint.py", "samples"]},
+      {"cwd": ".", "argv": ["python3", "tools/golangci_lint.py", "run"]},
+      {"cwd": ".", "argv": ["python3", "tools/declscope_lint.py", "samples"]},
+      {"cwd": ".", "argv": ["python3", "tools/declscope_lint.py", "run"]},
+      {"cwd": "tools/gorules", "argv": ["go", "run", ".", "-root", "../.."]}]}
+  ],
+  "table": {
+    "PT": ["U1", "U2", "M1"],
+    "P": "all",
+    "TLA": ["U1", "U2", "M1"],
+    "PRP": ["U1", "U2", "M1"],
+    "FND": ["U1", "U2", "M1", "F1"],
+    "IMP": ["U1", "U2", "M1"],
+    "UNMATCHED": "all",
+    "DEP": "all",
+    "BCFG": ["C1", "U1", "U2", "S1", "S2", "L2", "V1", "L1", "L4", "L5", "L6", "L7", "L8", "L9"],
+    "CORE": ["U1", "U2", "M1"],
+    "FX0": ["U1", "U2"],
+    "FX1": ["U1", "U2", "V1", "L1", "L4", "L8", {"check": "L6", "if_any": ["skills/improvement-loop/board/test/fixtures/running-round.board.json"]}, "L7", "L9"],
+    "SRC": ["C1", "U1", "U2", "S1", "S2", "V1", "L1", "L4", "L8", "L6", "L7", "L9"],
+    "CSS": ["C1", "U1", "U2", "S1", "S2", "V1", "L4", "L8", "L6", "L7", "L9"],
+    "TL": ["C1", "U1", "U2", "S1", "S2", "V1", {"check": "L1", "if_any": ["skills/improvement-loop/board/test/interface/one-light*.test.tsx", "skills/improvement-loop/board/test/interface/offline-light.test.tsx", "skills/improvement-loop/board/test/interface/words.test.tsx", "skills/improvement-loop/board/test/interface/vc3-binding.test.tsx", "skills/improvement-loop/board/test/interface/glow-line.test.tsx", "skills/improvement-loop/board/test/support/**", "skills/improvement-loop/board/test/setup/**"]}, "L9"],
+    "TD": ["C1", "U1", "U2", "S1", "S2", "V1", {"check": "L1", "if_any": ["skills/improvement-loop/board/test/interface/one-light*.test.tsx", "skills/improvement-loop/board/test/interface/offline-light.test.tsx", "skills/improvement-loop/board/test/interface/words.test.tsx", "skills/improvement-loop/board/test/interface/vc3-binding.test.tsx", "skills/improvement-loop/board/test/interface/glow-line.test.tsx", "skills/improvement-loop/board/test/support/**", "skills/improvement-loop/board/test/setup/**"]}, "L9"],
+    "TS": ["C1", "U1", "U2", "S1", "S2", "V1", "L1", "L9"],
+    "LINT": ["C1", "U1", "U2", "S1", "S2", "L2"],
+    "POL": ["C1", "U1", "U2", "S1", "S2", "L2", "L4", "L8"],
+    "MEAS": ["C1", "U1", "U2", "S1", "S2", "L4", "L8", "L5",
+      {"check": "L6", "if_any": ["skills/improvement-loop/board/scripts/test-name-fit.ts", "skills/improvement-loop/board/scripts/chrome-guard.ts", "skills/improvement-loop/board/scripts/chrome-watchdog.ts"]},
+      {"check": "L7", "if_any": ["skills/improvement-loop/board/scripts/check-colors.ts", "skills/improvement-loop/board/scripts/color-rules.ts", "skills/improvement-loop/board/scripts/chrome-guard.ts", "skills/improvement-loop/board/scripts/chrome-watchdog.ts"]}],
+    "MUT": ["C1", "U1", "U2", "S1", "S2",
+      {"check": "L9", "if_any": ["skills/improvement-loop/board/scripts/mapping-mutations.ts", "skills/improvement-loop/board/scripts/test-mapping-mutations.ts", "skills/improvement-loop/board/scripts/mutation-exit.ts"]}],
+    "AGT": ["U1", "U2", "S1P"],
+    "BDOC": ["U1", "U2"],
+    "BALL": "all",
+    "GOL": ["U1", "U2"],
+    "DOC": ["U1", "U2"],
+    "SKL": ["U1", "U2", "M1"]
+  },
+  "triggers": {
+    "IA": ["**"],
+    "QF": ["**"],
+    "D1": [
+      "skills/improvement-loop/board/Dockerfile", "skills/improvement-loop/board/.dockerignore", "skills/improvement-loop/board/index.html",
+      "skills/improvement-loop/board/package.json", "skills/improvement-loop/board/pnpm-lock.yaml", "skills/improvement-loop/board/pnpm-workspace.yaml",
+      "skills/improvement-loop/board/tsconfig.json", "skills/improvement-loop/board/vite.config.ts", "skills/improvement-loop/board/scripts/emit-licenses.ts"],
+    "T1": [
+      "skills/improvement-loop/loopctl/formal/tla/**", "tools/tla/**", "tools/tla_check.py",
+      "tools/input_graph.py", "tools/docker_target.py", "tools/check_cache.py",
+      "skills/improvement-loop/loopctl/loop_harness/domain/stage.py", "skills/improvement-loop/loopctl/loop_harness/application/next_stage_policy.py"],
+    "GO1": ["**/*.go", "**/go.mod", "tools/gorules/**", ".golangci.yml", "tools/golangci_lint.py", "tools/golangci-lint.version", "tools/declscope_lint.py", "tools/declscope.version", ".declscope.yaml", "tools/glossary/**"]
+  }
+}

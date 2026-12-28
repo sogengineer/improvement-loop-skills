@@ -1,0 +1,6 @@
+language js
+
+JsxAttribute(name=$name) as $hit where {
+  $name <: r"style",
+  register_diagnostic(span=$hit, message="style 属性を書かない（AX2）。見た目は Astryx の部品の props と、src/interface/theme の CSS（Astryx の CSS 変数だけを使う）で決める", severity="error")
+}

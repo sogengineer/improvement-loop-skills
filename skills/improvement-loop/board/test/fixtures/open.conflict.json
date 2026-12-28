@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "known": true,
+ "pulls": [
+  {
+   "number": 227,
+   "known": true,
+   "movedAt": 1797897000000,
+   "files": [
+    {
+     "path": "apps/api/src/warmup.ts",
+     "mine": [
+      "保存のあいだも、明細の先読みを続ける"
+     ],
+     "theirs": [
+      "明細の先読みを、起動したときの1回だけにする（#221）"
+     ]
+    },
+    {
+     "path": "apps/api/src/category.ts",
+     "mine": [
+      "カテゴリーの名前の保存を、先読みの待ちと分ける"
+     ],
+     "theirs": []
+    }
+   ],
+   "more": 0,
+   "documents": 1
+  }
+ ]
+}

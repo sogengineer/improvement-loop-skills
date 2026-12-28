@@ -1,0 +1,727 @@
+{
+ "schema": 2,
+ "why": [
+  "保存した直後の撮影を取りこぼすから"
+ ],
+ "criteria": [
+  "保存の直後に撮った画像も明細にする",
+  "二重に保存しない"
+ ],
+ "path": [
+  {
+   "step": "design",
+   "lap": 1,
+   "state": "done",
+   "minutes": 9,
+   "at": null
+  },
+  {
+   "step": "implement",
+   "lap": 1,
+   "state": "done",
+   "minutes": 6,
+   "at": null
+  },
+  {
+   "step": "check",
+   "lap": 1,
+   "state": "done",
+   "minutes": 5,
+   "at": null
+  },
+  {
+   "step": "implement",
+   "lap": 2,
+   "state": "done",
+   "minutes": 6,
+   "at": null
+  },
+  {
+   "step": "check",
+   "lap": 2,
+   "state": "done",
+   "minutes": 5,
+   "at": null
+  },
+  {
+   "step": "review",
+   "lap": 2,
+   "state": "done",
+   "minutes": 4,
+   "at": null
+  },
+  {
+   "step": "implement",
+   "lap": 3,
+   "state": "done",
+   "minutes": 6,
+   "at": null
+  },
+  {
+   "step": "check",
+   "lap": 3,
+   "state": "done",
+   "minutes": 5,
+   "at": null
+  },
+  {
+   "step": "review",
+   "lap": 3,
+   "state": "done",
+   "minutes": 4,
+   "at": null
+  },
+  {
+   "step": "accept",
+   "lap": 3,
+   "state": "done",
+   "minutes": 3,
+   "at": null
+  },
+  {
+   "step": "publish",
+   "lap": 3,
+   "state": "done",
+   "minutes": 2,
+   "at": null
+  }
+ ],
+ "handoffs": [
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Opus"
+    ]
+   },
+   "received": [
+    {
+     "kind": "request",
+     "from": {
+      "kind": "intake",
+      "at": null
+     },
+     "items": [
+      "字の読み取りを保存の後も続ける"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "criteria",
+     "from": null,
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "premises",
+     "from": null,
+     "items": [
+      "保存の間は読み取りが止まる"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "slices",
+     "from": null,
+     "items": [
+      "読み取りを保存と分ける"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Sonnet"
+    ]
+   },
+   "received": [
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "slices",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "読み取りを保存と分ける"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [
+     "読み取りを保存と分ける"
+    ],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "changes",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": null,
+     "items": [
+      "保存を別の流れにした"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "machine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 1
+     },
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "failures",
+     "from": null,
+     "items": [
+      "× 保存の後に読み取りが始まる"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "back",
+   "back": {
+    "kind": "check",
+    "count": 0
+   }
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Sonnet"
+    ]
+   },
+   "received": [
+    {
+     "kind": "fix",
+     "from": {
+      "kind": "step",
+      "at": 2
+     },
+     "items": [
+      "× 保存の後に読み取りが始まる"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [
+     "保存の後に読み取りを始め直す"
+    ],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "changes",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": null,
+     "items": [
+      "始まりの順を直した"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "machine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "checks",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "independent",
+    "models": [
+     "Codex"
+    ]
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "checks",
+     "from": {
+      "kind": "step",
+      "at": 4
+     },
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [
+      "始まりの順を直した"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "severe",
+     "from": null,
+     "items": [
+      "二重に保存する"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "back",
+   "back": {
+    "kind": "findings",
+    "count": 1
+   }
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Sonnet"
+    ]
+   },
+   "received": [
+    {
+     "kind": "fix",
+     "from": {
+      "kind": "step",
+      "at": 5
+     },
+     "items": [
+      "二重に保存する"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [
+      "始まりの順を直した"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [
+     "二重の保存を止める"
+    ],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "changes",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "fixed",
+     "from": null,
+     "items": [
+      "二重に保存する"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": null,
+     "items": [
+      "保存の前に印を見る"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "machine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [],
+     "count": 3,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "checks",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "independent",
+    "models": [
+     "Codex"
+    ]
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [],
+     "count": 3,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "checks",
+     "from": {
+      "kind": "step",
+      "at": 7
+     },
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [
+      "保存の前に印を見る"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 0,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "clean",
+     "from": null,
+     "items": [],
+     "count": 0,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Opus"
+    ]
+   },
+   "received": [
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [
+      "保存の前に印を見る"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 2,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "met",
+     "from": null,
+     "items": [
+      "保存の直後に撮った画像も明細にする",
+      "二重に保存しない"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "pull_body",
+     "from": null,
+     "items": [
+      "何を変えたか: 読み取りを保存と分けた",
+      "なぜ要るか: 撮影を取りこぼすから"
+     ],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "engine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "pull_body",
+     "from": {
+      "kind": "step",
+      "at": 9
+     },
+     "items": [
+      "何を変えたか: 読み取りを保存と分けた",
+      "なぜ要るか: 撮影を取りこぼすから"
+     ],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": null,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "pull",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  }
+ ],
+ "steering": {
+  "items": [
+   {
+    "at": 1797897000000,
+    "text": "保存に失敗したときは、画面に理由を出す",
+    "done": true
+   },
+   {
+    "at": 1797897060000,
+    "text": "失敗の知らせを「もう一度撮ってください」にする",
+    "done": false
+   }
+  ],
+  "refused": ""
+ }
+}

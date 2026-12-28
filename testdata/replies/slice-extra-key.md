@@ -1,0 +1,9 @@
+```loop-result
+{"schema":"loop-result/2","stage":"4.slice-impl","round":1,"unit":"t1/S1","status":"ok",
+ "artifacts":["r1-slice-impl-t1--S1.md"],
+ "report":{"did":"返答の契約を写した","result":"通った","mood":"良い"},
+ "data":{"status_detail":"完了","acceptance":[{"id":"AC1","result":"満たす","verdict":"ok"}],"commits":["abc1234"],"requirements_dir_touched":false,
+  "handoff":{"touched_files":["a.go"],"interfaces":[],"conditions":["AC1"],"notes":[],"branch":"feature/t1--S1"},
+  "zeta":1,"extra_field":{"it's":"\"quoted\""}},
+ "considerations":[]}
+```

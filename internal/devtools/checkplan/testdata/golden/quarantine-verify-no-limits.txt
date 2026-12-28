@@ -1,0 +1,2 @@
+隔離の上限（limits の max_entries・max_days）が読めない
+[exit 1]

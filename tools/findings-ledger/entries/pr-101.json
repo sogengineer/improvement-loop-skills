@@ -1,0 +1,54 @@
+{
+  "findings": [
+    {
+      "id": "F-PR101-01",
+      "kind": "launch-reply-mismatch",
+      "severity": "高",
+      "origin": {
+        "pr": 101
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_harness/application/loop_config.py"
+      ],
+      "summary": "設定例どおりの代わりの席（claude -p --model fable）では、ランナーが足す stream-json の出力を返答として読み、正しい返答も契約違反になった",
+      "guards": [
+        {
+          "id": "P-SOF-06",
+          "scope": "site"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_harness/application/loop_config.py",
+          "find": "    if command == (config.harness(\"runner\").get(\"command\") or \"claude -p\") or runner_streams_claude(config, command):\n",
+          "replace": "    if command == (config.harness(\"runner\").get(\"command\") or \"claude -p\"):\n"
+        }
+      ]
+    },
+    {
+      "id": "F-PR101-02",
+      "kind": "stale-decision-executed",
+      "severity": "高",
+      "origin": {
+        "pr": 101
+      },
+      "location": [
+        "skills/improvement-loop/loopctl/loop_runner/application/run_loop.py"
+      ],
+      "summary": "別のテーマの上限でループ全体の待ちに入った同じ回りで、待ちに入る前に決めた起動のまま別テーマの代わりの席を起こした",
+      "guards": [
+        {
+          "id": "P-SOF-07",
+          "scope": "site"
+        }
+      ],
+      "revert": [
+        {
+          "file": "skills/improvement-loop/loopctl/loop_runner/application/run_loop.py",
+          "find": "            if fresh is not view and (fresh is None or not still_due(command, fresh)):\n",
+          "replace": "            if fresh is not view and fresh is None:\n"
+        }
+      ]
+    }
+  ]
+}

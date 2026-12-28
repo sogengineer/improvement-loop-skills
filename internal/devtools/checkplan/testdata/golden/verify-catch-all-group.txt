@@ -1,0 +1,5 @@
+表に行の無いファイルが差分に 1 件ある（選び漏れを作らないため落とす）:
+- skills/improvement-loop/board/other.xyz（BALL board の下のほかのファイル（表に無いもの））
+直し方: tools/check-plan.json の groups に、このファイルの型と回す検査の行を足す（受け皿の組に入れない）
+
+[exit 1]

@@ -1,0 +1,84 @@
+{
+  "properties": [
+    {
+      "id": "P-FND-01",
+      "claim": "台帳に足した高の項目は、守りのどれかが引けない・変異の前に通らない・自分の直しを戻した変異のどれかを落とさない（回せない・当たらないを含む）とき、その項目で落ちる。すべての守りが変異の前に通り直しを戻すと落ちるときだけ、守りを理由に落ちない",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd01",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_judge.go"
+      ],
+      "origin": "直しを戻しても通るテストを守りとして台帳に載せられると、同じ穴がまた出ても止まらない"
+    },
+    {
+      "id": "P-FND-02",
+      "claim": "台帳に同じ種類の項目が他にあるとき、足した項目は、形が性質・lint・不変条件で、同じ種類の他の全項目と自分の直しを戻した変異をすべて落とす種類ごとの守りを1つ以上持たなければ落ちる。種類ごとと書いた守りが例のテストか、同じ種類のどれかの変異を落とさないときも落ちる",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd02",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_judge.go"
+      ],
+      "origin": "同じ種類の穴が出るたびに箇所ごとの例のテストだけを足すと、3件目の箇所はどの守りにも止められない"
+    },
+    {
+      "id": "P-FND-03",
+      "claim": "PR の本文の「直した指摘（台帳の id）」の id の集合が、その差分で台帳に足した項目の id の集合と違えば、守りを回さずに落ちる。同じなら本文を理由に落ちない",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd03",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_model.go",
+        "internal/devtools/ledger/findings_judge.go"
+      ],
+      "origin": "直した高の指摘を本文に書いても台帳に載せない・載せても本文に書かないと、台帳と関門を通らない直しが混ざる"
+    },
+    {
+      "id": "P-FND-04",
+      "claim": "台帳か base が読めない・形が違う（一覧に無い種類・高でない深刻度・id の重なり・守りか revert が空・revert の file が location の外かテスト・台帳のファイル）・base の項目が消えた・revert 以外が変わった・base の種類の定義が変わったときは、守りを回さずに落ちる",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd04",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_judge.go",
+        "internal/devtools/ledger/findings_model.go"
+      ],
+      "origin": "読めない台帳や書き換えた台帳を通すと、守りの確かめを黙って外せる"
+    },
+    {
+      "id": "P-FND-05",
+      "claim": "base の項目の revert を動かしたときは、その項目の守りのどれかが引けない・変異の前に通らない・動かした revert の変異を落とさないとき落ちる（前の項目の変異を、新しい守りが落とせる形に書き換えて種類ごとを名乗らせない）",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd05",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_judge.go"
+      ],
+      "origin": "base の項目の revert は組み直しのため変えてよいが、変えた revert を確かめ直さないと、前の項目の変異を書き換えて種類ごとの守りを通せる"
+    },
+    {
+      "id": "P-FND-06",
+      "claim": "足した項目の revert が location のどれかのファイルに当たらない・テスト・台帳・関門・変異の道具のファイルに当たる・同じ種類のほかの項目の変異と同じ、origin の形が違う、守りの登録の form が lint・不変条件でないときは、その項目（登録）で落ちる。どれも無ければ、それを理由に落ちない",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd06",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_model.go",
+        "internal/devtools/ledger/findings_judge.go"
+      ],
+      "origin": "2件目の revert を前の項目の変異の写しにしたり、location の1ファイルにだけ当てたりすると、実際の直しの場所に守りが無いまま種類ごとで通った"
+    },
+    {
+      "id": "P-FND-07",
+      "claim": "足した項目の location に守りを載せられない場所（変異の写しに入らない）があれば、その項目は FL7 で落ち、その項目の守りでは咎めない（回さない）。載せられる場所だけの項目は FL7 で落ちない",
+      "kind": "root",
+      "test": "internal/devtools/ledger/ledger_property_test.go::TestLedgerPFnd07",
+      "min_cases": 100,
+      "guards": [
+        "internal/devtools/ledger/findings_judge.go"
+      ],
+      "origin": "画面・フックなど写しの外の直しは守りを載せる手段がなく、台帳を求めると差し戻しが続いた"
+    }
+  ]
+}

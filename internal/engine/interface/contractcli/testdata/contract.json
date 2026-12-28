@@ -1,0 +1,695 @@
+{
+ "format": 2,
+ "entry_kinds": [
+  "loop_started",
+  "booted",
+  "issued",
+  "spawned",
+  "run_ended",
+  "check_ran",
+  "answered",
+  "escalated",
+  "instruction",
+  "woke",
+  "steered"
+ ],
+ "outcomes": [
+  "progressed",
+  "asked",
+  "deferred",
+  "reaped"
+ ],
+ "reasons": [
+  "reply_recorded",
+  "reply_refused",
+  "no_reply",
+  "lease_expired",
+  "runner_gone",
+  "usage_limit",
+  "provider_unreachable",
+  "permission_denied"
+ ],
+ "escalation_causes": [
+  "limit_reached",
+  "reschedule_limit",
+  "run_time_limit",
+  "token_limit",
+  "review_limit",
+  "restart_burst",
+  "occupied",
+  "unreadable_lines",
+  "preflight_denied",
+  "repeated_denial"
+ ],
+ "instructions": [
+  "retry",
+  "abandon",
+  "halt"
+ ],
+ "gate_decisions": [
+  {
+   "id": "pass",
+   "outcome": "progressed"
+  },
+  {
+   "id": "redo",
+   "outcome": "reaped"
+  },
+  {
+   "id": "back",
+   "outcome": "reaped"
+  },
+  {
+   "id": "ask",
+   "outcome": "asked"
+  },
+  {
+   "id": "abandon",
+   "outcome": "progressed"
+  }
+ ],
+ "steps": [
+  {
+   "id": "intake",
+   "target": "round",
+   "actor": "agent",
+   "template": "intake",
+   "tries": 3,
+   "lease_minutes": 20
+  },
+  {
+   "id": "design",
+   "target": "theme",
+   "actor": "agent",
+   "template": "design",
+   "tries": 3,
+   "lease_minutes": 20
+  },
+  {
+   "id": "implement",
+   "target": "slice",
+   "actor": "agent",
+   "template": "implement",
+   "tries": 5,
+   "lease_minutes": 90,
+   "back": "design"
+  },
+  {
+   "id": "check",
+   "target": "theme",
+   "actor": "engine",
+   "tries": 3,
+   "lease_minutes": 60,
+   "back": "implement"
+  },
+  {
+   "id": "review",
+   "target": "theme",
+   "actor": "agent",
+   "template": "review",
+   "tries": 3,
+   "lease_minutes": 20,
+   "back": "implement"
+  },
+  {
+   "id": "accept",
+   "target": "theme",
+   "actor": "agent",
+   "template": "accept",
+   "tries": 3,
+   "lease_minutes": 60,
+   "back": "implement"
+  },
+  {
+   "id": "publish",
+   "target": "theme",
+   "actor": "engine",
+   "tries": 3,
+   "lease_minutes": 60,
+   "back": "implement"
+  },
+  {
+   "id": "retro",
+   "target": "round",
+   "actor": "agent",
+   "template": "retro",
+   "tries": 3,
+   "lease_minutes": 20
+  }
+ ],
+ "record_samples": [
+  {
+   "format": 2,
+   "kind": "loop_started",
+   "at": "2027-01-04T00:00:00Z",
+   "engine_version": "2.0.0",
+   "config_digest": "sha256:0f3a",
+   "rounds": 1
+  },
+  {
+   "format": 2,
+   "kind": "booted",
+   "at": "2027-01-04T00:01:00Z",
+   "engine_version": "go-2.1"
+  },
+  {
+   "format": 2,
+   "kind": "issued",
+   "at": "2027-01-04T00:02:00Z",
+   "round": 1,
+   "lane": "r1/theme-a/slice-1",
+   "token": 1,
+   "step": "implement",
+   "theme": "theme-a",
+   "slice": "slice-1",
+   "attempt": 1,
+   "lease_until": "2027-01-04T01:02:00Z",
+   "model": "sonnet",
+   "seat": "main",
+   "cwd": "/work/theme-a/slice-1",
+   "dirs": [
+    "/work/theme-a/slice-1"
+   ]
+  },
+  {
+   "format": 2,
+   "kind": "spawned",
+   "at": "2027-01-04T00:02:00Z",
+   "round": 1,
+   "lane": "r1/theme-a/slice-1",
+   "token": 1,
+   "pgid": 4242,
+   "started_at": "Mon Jan  4 00:02:00 2027"
+  },
+  {
+   "format": 2,
+   "kind": "run_ended",
+   "at": "2027-01-04T00:09:00Z",
+   "round": 1,
+   "lane": "r1/theme-a/slice-1",
+   "token": 1,
+   "step": "implement",
+   "theme": "theme-a",
+   "slice": "slice-1",
+   "attempt": 1,
+   "model": "sonnet",
+   "seat": "main",
+   "outcome": "progressed",
+   "reason": "reply_recorded",
+   "decision": "pass",
+   "closes": true,
+   "result": {
+    "implement": {
+     "commits": [
+      "1f0c3de"
+     ],
+     "files": [
+      "src/a.go"
+     ],
+     "merged": true,
+     "handoff": {
+      "files": [
+       "src/a.go"
+      ],
+      "criteria_met": [
+       "c1"
+      ],
+      "notes": "c2 は次のスライス"
+     },
+     "replies": [
+      {
+       "finding": "f1",
+       "action": "fixed",
+       "evidence": "src/a.go:12",
+       "guard": {
+        "file": "src/a_test.go",
+        "name": "TestSavingReadsBackFirst"
+       }
+      }
+     ]
+    }
+   },
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   }
+  },
+  {
+   "format": 2,
+   "kind": "run_ended",
+   "at": "2027-01-04T00:12:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "token": 2,
+   "step": "review",
+   "theme": "theme-a",
+   "attempt": 1,
+   "model": "codex",
+   "seat": "review",
+   "outcome": "deferred",
+   "reason": "usage_limit",
+   "usage_missing": "使用量の上限で出力が無い",
+   "wake_at": "2027-01-04T01:12:00Z"
+  },
+  {
+   "format": 2,
+   "kind": "run_ended",
+   "at": "2027-01-04T00:20:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "step": "check",
+   "theme": "theme-a",
+   "attempt": 1,
+   "outcome": "reaped",
+   "reason": "lease_expired",
+   "usage_missing": "エージェントを起こしていない",
+   "note": "git push"
+  },
+  {
+   "format": 2,
+   "kind": "run_ended",
+   "at": "2027-01-04T00:22:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "token": 3,
+   "step": "publish",
+   "theme": "theme-a",
+   "attempt": 1,
+   "outcome": "reaped",
+   "reason": "reply_recorded",
+   "decision": "redo",
+   "result": {
+    "publish": {
+     "number": 12,
+     "state": "draft",
+     "head": "1f0c3de",
+     "main_head": "9a8b7c6",
+     "tree": "5d2e9a1"
+    }
+   },
+   "usage_missing": "エージェントを起こしていない",
+   "tree": "5d2e9a1",
+   "note": "main の取り込みで木が変わった"
+  },
+  {
+   "format": 2,
+   "kind": "check_ran",
+   "at": "2027-01-04T00:15:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "check": "G1",
+   "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+   "passed": true,
+   "took_ms": 61000
+  },
+  {
+   "format": 2,
+   "kind": "answered",
+   "at": "2027-01-04T00:30:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "answer": {
+    "question": "q1",
+    "choice": "keep"
+   }
+  },
+  {
+   "format": 2,
+   "kind": "escalated",
+   "at": "2027-01-04T00:40:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "reason": "lease_expired",
+   "cause": "limit_reached",
+   "note": "同じステップが5回続けて進まなかった"
+  },
+  {
+   "format": 2,
+   "kind": "escalated",
+   "at": "2027-01-04T00:41:00Z",
+   "cause": "unreadable_lines",
+   "count": 2
+  },
+  {
+   "format": 2,
+   "kind": "instruction",
+   "at": "2027-01-04T00:50:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "instruction": "retry"
+  },
+  {
+   "format": 2,
+   "kind": "woke",
+   "at": "2027-01-04T01:12:00Z",
+   "round": 1,
+   "lane": "r1/theme-a"
+  },
+  {
+   "format": 2,
+   "kind": "steered",
+   "at": "2027-01-04T01:13:00Z",
+   "round": 1,
+   "lane": "r1/theme-a",
+   "note": "保存の間も、画面を操作できるようにする"
+  }
+ ],
+ "order_sample": {
+  "format": 2,
+  "loop": "/loops/loop-1",
+  "project": "/work/main",
+  "round": 1,
+  "lane": "r1/theme-a/slice-1",
+  "token": 1,
+  "step": "implement",
+  "theme": "theme-a",
+  "slice": "slice-1",
+  "attempt": 1,
+  "model": "sonnet",
+  "seat": "main",
+  "cwd": "/work/theme-a/slice-1",
+  "dirs": [
+   "/work/theme-a/slice-1"
+  ],
+  "lease_until": "2027-01-04T01:02:00Z",
+  "result_path": "/loops/loop-1/runs/r1-theme-a-slice-1/1/outcome.json"
+ },
+ "outcome_samples": [
+  {
+   "format": 2,
+   "lane": "r1",
+   "token": 1,
+   "step": "intake",
+   "reason": "reply_recorded",
+   "model": "opus",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "result": {
+    "intake": {
+     "requests": [
+      {
+       "id": "req-1",
+       "title": "検索を速くする",
+       "source": "human",
+       "score": 8,
+       "verdict": "adopt",
+       "theme": "theme-a",
+       "branch": "speed-up-search",
+       "why": "利用者が検索の結果を待たされる（src/a.go:12）"
+      },
+      {
+       "id": "req-2",
+       "title": "色を足す",
+       "source": "ai",
+       "score": 2,
+       "verdict": "defer",
+       "reconsider_when": "画面の作り直しの後"
+      },
+      {
+       "id": "req-3",
+       "title": "検索の結果が空になる",
+       "source": "human",
+       "score": 7,
+       "verdict": "adopt",
+       "theme": "theme-b",
+       "branch": "fix-empty-search",
+       "why": "利用者が検索しても何も出ない（src/a.go:30）",
+       "remediates": 9
+      }
+     ]
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "step": "design",
+   "reason": "reply_recorded",
+   "model": "opus",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "result": {
+    "design": {
+     "document": "themes/theme-a/design.md",
+     "premises": [
+      {
+       "claim": "検索は全件を読んでいる"
+      },
+      {
+       "claim": "索引は無い",
+       "miss": "citation"
+      }
+     ],
+     "criteria": [
+      {
+       "id": "c1",
+       "text": "1万件で1秒以内",
+       "verify": "計測のテスト"
+      }
+     ],
+     "slices": [
+      {
+       "id": "slice-1",
+       "title": "索引を足す",
+       "files": [
+        "src/a.go"
+       ],
+       "criteria": [
+        "c1"
+       ]
+      }
+     ]
+    },
+    "questions": [
+     {
+      "id": "q1",
+      "kind": "decision",
+      "title": "古い検索を残すか",
+      "premise": "2つの画面が古い検索を使っている",
+      "choices": [
+       {
+        "id": "keep",
+        "label": "残す",
+        "effect": "画面は変わらない"
+       },
+       {
+        "id": "drop",
+        "label": "消す",
+        "effect": "2つの画面を直す"
+       }
+      ],
+      "recommended": "keep",
+      "why": "直す範囲が小さい"
+     }
+    ]
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a/slice-1",
+   "token": 1,
+   "step": "implement",
+   "reason": "reply_recorded",
+   "model": "sonnet",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "result": {
+    "implement": {
+     "commits": [
+      "1f0c3de"
+     ],
+     "files": [
+      "src/a.go"
+     ],
+     "merged": true,
+     "handoff": {
+      "files": [
+       "src/a.go"
+      ],
+      "criteria_met": [
+       "c1"
+      ],
+      "notes": "c2 は次のスライス"
+     },
+     "replies": [
+      {
+       "finding": "f1",
+       "action": "fixed",
+       "evidence": "src/a.go:12",
+       "guard": {
+        "file": "src/a_test.go",
+        "name": "TestSavingReadsBackFirst"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "step": "check",
+   "reason": "reply_recorded",
+   "usage_missing": "エージェントを起こしていない",
+   "checks": [
+    {
+     "check": "G1",
+     "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "passed": false,
+     "took_ms": 61000,
+     "full_run_reason": "検査の表を変えた"
+    }
+   ],
+   "result": {
+    "check": {
+     "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+     "passed": false,
+     "failures": "TestA が落ちた",
+     "quarantined": [
+      "TestFlaky"
+     ]
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "step": "review",
+   "reason": "reply_recorded",
+   "model": "codex",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "result": {
+    "review": {
+     "findings": [
+      {
+       "id": "f1",
+       "severity": "medium",
+       "location": "src/a.go:12",
+       "evidence": "空の入力で落ちる",
+       "text": "空の入力を確かめていない"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "step": "accept",
+   "reason": "reply_recorded",
+   "model": "sonnet",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "result": {
+    "accept": {
+     "criteria": [
+      {
+       "id": "c1",
+       "verdict": "met",
+       "evidence": "evidence/c1.txt"
+      }
+     ],
+     "pull_body": "/loops/loop-1/r1-theme-a-pull-body.md",
+     "pull_body_text": "## そもそもこの PR は何か"
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 1,
+   "step": "publish",
+   "reason": "reply_recorded",
+   "usage_missing": "エージェントを起こしていない",
+   "result": {
+    "publish": {
+     "number": 12,
+     "state": "draft",
+     "head": "1f0c3de",
+     "main_head": "9a8b7c6",
+     "tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1",
+   "token": 1,
+   "step": "retro",
+   "reason": "reply_recorded",
+   "model": "opus",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "result": {
+    "retro": {
+     "metrics": "rounds/1/metrics.json",
+     "review": "rounds/1/retro.md",
+     "requests": [
+      {
+       "title": "検査を速くする",
+       "text": "同じ検査が2回落ちた"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 2,
+   "step": "review",
+   "reason": "reply_refused",
+   "model": "codex",
+   "usage": {
+    "input": 1200,
+    "output": 340,
+    "cache": 56000
+   },
+   "refusal": [
+    "findings[0].severity が high・medium・low のどれでもない"
+   ],
+   "denied": [
+    "git push"
+   ]
+  },
+  {
+   "format": 2,
+   "lane": "r1/theme-a",
+   "token": 3,
+   "step": "review",
+   "reason": "usage_limit",
+   "usage_missing": "使用量の上限で出力が無い",
+   "wake_at": "2027-01-04T01:12:00Z"
+  }
+ ],
+ "answer_sample": {
+  "question": "q1",
+  "choice": "keep"
+ }
+}

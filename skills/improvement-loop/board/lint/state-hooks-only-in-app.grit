@@ -1,0 +1,6 @@
+language js
+
+JsCallExpression(callee=$callee) as $hit where {
+  $callee <: r"(?:React\s*\.\s*)?(?:useState|useReducer|useEffect|useLayoutEffect|useInsertionEffect|useSyncExternalStore|createContext)",
+  register_diagnostic(span=$hit, message="画面の状態と副作用は src/interface/app/ だけが持つ（ST1）。部品は props から描くだけにし、開閉・選んだ画面・選んだ要求は application/screen-state.ts の reducer に足す。光の持ち主を1つに決める関数がすべての状態を見られるようにするため", severity="error")
+}

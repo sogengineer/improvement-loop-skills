@@ -1,0 +1,8 @@
+.board-card {
+  padding: var(--spacing-3);
+}
+@media (max-width: 900px) {
+  .board-card {
+    padding: var(--spacing-2);
+  }
+}

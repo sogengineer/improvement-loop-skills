@@ -1,0 +1,39 @@
+[data-astryx-theme] {
+  --text-heading-1-leading: 1.3;
+  --text-heading-2-leading: 1.3;
+  --text-heading-3-leading: 1.3;
+}
+
+[data-astryx-theme] .astryx-button {
+  border-radius: var(--board-radius);
+  --_button-radius: var(--board-radius);
+}
+
+[data-astryx-theme] {
+  --font-family-heading:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans JP", system-ui,
+    sans-serif;
+  --font-family-body:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans JP", system-ui,
+    sans-serif;
+}
+
+[data-astryx-theme] {
+  --color-background-surface: light-dark(#ffffff, #1a1a1a);
+  --color-background-body: light-dark(#fafafa, #121212);
+  --color-background-card: light-dark(#ffffff, #1c1c1c);
+  --color-background-muted: light-dark(#f3f3f3, #242424);
+  --color-background-popover: light-dark(#ffffff, #1f1f1f);
+  --color-border: light-dark(#e6e6e6, #303030);
+  --color-border-emphasized: light-dark(#c4c4c4, #575757);
+  --color-text-primary: light-dark(#1d1d1d, #ececec);
+  --color-text-secondary: light-dark(#616161, #a8a8a8);
+  --color-text-disabled: light-dark(#8e8e8e, #838383);
+  --color-icon-primary: light-dark(#1d1d1d, #ececec);
+  --color-icon-secondary: light-dark(#767676, #949494);
+  --color-overlay: light-dark(#00000073, #000000a6);
+  --color-overlay-hover: light-dark(#0000000a, #ffffff0d);
+  --color-overlay-pressed: light-dark(#00000014, #ffffff1a);
+  --color-neutral: light-dark(#0000000d, #ffffff14);
+  --color-skeleton: light-dark(#e6e6e6, #303030);
+}

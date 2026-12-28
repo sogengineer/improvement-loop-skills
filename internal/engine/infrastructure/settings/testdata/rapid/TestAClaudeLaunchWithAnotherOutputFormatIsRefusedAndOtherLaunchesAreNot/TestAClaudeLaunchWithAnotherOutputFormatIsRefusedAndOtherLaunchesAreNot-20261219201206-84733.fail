@@ -1,0 +1,9 @@
+# 2026/12/19 20:12:06.752709 [TestAClaudeLaunchWithAnotherOutputFormatIsRefusedAndOtherLaunchesAreNot] [rapid] draw program: "claude"
+# 2026/12/19 20:12:06.752712 [TestAClaudeLaunchWithAnotherOutputFormatIsRefusedAndOtherLaunchesAreNot] [rapid] draw format: "--output-format json"
+# 2026/12/19 20:12:06.752844 [TestAClaudeLaunchWithAnotherOutputFormatIsRefusedAndOtherLaunchesAreNot] 起動の文 "claude -p --output-format json" の断り <nil>（期待 true）
+# 
+v0.4.8#4955300782428508548
+0x0
+0x0
+0x38e38e38e38e4
+0x3

@@ -1,0 +1,49 @@
+{
+  "properties": [
+    {
+      "id": "P-TALK-01",
+      "claim": "会話を開けるどの起動の文でも、claude は、読む道具と返事の形を返す道具だけを持ち、外の道具は持たず、エージェントの見分けつきで起きる（見分けの環境変数を消すか書き替える前置きを、人が起動の文に書いたときを除く）",
+      "kind": "core",
+      "test": "internal/board/infrastructure/source/ledger_property_test.go::TestLedgerPTalk01",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/infrastructure/source/talk.go"
+      ],
+      "origin": "道具の絞り込みは、起動の文に書いてある分と足し合わさる。書く道具が1つでも渡ると、下書きを頼んだだけで、リポジトリやループの記録が変わる"
+    },
+    {
+      "id": "P-TALK-02",
+      "claim": "会話はループごとに同時に1つだけ進む。進んでいる間の2つ目は断り、返事が来た後とやめた後は次を受け、ほかのループの会話には響かない",
+      "kind": "core",
+      "test": "internal/board/interface/boardhttp/ledger_property_test.go::TestLedgerPTalk02",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/interface/boardhttp/talk.go"
+      ],
+      "origin": "1つのループで何本も同時に起きると、押すたびに使用量が重なる。鍵をループごとに分けないか外し忘れると、ほかのループの会話や次の会話まで断る"
+    },
+    {
+      "id": "P-TALK-03",
+      "claim": "画面が通信をやめると、待つ長さの上限を待たずに、claude が起こした子まで止まる",
+      "kind": "core",
+      "test": "internal/board/interface/boardhttp/ledger_property_test.go::TestLedgerPTalk03",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/infrastructure/source/talk.go",
+        "internal/board/interface/boardhttp/talk.go"
+      ],
+      "origin": "claude だけを止めると、claude が起こした子が残り、やめた会話が裏で使用量を使い続ける"
+    },
+    {
+      "id": "P-TALK-04",
+      "claim": "会話の欄が出るのは、ループを始めたときの起動の文が claude の引数を受け、道具を足していないときだけ。始めた後に設定を書き替えても変わらない",
+      "kind": "core",
+      "test": "internal/board/infrastructure/source/ledger_property_test.go::TestLedgerPTalk04",
+      "min_cases": 1,
+      "guards": [
+        "internal/board/infrastructure/source/finder.go"
+      ],
+      "origin": "配る口はこの値だけを見て会話を断る。起動の文の道具の旗を見ずに決めると、書く道具を持った claude が起きる。いまの設定から決めると、始めたときと違うプログラムの文で起きる"
+    }
+  ]
+}

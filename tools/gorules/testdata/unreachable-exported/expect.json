@@ -1,0 +1,1 @@
+{"rule": "unreachable-exported", "typed": true, "count": 3, "support": ["main_test.go"]}

@@ -1,0 +1,2 @@
+1 件目の形が読めない（check・test・since・request が要る）
+[exit 1]

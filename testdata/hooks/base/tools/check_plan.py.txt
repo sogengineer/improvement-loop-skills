@@ -1,0 +1,613 @@
+"""差分から回す検査を選ぶ口。判定の表は tools/check-plan.json（標準ライブラリだけ）。"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import fcntl
+import functools
+import glob as globmod
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TABLE_PATH = os.path.join(ROOT, "tools", "check-plan.json")
+UNMATCHED = "UNMATCHED"
+CHROME_RECORD = "chrome-version"
+
+Run = Callable[[List[str]], Tuple[int, str]]
+
+
+def load_table(path: str = TABLE_PATH) -> dict:
+    """判定の表を読む。"""
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+@functools.lru_cache(maxsize=None)
+def glob_regex(glob: str) -> "re.Pattern[str]":
+    """glob を正規表現にする。`**/` は0個以上の階層、`*` は階層をまたがない。"""
+    out: List[str] = []
+    i = 0
+    while i < len(glob):
+        if glob.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+        elif glob.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif glob[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif glob[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(glob[i]))
+            i += 1
+    return re.compile("".join(out))
+
+
+def matches(glob: str, path: str) -> bool:
+    """path が glob に当たるか。"""
+    return glob_regex(glob).fullmatch(path) is not None
+
+
+def any_match(globs: Sequence[str], path: str) -> bool:
+    """path がどれかの glob に当たるか。"""
+    return any(matches(g, path) for g in globs)
+
+
+def group_of(table: dict, path: str, fx0_only: Set[str]) -> str:
+    """最初に当たった組。見本の版の行だけの組は、機械で確かめた見本だけが入る。"""
+    for group in table["groups"]:
+        if group.get("only_core_version") and path not in fx0_only:
+            continue
+        if any_match(group["globs"], path):
+            return group["id"]
+    return UNMATCHED
+
+
+def _git(root: str, *args: str) -> Tuple[int, str]:
+    """git を root で起こして (終了コード, 標準出力)。"""
+    try:
+        done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        return -1, str(exc)
+    return done.returncode, done.stdout
+
+
+def merge_base(root: str, base: str) -> Optional[str]:
+    """HEAD と base の merge-base。取れなければ None。"""
+    code, out = _git(root, "merge-base", "HEAD", base)
+    return out.strip() if code == 0 and out.strip() else None
+
+
+def changed_files(root: str, mb: str) -> List[str]:
+    """merge-base から作業ツリーまでの差分（未コミット・追跡されていない新しいファイルを含む）。"""
+    code, tracked = _git(root, "diff", "--name-only", "-z", "--no-renames", mb)
+    code_new, untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    if code != 0 or code_new != 0:
+        raise RuntimeError("git で差分を取れなかった")
+    names = {n for n in (tracked + untracked).split("\0") if n}
+    return sorted(names)
+
+
+def _without_core_version(value: object) -> object:
+    """core_version の値を再帰的に消す。"""
+    if isinstance(value, dict):
+        return {k: _without_core_version(v) for k, v in value.items() if k != "core_version"}
+    if isinstance(value, list):
+        return [_without_core_version(v) for v in value]
+    return value
+
+
+def core_version_only_files(root: str, mb: str, table: dict, files: Sequence[str]) -> Set[str]:
+    """差が core_version の値だけの見本。base に無い・消えた・読めないものは入れない。"""
+    globs = [g for grp in table["groups"] if grp.get("only_core_version") for g in grp["globs"]]
+    found: Set[str] = set()
+    for path in files:
+        if not any_match(globs, path):
+            continue
+        code, before = _git(root, "show", f"{mb}:{path}")
+        full = os.path.join(root, path)
+        if code != 0 or not os.path.isfile(full):
+            continue
+        try:
+            with open(full, encoding="utf-8") as f:
+                after = json.load(f)
+            if _without_core_version(json.loads(before)) == _without_core_version(after):
+                found.add(path)
+        except ValueError:
+            continue
+    return found
+
+
+TABLE_KEYS = ("groups", "checks", "table", "triggers")
+TableChange = Tuple[Optional[str], Dict[str, List[str]]]
+
+
+def table_changes(old: Optional[dict], new: dict, files: Sequence[str] = (), diff: Sequence[str] = ()) -> TableChange:
+    """base の表との違いから (すべて回す理由, 検査ごとの理由)。files と差分 diff で当たり方を見て、diff を前の表で選ぶ（決定 AH）。"""
+    if not isinstance(old, dict):
+        return "base の検査の表を読めない", {}
+    for key in sorted((set(old) | set(new)) - set(TABLE_KEYS)):
+        if old.get(key) != new.get(key):
+            return f"検査の表の {key} が変わった", {}
+    try:
+        groups = [{g["id"]: g for g in t["groups"]} for t in (old, new)]
+        rows = [t["table"] for t in (old, new)]
+        checks = [{c["id"]: c for c in t["checks"]} for t in (old, new)]
+        triggers = [t["triggers"] for t in (old, new)]
+        routes = [(path, group_of(old, path, set()), group_of(new, path, set())) for path in sorted(set(files) | set(diff))]
+        before = select(old, list(diff), set(), None) if diff else None
+    except (KeyError, TypeError, AttributeError):
+        return "base の検査の表の形が違う", {}
+    names = sorted(set(groups[0]) | set(groups[1]) | set(rows[0]) | set(rows[1]))
+    changed = [g for g in names if groups[0].get(g) != groups[1].get(g) or rows[0].get(g) != rows[1].get(g)]
+    deps = [g for g in changed if "all" in (rows[0].get(g), rows[1].get(g))]
+    if deps:
+        return f"すべて回す組（{'・'.join(deps)}）の定義が変わった", {}
+    moved = [(p, a, b) for p, a, b in routes if a != b]
+    to_all = [(p, a, b) for p, a, b in moved if "all" in (rows[0].get(a), rows[1].get(b))]
+    if to_all:
+        return f"すべて回す組へのファイルの当たり方が変わった（{to_all[0][0]}: {to_all[0][1]} から {to_all[0][2]}）", {}
+    found: Dict[str, List[str]] = {}
+    why = {g: f"検査の表の組 {g} が変わった" for g in changed}
+    why.update({b: f"検査の表で {p} の組が変わった（{a} から {b}）" for p, a, b in reversed(moved) if b not in why})
+    for group, text in why.items():
+        for entry in rows[1].get(group) or []:
+            found.setdefault(entry if isinstance(entry, str) else entry["check"], []).append(text)
+    for check_id in sorted(checks[1]):
+        if checks[0].get(check_id) != checks[1][check_id] or triggers[0].get(check_id) != triggers[1].get(check_id):
+            found.setdefault(check_id, []).append(f"検査の表の {check_id} の定義が変わった")
+    for check_id in before.order if before is not None and not before.forced_all else []:
+        if check_id in checks[1]:
+            found.setdefault(check_id, []).append("変える前の検査の表でもこの差分で選ばれていた")
+    return None, found
+
+
+def base_table(root: str, mb: str, rel: str) -> Optional[dict]:
+    """merge-base の版の検査の表。無い・読めないときは None。"""
+    code, text = _git(root, "show", f"{mb}:{rel}")
+    if code != 0:
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+@dataclass
+class Plan:
+    """選んだ結果。reasons は検査の id から理由の一覧。"""
+
+    base: str
+    merge_base: Optional[str]
+    files: List[str]
+    groups: Dict[str, List[str]]
+    forced_all: Optional[str]
+    reasons: Dict[str, List[str]] = field(default_factory=dict)
+    order: List[str] = field(default_factory=list)
+    covers_all: bool = False
+    stage: str = "pr"
+    deferred: List[str] = field(default_factory=list)
+
+
+def select(table: dict, files: Sequence[str], fx0_only: Set[str], forced_all: Optional[str],
+           base: str = "", mb: Optional[str] = None, stage: str = "pr", chrome: Optional[str] = None,
+           table_change: Optional[TableChange] = None) -> Plan:
+    """差分から回す検査と理由を決める。判定できないときはすべて回す。stage=check は変異を外す（決定 B・AH）。"""
+    if not files and not forced_all:
+        forced_all = "差分が0件で判定できない"
+    groups: Dict[str, List[str]] = {}
+    for path in files:
+        groups.setdefault(group_of(table, path, fx0_only), []).append(path)
+    labels = {g["id"]: g["label"] for g in table["groups"]}
+    labels[UNMATCHED] = "どの組にも当たらないファイル"
+    table_forced, table_checks = table_change or (None, {})
+    why = [w for w in (forced_all, table_forced) if w]
+    why += [f"{labels[g]}が差分にある（{fs[0]}）" for g, fs in groups.items() if table["table"][g] == "all"]
+    forced_all = "。".join(why) or None
+    checks = table["checks"]
+    reasons: Dict[str, List[str]] = {}
+    if forced_all:
+        for check in checks:
+            if not check.get("only_by_trigger"):
+                reasons[check["id"]] = ["すべて回す（上の判定）"]
+    else:
+        for group, group_files in groups.items():
+            for entry in table["table"][group]:
+                _add_entry(reasons, group, entry, group_files, files)
+    for check_id, globs in table["triggers"].items():
+        hit = [p for p in files if any_match(globs, p)]
+        if hit:
+            label = next(c.get("trigger_label", "組み立ての手順のファイル") for c in checks if c["id"] == check_id)
+            reasons.setdefault(check_id, []).append(f"{label}が差分にある（{hit[0]}）")
+    for check_id, texts in table_checks.items():
+        reasons.setdefault(check_id, []).extend(texts)
+    for check in checks:
+        if chrome and check.get("uses_chrome"):
+            reasons.setdefault(check["id"], []).append(chrome)
+    _add_needs(checks, reasons)
+    for check in checks:
+        parent = check.get("covered_by")
+        if parent and parent in reasons:
+            reasons.pop(check["id"], None)
+    deferred: List[str] = []
+    if stage == "check":
+        deferred = [c["id"] for c in checks if c.get("pr_only") and c["id"] in reasons]
+        for check_id in deferred:
+            reasons.pop(check_id)
+    order = [c["id"] for c in checks if c["id"] in reasons]
+    full = {c["id"] for c in checks if not c.get("only_by_trigger") and not c.get("covered_by")
+            and not (stage == "check" and c.get("pr_only"))}
+    return Plan(base, mb, list(files), groups, forced_all, reasons, order, full <= set(reasons), stage, deferred)
+
+
+def _add_needs(checks: List[dict], reasons: Dict[str, List[str]]) -> None:
+    """選んだ検査が使う組み立て（requires）と依存の入れ直し（installs_deps）を、増えなくなるまで足す（決定 AH）。"""
+    installers = [c["id"] for c in checks if c.get("installs_deps")]
+    todo = [c for c in checks if c["id"] in reasons]
+    by_id = {c["id"]: c for c in checks}
+    while todo:
+        check = todo.pop(0)
+        needs = [(check.get("requires"), f"{check['id']} の前提")]
+        needs += [(i, f"{check['id']} が使う依存を入れ直す") for i in installers if check.get("uses_deps")]
+        for need, why in needs:
+            if need in by_id and need not in reasons:
+                reasons[need] = [why]
+                todo.append(by_id[need])
+
+
+def _add_entry(reasons: Dict[str, List[str]], group: str, entry: object, group_files: List[str], files: Sequence[str]) -> None:
+    """表の1項目を理由に足す。if_any つきは、差分のどこかのファイルが当たるときだけ。"""
+    if entry == "all":
+        return
+    if isinstance(entry, str):
+        reasons.setdefault(entry, [])
+        if group not in reasons[entry]:
+            reasons[entry].append(group)
+        return
+    hit = [p for p in files if any_match(entry["if_any"], p)]
+    if hit:
+        reasons.setdefault(entry["check"], []).append(f"{group}（{hit[0]}）")
+
+
+def build_plan(root: str, table: dict, base: str, all_flag: bool, chrome_reason: Optional[str], stage: str = "pr") -> Plan:
+    """git から差分を取って選ぶ。merge-base が取れないときはすべて回す。検査の表が差分にあれば base の表と比べる。"""
+    forced = "--all が指定された" if all_flag else None
+    mb = merge_base(root, base)
+    if mb is None:
+        return select(table, [], set(), forced or f"merge-base を取れない（base={base}）", base, None, stage, chrome_reason)
+    files = changed_files(root, mb)
+    fx0 = core_version_only_files(root, mb, table, files)
+    rel = os.path.relpath(TABLE_PATH, ROOT)
+    change = None
+    if rel in files:
+        code, listed = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        universe = [p for p in listed.split("\0") if p] if code == 0 else []
+        change = table_changes(base_table(root, mb, rel), table, universe, files) if code == 0 else ("リポジトリのファイルの一覧を取れない", {})
+    return select(table, files, fx0, forced, base, mb, stage, chrome_reason, change)
+
+
+def format_plan(plan: Plan, table: dict) -> str:
+    """回す／回さないの一覧と理由。check のログと PR の本文にそのまま貼れる形。"""
+    head = plan.merge_base[:9] if plan.merge_base else "なし"
+    lines = ["## 検査の選び方", "",
+             f"- 差分: base={plan.base or '-'}・merge-base={head}・{len(plan.files)} ファイル",
+             f"- 段: {plan.stage}" + ("（変異は PR の前の段で回す）" if plan.stage == "check" else ""),
+             f"- 判定: {'すべて回す（' + plan.forced_all + '）' if plan.forced_all else '差分の組から選んだ'}", ""]
+    if plan.groups:
+        lines += ["| 組 | ファイル数 | 例 |", "|---|---|---|"]
+        labels = {g["id"]: g["label"] for g in table["groups"]}
+        for group, paths in plan.groups.items():
+            lines.append(f"| {group} {labels.get(group, '未分類')} | {len(paths)} | {paths[0]} |")
+        lines.append("")
+    lines += ["| 検査 | 判定 | 理由 |", "|---|---|---|"]
+    for check in table["checks"]:
+        found = plan.reasons.get(check["id"])
+        if found:
+            lines.append(f"| {check['id']} {check['label']} | 回す | {'、'.join(found)} |")
+        elif check["id"] in plan.deferred:
+            lines.append(f"| {check['id']} {check['label']} | 回さない | check の段では外す（決定 B。PR の前の段で1回回す） |")
+        elif check.get("covered_by") and check["covered_by"] in plan.reasons:
+            lines.append(f"| {check['id']} {check['label']} | 回さない | {check['covered_by']} に含まれる |")
+        else:
+            lines.append(f"| {check['id']} {check['label']} | 回さない | 引き金の組が差分に無い |")
+    return "\n".join(lines) + "\n"
+
+
+def state_dir() -> str:
+    """控えの置き場。git の外のユーザーのキャッシュで、worktree をまたいで端末ごとに1つ。"""
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "improvement-loop", "check-plan")
+
+
+def find_chrome() -> Optional[str]:
+    """測定が使う Chrome の場所（check-colors.ts の chromePath と同じ順）。"""
+    bundled = sorted(globmod.glob(os.path.join(
+        os.path.expanduser("~"), "Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64/"
+        "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing")))
+    candidates = [os.environ.get("CHROME_BIN", ""), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                  "/usr/bin/google-chrome", "/usr/bin/chromium", *bundled]
+    return next((p for p in candidates if p and os.path.exists(p)), None)
+
+
+def _run_version(args: List[str]) -> Tuple[int, str]:
+    """--version を起こして (終了コード, 出力)。"""
+    try:
+        done = subprocess.run(args, capture_output=True, text=True, timeout=30, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return -1, str(exc)
+    return done.returncode, done.stdout
+
+
+def chrome_version(run: Run = _run_version, finder: Callable[[], Optional[str]] = find_chrome) -> Optional[str]:
+    """今の Chrome の版の文字列。見つからない・読めないときは None。"""
+    path = finder()
+    if path is None:
+        return None
+    code, out = run([path, "--version"])
+    text = out.strip().splitlines()[0].strip() if code == 0 and out.strip() else ""
+    return text or None
+
+
+def recorded_chrome() -> Optional[str]:
+    """前回 Chrome を使う検査をすべて通したときの Chrome の版。無ければ None。"""
+    try:
+        with open(os.path.join(state_dir(), CHROME_RECORD), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def record_chrome(version: str) -> None:
+    """Chrome を使う検査をすべて通したときの Chrome の版を控える。"""
+    os.makedirs(state_dir(), exist_ok=True)
+    with open(os.path.join(state_dir(), CHROME_RECORD), "w", encoding="utf-8") as f:
+        f.write(version + "\n")
+
+
+def chrome_reason(current: Optional[str], recorded: Optional[str]) -> Optional[str]:
+    """Chrome を使う検査（uses_chrome）を回す理由。変わっていなければ None（決定 AH で、すべて回すのをやめた）。"""
+    if current is None:
+        return "Chrome の版を読めない"
+    if recorded is None:
+        return f"前回 Chrome を使う検査を通したときの Chrome の版の控えが無い（今は {current}）"
+    if recorded != current:
+        return f"Chrome の版が変わった（{recorded} から {current}）"
+    return None
+
+
+def _tools_on_path() -> None:
+    """tools/ を import の探す場所に足す。ほかの口は関数の中で import する（check_plan.py だけを写した見本でも選び方は動くように）。"""
+    if TOOLS not in sys.path:
+        sys.path.insert(0, TOOLS)
+
+
+def resolve_docker_target(run: Optional[Run] = None) -> Tuple[Optional[Tuple[str, str]], str]:
+    """今の context と、その組み込みの builder（docker_target.py に移した。T1 の入力から check_plan を外すため）。"""
+    _tools_on_path()
+    import docker_target
+    return docker_target.resolve_docker_target(run) if run else docker_target.resolve_docker_target()
+
+
+def _env_for_docker() -> Dict[str, str]:
+    """BUILDX_BUILDER を除いた環境（docker_target.py に移した）。"""
+    _tools_on_path()
+    import docker_target
+    return docker_target._env_for_docker()
+
+
+def _run_command(check: dict, command: dict, root: str, docker_target: Callable[[], Tuple[Optional[Tuple[str, str]], str]] = resolve_docker_target,
+                 base: str = "") -> int:
+    """検査のコマンド1つを起こして終了コードを返す。argv の {base} は差分の基点に替える。Docker の出力先は後で消す。"""
+    argv = [a.replace("{base}", base) for a in command["argv"]]
+    cwd = os.path.join(root, command["cwd"])
+    tmp = tempfile.mkdtemp(prefix="check-plan-docker-") if check.get("docker_build") else None
+    try:
+        if tmp:
+            target, problem = docker_target()
+            if target is None:
+                print(f"Docker の builder を決められない: {problem}", flush=True)
+                return 1
+            argv = [a.replace("{tmp}", tmp).replace("{context}", target[0]).replace("{builder}", target[1]) for a in argv]
+        env = _env_for_docker() if tmp else None
+        print(f"$ ({command['cwd']}) {' '.join(argv)}", flush=True)
+        try:
+            return subprocess.run(argv, cwd=cwd, env=env, check=False).returncode
+        except OSError as exc:
+            print(f"起動できない: {exc}", flush=True)
+            return 127
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _run_commands(check: dict, root: str, base: str, extra: Sequence[str] = ()) -> int:
+    """検査のコマンドを順に起こす。extra は最後のコマンドに足す引数（省いた単位を除いて流すとき）。最初の失敗の終了コード。"""
+    commands = check["commands"]
+    for index, command in enumerate(commands):
+        if extra and index == len(commands) - 1:
+            command = dict(command, argv=[*command["argv"], *extra])
+        code = _run_command(check, command, root, base=base)
+        if code != 0:
+            return code
+    return 0
+
+
+def format_summary(rows: Sequence[Tuple[str, str]], table: dict) -> str:
+    """省いた検査と流した検査の要約。"""
+    labels = {c["id"]: c["label"] for c in table["checks"]}
+    lines = ["## 省いた検査と流した検査", "", "| 検査 | 結果 |", "|---|---|"]
+    lines += [f"| {check_id} {labels.get(check_id, '')} | {note} |" for check_id, note in rows]
+    return "\n".join(lines) + "\n"
+
+
+FROM_GIT = "<git の共通のフォルダ>"
+RUNS_FILE = "runs.jsonl"
+RUNS_SCHEME = 1
+RUNS_KEEP = 5000
+RUNS_LOCK = "runs.lock"
+TURN_MARK = "LOOPCTL_CHECK_TURN"
+
+
+def _now() -> str:
+    """記録の時刻（秒まで・地域の時差つき）。"""
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def append_run(store: Optional[str], entry: dict) -> Optional[str]:
+    """回した記録を runs.jsonl に1行足し、最新の RUNS_KEEP 行だけを残す（仮の値）。書けなかった理由か None（決定 AH）。"""
+    if store is None:
+        return "控えの置き場（.git の中）を決められない"
+    path = os.path.join(store, RUNS_FILE)
+    try:
+        os.makedirs(store, exist_ok=True)
+        with open(os.path.join(store, RUNS_LOCK), "a", encoding="utf-8") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            _append_and_trim(store, path, json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+    except OSError as exc:
+        return f"{type(exc).__name__}"
+    return None
+
+
+def _append_and_trim(store: str, path: str, line: str) -> None:
+    """ロックを持った中で、1行足して最新の RUNS_KEEP 行に切り詰め、前に落ちた置き換えの一時ファイルを片付ける。"""
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(line)
+    with open(path, encoding="utf-8") as f:
+        lines = f.readlines()
+    if len(lines) > RUNS_KEEP:
+        for name in os.listdir(store):
+            if name.startswith(RUNS_FILE + ".") and name.endswith(".tmp"):
+                os.remove(os.path.join(store, name))
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.writelines(lines[-RUNS_KEEP:])
+        os.replace(tmp, path)
+
+
+def _git_line(root: str, *args: str) -> Optional[str]:
+    code, out = _git(root, *args)
+    return out.strip() if code == 0 and out.strip() else None
+
+
+def _decide_trees(plan: Plan, checks: Dict[str, dict], root: str, store: Optional[str], no_skip: bool,
+                  current_chrome: Optional[str], trees: Optional[Dict[str, str]], problem: str) -> Dict[str, object]:
+    """検査ごとに、同じ木で前に通った結果を使えるかを先に決める。流す検査が要る組み立てと依存の入れ直しは使い回さない。"""
+    import check_cache
+    found = {}
+    for check_id in plan.order:
+        unit = check_cache.tree_unit(checks[check_id], trees, problem, plan.merge_base, current_chrome)
+        found[check_id] = check_cache.decide(root, store, unit, no_skip, checks[check_id]["commands"])
+    installers = [c for c in plan.order if checks[c].get("installs_deps")]
+    todo = [c for c in plan.order if not found[c].skip]
+    while todo:
+        check_id = todo.pop(0)
+        needs = [(checks[check_id].get("requires"), "組み立てた物")]
+        needs += [(c, "入れ直した依存（node_modules）") for c in installers if checks[check_id].get("uses_deps")]
+        for need, what in needs:
+            if need in found and found[need].skip:
+                old = found[need]
+                found[need] = check_cache.Decision(old.unit, old.digest, old.manifest, False,
+                                                   f"{check_id} が{what}を使うので、前の結果を使わずに流す")
+                todo.append(need)
+    return found
+
+
+def run_plan(plan: Plan, table: dict, root: str = ROOT, current_chrome: Optional[str] = None, no_skip: bool = False,
+             store: Optional[str] = None) -> int:
+    """選んだ検査を順に回し、最初の失敗で止める。同じ入力で通った検査は前の結果を使い、回した記録を残す（決定 E2・AH）。"""
+    _tools_on_path()
+    import check_cache
+    store = check_cache.store_dir(root) if store == FROM_GIT else store
+    started, clock = _now(), time.monotonic()
+    checks = {c["id"]: c for c in table["checks"]}
+    base = plan.base or table.get("base_default", "")
+    trees, problem = check_cache.tree_state(root)
+    tree_decisions = _decide_trees(plan, checks, root, store, no_skip, current_chrome, trees, problem)
+    rows: List[Tuple[str, str]] = []
+    done: List[dict] = []
+    code = 0
+    for check_id in plan.order:
+        check = checks[check_id]
+        print(f"\n=== {check_id} {check['label']} ===", flush=True)
+        begin = time.monotonic()
+        decision = tree_decisions[check_id]
+        if check_id in check_cache.UNIT_FLAG and not decision.skip:
+            decisions: List[object] = []
+            code, note = check_cache.run_units(root, check_id, lambda extra, c=check: _run_commands(c, root, base, extra), no_skip,
+                                               store=store,
+                                               commands=check["commands"], out=decisions)
+            skipped = [d for d in decisions if getattr(d, "skip", False)]
+            result = "reused" if decisions and len(skipped) == len(decisions) else ("partly" if skipped else "ran")
+            hit = None
+            if code == 0 and store is not None:
+                check_cache.record_tree(root, check, decision, store, plan.merge_base, current_chrome)
+        else:
+            code, note = check_cache.run_tree(root, check, decision, lambda c=check: _run_commands(c, root, base), store,
+                                              plan.merge_base, current_chrome)
+            result = "reused" if decision.skip else "ran"
+            hit = decision.hit if decision.skip else None
+        done.append({"check": check_id, "result": "failed" if code else result, "seconds": round(time.monotonic() - begin, 1),
+                     "from": hit})
+        rows.append((check_id, note))
+        if code != 0:
+            break
+    passed = {d["check"] for d in done if d["result"] != "failed"}
+    chrome_checks = {c["id"] for c in table["checks"] if c.get("uses_chrome")}
+    if code == 0 and current_chrome and chrome_checks and chrome_checks <= passed:
+        try:
+            record_chrome(current_chrome)
+        except OSError as exc:
+            print(f"Chrome の版の控えを書けなかった（次回も Chrome を使う検査を回す）: {exc}", flush=True)
+    entry = {"scheme": RUNS_SCHEME, "started": started, "finished": _now(), "seconds": round(time.monotonic() - clock, 1),
+             "root": os.path.abspath(root), "head": _git_line(root, "rev-parse", "HEAD"), "trees": trees,
+             "base": plan.base, "merge_base": plan.merge_base, "stage": plan.stage, "files": len(plan.files), "turn": bool(os.environ.get(TURN_MARK)),
+             "forced_all": plan.forced_all, "exit_code": code,
+             "ran": [d["check"] for d in done if d["result"] != "reused"],
+             "reused": [d["check"] for d in done if d["result"] == "reused"],
+             "not_reached": [c for c in plan.order if c not in {d["check"] for d in done}],
+             "deferred": list(plan.deferred), "checks": done}
+    problem = append_run(store, entry) if store is not None else None
+    if problem:
+        print(f"回した記録を書けなかった: {problem}", flush=True)
+    if code != 0:
+        print(f"\n失敗: {done[-1]['check']}（終了コード {code}）\n\n" + format_summary(rows, table), flush=True)
+        return code or 1
+    print("\n" + format_summary(rows, table) + "\n選んだ検査はすべて通った（前の結果を使った検査は、前に通ったときと入力が同じもの）", flush=True)
+    return 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """入口。plan は一覧だけ、run は一覧を出してから回す。"""
+    table = load_table()
+    parser = argparse.ArgumentParser(prog="check_plan.py", description="差分から回す検査を選ぶ")
+    parser.add_argument("command", choices=["plan", "run"])
+    parser.add_argument("--base", default=table["base_default"], help="差分の基点（merge-base を取る相手）")
+    parser.add_argument("--all", action="store_true", help="判定せずすべて回す")
+    parser.add_argument("--stage", choices=["check", "pr"], default="pr",
+                        help="check は変異（PR の前だけの検査）を外す。既定は pr（外さない）")
+    parser.add_argument("--no-skip", action="store_true", help="前に通った結果を使わずに全部流す（通れば控えは書く）")
+    args = parser.parse_args(argv)
+    current = chrome_version()
+    plan = build_plan(ROOT, table, args.base, args.all, chrome_reason(current, recorded_chrome()), args.stage)
+    print(format_plan(plan, table), flush=True)
+    if args.command == "plan":
+        return 0
+    return run_plan(plan, table, ROOT, current, args.no_skip, FROM_GIT)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

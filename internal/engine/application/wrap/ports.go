@@ -1,0 +1,62 @@
+//declscope:core
+
+package wrap
+
+import (
+	"context"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+)
+
+// WHY: Prepare・MergeInto は済んでいれば何もしない。そうでないと、起こし直しで同じ操作を重ねる
+type WorktreePort interface {
+	Prepare(ctx context.Context, cwd, branch string, from ...string) error
+	Where(cwd, branch string) (string, error)
+	Head(cwd string) (string, error)
+	Contains(cwd, rev string) bool
+	Rev(cwd, ref string) (string, error)
+	Ahead(ctx context.Context, cwd, start string, exclude ...string) ([]string, error)
+	CommitsSince(ctx context.Context, cwd, start string, exclude ...string) ([]string, error)
+	TakenIn(ctx context.Context, cwd, start string) ([]string, error)
+	KeepStart(cwd, name, rev string) (string, error)
+	ChangedSince(cwd, start string) ([]string, error)
+	MergeInto(ctx context.Context, cwd, from string, message ...string) (conflicts []string, err error)
+	MergeApart(ctx context.Context, cwd, from, message string) (conflicts []string, err error)
+	MergedTree(ctx context.Context, cwd, a, b string) (string, error)
+	Exists(cwd, path string) bool
+	FreeSpace(ctx context.Context, dir string) (int64, error)
+	Committed(cwd, path string) bool
+	Fetched(ctx context.Context, cwd, branch string) (head string, err error)
+	Tree(cwd string) (string, error)
+	// WHY: 手元と origin のブランチの有無。Rev は取った追跡の参照しか見ず、origin には直に聞く
+	Taken(ctx context.Context, cwd, branch string) (local, remote bool, err error)
+}
+
+// WHY: Publish は PR があれば作らない。作ると、起こし直しで PR が2本になる
+type PublishPort interface {
+	Pull(ctx context.Context, branch string) (number int, state, head string, err error)
+	Publish(ctx context.Context, branch, title, body string, existingOnly bool) (number int, err error)
+	CI(ctx context.Context, sha string) (shape.CIState, error)
+	FailedLog(ctx context.Context, job int64) (string, error)
+	Rerun(ctx context.Context, run int64) error
+}
+
+// WHY: Guard と Lint は commit の中身を新しく展開して回す。作業の場所で回すと直す前を確かめられない
+type CheckPort interface {
+	Plan(ctx context.Context, cwd string) (checks []string, fullRunReason string, err error)
+	Run(ctx context.Context, cwd, check string) (passed bool, took domain.Span, err error)
+	Guard(ctx context.Context, commit, over string, g result.Guard) (passed bool, err error)
+	Lint(ctx context.Context, commit, over string, l result.Lint) (passed bool, err error)
+}
+
+// WHY: エージェントは包みと同じ子プロセスの組で起こす。別の組だと、組を止めても残る
+type AgentPort interface {
+	Run(ctx context.Context, model, seat, cwd, brief string) (string, domain.Usage, error)
+}
+
+// WHY: 一時のファイルに書いてから名前を替える。直に書くと、途中で落ちたとき書きかけが残る
+type OutcomePort interface {
+	Write(path string, o shape.Outcome) error
+}

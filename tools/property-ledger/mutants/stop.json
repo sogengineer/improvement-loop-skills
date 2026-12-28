@@ -1,0 +1,52 @@
+{
+  "mutants": [
+    {
+      "id": "P-STOP-01",
+      "file": "internal/engine/interface/enginecli/status.go",
+      "find": "oslock.Held(oslock.RunnerLock(s.Loop))",
+      "replace": "!oslock.Held(oslock.RunnerLock(s.Loop))"
+    },
+    {
+      "id": "P-STOP-02",
+      "file": "internal/runner/application/runner_engine.go",
+      "find": "follow.Over && !runnerAnyOpen(rec)",
+      "replace": "follow.Over"
+    },
+    {
+      "id": "P-STOP-03",
+      "file": "internal/runner/application/runner.go",
+      "find": "case rec.Halted() && !runnerAnyOpen(rec):",
+      "replace": "case rec.Halted() && !runnerAnyOpen(rec) && false:"
+    },
+    {
+      "id": "P-STOP-04",
+      "file": "internal/record/domain/lane.go",
+      "find": "next.tries, next.total, next.rescheduled, next.ranFor, next.tokens, next.waited = nil, 0, 0, 0, 0, 0",
+      "replace": "next.total, next.rescheduled, next.ranFor, next.tokens, next.waited = 0, 0, 0, 0, 0"
+    },
+    {
+      "id": "P-STOP-06",
+      "file": "internal/runner/application/runner.go",
+      "find": "\tr.notify(e)\n",
+      "replace": "\t_ = e\n"
+    },
+    {
+      "id": "P-STOP-08",
+      "file": "internal/runner/application/runner_engine.go",
+      "find": "\t\tif err := r.ports.Notice.Notify(t); err != nil {",
+      "replace": "\t\t_ = r.ports.Notice.Notify(t)\n\t\tif err := r.ports.Notice.Notify(t); err != nil {"
+    },
+    {
+      "id": "P-STOP-12",
+      "file": "internal/runner/application/runner.go",
+      "find": "if end, ended := child.Ended(); ended {\n\t\treturn r.engineFinish(",
+      "replace": "if end, ended := child.Ended(); ended && !lane.LeaseExpired(r.ports.Clock.Now()) {\n\t\treturn r.engineFinish("
+    },
+    {
+      "id": "P-STOP-24",
+      "file": "internal/runner/application/runner.go",
+      "find": "\tif lane.LeaseExpired(r.ports.Clock.Now()) {",
+      "replace": "\tif false {"
+    }
+  ]
+}

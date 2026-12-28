@@ -1,0 +1,4 @@
+.lb-flow {
+  --xy-edge-strok: var(--color-border);
+  --xy-edge-stroke-default: var(--color-border);
+}

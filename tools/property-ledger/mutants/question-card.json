@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "P-QCARD-01",
+      "file": "internal/engine/application/reply/plain.go",
+      "find": "add(\"記号\", token)",
+      "replace": "_ = token"
+    },
+    {
+      "id": "P-QCARD-01",
+      "file": "internal/engine/application/reply/question.go",
+      "find": "[]string{\"title\", \"premise\", \"why\"}",
+      "replace": "[]string{\"premise\", \"why\"}"
+    },
+    {
+      "id": "P-QCARD-02",
+      "file": "internal/engine/application/reply/question.go",
+      "find": "\t\trequired(\"recommended\", prose(shortMax)),\n\t\trequired(\"why\", prose(questionWhyMax)))",
+      "replace": "\t\trequired(\"recommended\", prose(shortMax)))"
+    }
+  ]
+}

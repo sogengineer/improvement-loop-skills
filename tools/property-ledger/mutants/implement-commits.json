@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "P-START-01",
+      "file": "internal/engine/application/wrap/run.go",
+      "find": "CommitsSince(ctx, w.o.Cwd, w.since, w.from...)",
+      "replace": "CommitsSince(ctx, w.o.Cwd, w.start, w.from...)"
+    },
+    {
+      "id": "P-START-01",
+      "file": "internal/engine/application/wrap/run.go",
+      "find": "(e.Decision() == domain.GatePass || e.Decision() == domain.GateBack)",
+      "replace": "e.Decision() == domain.GatePass"
+    },
+    {
+      "id": "P-START-02",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "case f.commits == 0 && !fixing:",
+      "replace": "case f.commits == 0 && (!fixing || len(f.files) == 0):"
+    },
+    {
+      "id": "P-START-02",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "fixing := t.Fix() != \"\" || progress.IsMainID",
+      "replace": "fixing := t.Fix() == domain.StepCheck || progress.IsMainID"
+    },
+    {
+      "id": "P-START-03",
+      "file": "internal/engine/application/wrap/run.go",
+      "find": "return slices.Contains(taken, c) })",
+      "replace": "return false && slices.Contains(taken, c) })"
+    },
+    {
+      "id": "P-START-03",
+      "file": "internal/engine/application/wrap/run.go",
+      "find": "\tother, declared := w.since, w.o.Slice",
+      "replace": "\tother, declared := w.start, w.o.Slice"
+    }
+  ]
+}

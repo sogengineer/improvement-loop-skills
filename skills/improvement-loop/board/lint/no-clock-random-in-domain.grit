@@ -1,0 +1,48 @@
+language js
+
+pattern ambient_name() { r"(?:Date|Math|performance|crypto|getRandomValues|randomUUID|DateTimeFormat|constructor)" }
+
+pattern type_position() {
+  or {
+    TsReferenceType(),
+    TsTypeofType()
+  }
+}
+
+or {
+  JsReferenceIdentifier() as $hit where {
+    $hit <: `Date`,
+    not $hit <: within type_position(),
+    not $hit <: within JsStaticMemberExpression(object=`Date`, member=r"(?:UTC|parse)"),
+    not and { $hit <: within JsNewExpression(callee=`Date`, arguments=$args), not $hit <: within $args }
+  },
+  JsNewExpression(callee=`Date`) as $hit where {
+    or { $hit <: r"new\s+Date", $hit <: JsNewExpression(arguments=r"\(\s*(?:\.\.\.[\s\S]*)?\)") }
+  },
+  JsReferenceIdentifier() as $hit where {
+    $hit <: `Math`,
+    not $hit <: within type_position(),
+    not $hit <: within JsStaticMemberExpression(object=`Math`, member=not `random`)
+  },
+  JsReferenceIdentifier() as $hit where {
+    $hit <: r"(?:performance|crypto|getRandomValues|randomUUID|DateTimeFormat|constructor)",
+    not $hit <: within type_position()
+  },
+  JsStaticMemberExpression(member=$member) as $hit where { $member <: ambient_name() },
+  or {
+    JsStringLiteralExpression(),
+    JsTemplateExpression()
+  } as $hit where {
+    $hit <: r"[\"'`](?:Date|Math|performance|crypto|getRandomValues|randomUUID|DateTimeFormat|constructor)[\"'`]"
+  },
+  or {
+    JsObjectBindingPatternShorthandProperty(),
+    JsObjectBindingPatternProperty(),
+    JsObjectAssignmentPatternShorthandProperty(),
+    JsObjectAssignmentPatternProperty()
+  } as $hit where {
+    $hit <: r"[\"'`]?(?:Date|Math|performance|crypto|getRandomValues|randomUUID|DateTimeFormat|constructor)\b[\s\S]*"
+  }
+} where {
+  register_diagnostic(span=$hit, message="domain・contract・application は今の時刻と乱数を自分で読まない（FL4。同じ board.json と同じ時刻なら同じ画面にするため）。Date.now()・引数の無い new Date()・Math.random()・performance・crypto・Intl.DateTimeFormat を書かず、時計の口（application/ports/clock.port.ts）から受けた値を引数で渡す", severity="error")
+}

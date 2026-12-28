@@ -1,0 +1,114 @@
+{
+  "properties": [
+    {
+      "id": "P-SOF-01",
+      "claim": "第二意見の別系統の CLI が使用量の上限に当たると、ループ全体を待たせず、同じ実行の第二意見を代わりの席（既定 fable）で起こし直し、1周として記録する",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSof01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/engine/engine.go"
+      ],
+      "origin": "別系統の CLI の上限をアカウント全体の上限として扱い、別のアカウントの Claude の担当までループ全体を待たせていた"
+    },
+    {
+      "id": "P-SOF-02",
+      "claim": "代わりの席も使用量の上限に当たったら、もう一度代えずにループ全体を待たせ、明けたら別系統の CLI から起こし直す",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSof02",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/engine/engine.go"
+      ],
+      "origin": "代わりの席の上限にも代わりを渡すと、同じアカウントの上限の間に代わりの席を起こし続ける"
+    },
+    {
+      "id": "P-SOF-03",
+      "claim": "代わりの席の設定が空なら、別系統の CLI の上限でも代えずに待つ",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/settings/ledger_property_test.go::TestLedgerPSof03",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/settings/settings.go"
+      ],
+      "origin": "空の設定を書かないときと同じに読むと、代えたくない人の第二意見まで別のモデルに代わる"
+    },
+    {
+      "id": "P-SOF-04",
+      "claim": "代えたことが、記録の出来事（席・別系統の CLI）と実行の記録、突き合わせと PR の本文の依頼文の断り（独立性は同モデル別セッション）に出る",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSof04",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/engine/brief_inputs.go"
+      ],
+      "origin": "代えたことが画面と PR に出ないと、別系統の第二意見でないことを人が見落とす"
+    },
+    {
+      "id": "P-SOF-05",
+      "claim": "代わりの席を渡すのは、第二意見の担当が別系統の CLI の席で動いている上限だけで、渡したときだけ状態表はループ全体を待たせず準備へ戻す",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSof05",
+      "min_cases": 200,
+      "guards": [
+        "internal/engine/application/engine/engine.go"
+      ],
+      "origin": "代わりの席の印を原因を調べる担当やほかの段の上限にも当てると、同じアカウントの上限でループ全体が待たない"
+    },
+    {
+      "id": "P-SOF-06",
+      "claim": "代わりの席の返答の受け方は起こし方に合う。ランナーが stream-json で起こす claude は返答をファイルに書かせ、標準出力を返答にするのは stream-json で起こさないときだけ。--model・--effort は重ねず、ランナーが起こす claude には席のモデルと effort medium が付く",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/agent/ledger_property_test.go::TestLedgerPSof06",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/agent/agent.go"
+      ],
+      "origin": "設定の例のとおり by-role に claude のコマンドを書くと、標準出力（stream-json）を返答にして、正しい返答も loop-result のブロックが無いと断っていた"
+    },
+    {
+      "id": "P-SOF-08",
+      "claim": "代わりの席は、第二意見と同じ CLI のときだけ断る。env・nice・timeout などの前置き（長い形・離した形・= の形の引数、env -S）と実行ファイルの場所に左右されず、分からない前置きの引数なら代えずに待つ",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/settings/ledger_property_test.go::TestLedgerPSof08",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/settings/settings.go"
+      ],
+      "origin": "先頭の語だけで同じ CLI かを決め、env codex exec を codex と別の CLI とみなして代えていた"
+    },
+    {
+      "id": "P-SOF-11",
+      "claim": "突き合わせの依頼文の断りは、その突き合わせが読む周のうち、今の周・このテーマで周ごとの最後の実行が代わりの席で実際に起きた（第二意見の役の起動で、起こせなかった・返答が先にあった・原因を調べる担当でない）周だけを挙げる",
+      "kind": "core",
+      "test": "internal/engine/application/engine/ledger_property_test.go::TestLedgerPSof11",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/engine/brief_inputs.go"
+      ],
+      "origin": "前の周の代えが次の周の突き合わせの独立性の指示に混ざり、代える前（起動の前）にも代えたと出ていた"
+    },
+    {
+      "id": "T-SOF-06",
+      "claim": "席ごとの上限がいつか明ければ、第二意見はいつか記録される",
+      "kind": "tla",
+      "test": "internal/runner/spec/Runner.cfg::EndsOrTells",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/spec/Runner.tla"
+      ],
+      "origin": "別系統の CLI の上限でループ全体を待たせ、代わりの席を使う枝が仕様に無かった"
+    },
+    {
+      "id": "P-SOF-19",
+      "claim": "ループ全体が待っている間は、待ちに入る前に決めた起動も、待ちの間に代えた単位も起こさない",
+      "kind": "core",
+      "test": "internal/runner/application/ledger_world_property_test.go::TestLedgerPSof19",
+      "min_cases": 1,
+      "guards": [
+        "internal/runner/application/runner_engine.go"
+      ],
+      "origin": "ループ全体の待ちの間に起こさないことを止める不変条件が無く、待ちの間に代えた単位を準備へ戻すモデルが実装と違っていた"
+    }
+  ]
+}

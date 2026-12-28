@@ -1,0 +1,6 @@
+{
+  // scripts は Node（22.18 以上）が型を取り除いて直に走らせる。相対 import は .ts まで書く。
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": ["node"], "allowImportingTsExtensions": true, "paths": {} },
+  "include": ["scripts"]
+}

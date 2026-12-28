@@ -1,0 +1,43 @@
+:root {
+  --board-light: var(--color-icon-info);
+}
+
+.lb-mark-icon {
+  display: inline-flex;
+  margin-block-start: var(--spacing-0-5);
+}
+
+.lb-mark-icon[data-tone="done"] {
+  color: var(--color-icon-gray);
+}
+
+.lb-mark-icon[data-tone="now"] {
+  color: var(--color-icon-info);
+}
+
+.lb-mark-icon[data-tone="ask"] {
+  color: var(--color-icon-warning);
+}
+
+.lb-mark-icon[data-tone="stopped"] {
+  color: var(--color-icon-error);
+}
+
+.lb-mark-icon[data-tone="mute"] {
+  color: var(--color-icon-secondary);
+}
+
+.lb-attention,
+.lb-elsewhere {
+  background: var(--color-warning-muted);
+}
+
+.lb-screen .lb-answer {
+  border-color: var(--color-icon-warning);
+}
+
+.lb-screen .lb-danger {
+  border: var(--board-line-width) solid currentColor;
+  background: var(--board-surface);
+  color: var(--color-icon-error);
+}

@@ -1,0 +1,64 @@
+{
+  "mutants": [
+    {
+      "id": "P-SLICE-08",
+      "file": "internal/record/domain/lane.go",
+      "find": "next, err := l.move(e, Pending, Escalated)",
+      "replace": "next, err := l.move(e, Pending, UpForReschedule)"
+    },
+    {
+      "id": "P-SLICE-08",
+      "file": "internal/record/domain/lane.go",
+      "find": "next.tries, next.total, next.rescheduled, next.ranFor, next.tokens, next.waited = nil, 0, 0, 0, 0, 0",
+      "replace": "next.total, next.rescheduled, next.ranFor, next.tokens, next.waited = 0, 0, 0, 0, 0"
+    },
+    {
+      "id": "P-SLICE-09",
+      "file": "internal/engine/domain/step/next.go",
+      "find": "waiting = waiting || st.state != StateClosed",
+      "replace": "waiting = waiting || st.state == StateReady"
+    },
+    {
+      "id": "P-SLICE-07",
+      "file": "internal/record/domain/lane.go",
+      "find": "l.state, l.asked = AwaitingAnswer, step",
+      "replace": "l.state, l.asked, l.tries = AwaitingAnswer, step, map[StepID]int{step: l.tries[step] + 1}"
+    },
+    {
+      "id": "P-SLICE-10",
+      "file": "internal/engine/application/engine/brief.go",
+      "find": "if len(in.Conflicts) > 0 {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-SLICE-11",
+      "file": "internal/engine/application/engine/brief.go",
+      "find": "\t\t\tasked = i",
+      "replace": "\t\t\t_ = i"
+    },
+    {
+      "id": "P-SLICE-15",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "return d == file || strings.HasSuffix(d, \"/\") && strings.HasPrefix(file, d)",
+      "replace": "return d == file"
+    },
+    {
+      "id": "P-SLICE-15",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "strings.HasSuffix(d, \"/\") && strings.HasPrefix(file, d)",
+      "replace": "strings.HasSuffix(d, \"/\") && strings.HasPrefix(file, strings.TrimSuffix(d, \"/\"))"
+    },
+    {
+      "id": "P-SLICE-15",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": " || slices.ContainsFunc(b, func(y string) bool { return Covers(a, y) })",
+      "replace": ""
+    },
+    {
+      "id": "P-SLICE-16",
+      "file": "internal/engine/application/wrap/run.go",
+      "find": "!step.Covers(w.d.Declared(w.entries, w.o.Round, w.o.Theme, w.o.Slice), file)",
+      "replace": "!slices.Contains(w.d.Declared(w.entries, w.o.Round, w.o.Theme, w.o.Slice), file)"
+    }
+  ]
+}

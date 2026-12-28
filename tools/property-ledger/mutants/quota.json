@@ -1,0 +1,10 @@
+{
+  "mutants": [
+    {
+      "id": "P-QUOTA-01",
+      "file": "internal/engine/domain/step/judge.go",
+      "find": "if f.adoptCap > 0 && len(themes) > f.adoptCap {",
+      "replace": "if f.adoptCap > 0 && len(f.requests) > f.adoptCap {"
+    }
+  ]
+}

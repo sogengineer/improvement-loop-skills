@@ -1,0 +1,9 @@
+# 2026/12/19 20:11:07.669716 [TestALaunchThatIsNotClaudeKeepsItsWordsUnchanged] [rapid] draw command: "codex exec --sandbox read-only"
+# 2026/12/19 20:11:07.669729 [TestALaunchThatIsNotClaudeKeepsItsWordsUnchanged] [rapid] draw seat: "main"
+# 2026/12/19 20:11:07.669730 [TestALaunchThatIsNotClaudeKeepsItsWordsUnchanged] claude でない起動の語が変わった: ["codex" "exec" "--sandbox" "read-only" "--output-format" "stream-json" "--verbose"]（起動の文 "codex exec --sandbox read-only"）
+# 
+v0.4.8#6534021546635979266
+0x0
+0x0
+0x0
+0x0

@@ -1,0 +1,10 @@
+# 2026/12/21 14:45:49.019699 [TestLedgerPStart02] [rapid] draw back: "check"
+# 2026/12/21 14:45:49.019706 [TestLedgerPStart02] [rapid] draw commits: 0
+# 2026/12/21 14:45:49.019717 [TestLedgerPStart02] "check" で戻された後の実装・コミット 0 件で redo（欲しいのは pass）
+# 
+v0.4.8#8374320791795837340
+0x0
+0x1
+0x0
+0x0
+0x0

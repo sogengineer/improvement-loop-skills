@@ -1,0 +1,18 @@
+#!/bin/sh
+# フックの薄い包み。版つきの置き場に入れた loopctl を探して `loopctl hook <名前>` に替える。
+# 使い方: loopctl-hook <フックの名前>（標準入力はそのまま loopctl に渡る）
+# 置き場: ${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}/<plugin.json の version>/loopctl
+# 入れるのは loopctl-setup（ソースから組むなら bin/install）。実行ファイルが無いときは、判定できないことを標準エラーに出して終わる。
+# 終わりの番号は既定で 1（フックの失敗として画面に出るが、道具は止めない）。LOOP_HOOK_STRICT=1 なら 2（道具を断る）。
+root=${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" | head -n 1)
+home=${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}
+bin="$home/$version/loopctl"
+if [ -z "$version" ] || [ ! -x "$bin" ]; then
+	echo "improvement-loop-guards: loopctl（版 ${version:-不明}）が $bin に無く、フックを判定できない。brew で入れたなら brew upgrade improvement-loop の後に loopctl-setup、ソースから組むなら $root/bin/install を流す" >&2
+	if [ "${LOOP_HOOK_STRICT:-0}" = 1 ]; then
+		exit 2
+	fi
+	exit 1
+fi
+exec "$bin" hook "$@"

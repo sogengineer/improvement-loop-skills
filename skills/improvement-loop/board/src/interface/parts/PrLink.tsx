@@ -1,0 +1,35 @@
+import { Link } from "@astryxdesign/core/Link";
+import type { ReactNode } from "react";
+import { fullPrName, prName, UI } from "@/interface/copy/ui-labels";
+
+/** PR の番号。URL があれば新しいタブのリンクにする（外へ出るアイコンは Link が付ける） */
+export function PrLink({
+  number,
+  url,
+  full = false,
+}: {
+  readonly number: number | null;
+  readonly url: string | null;
+  readonly full?: boolean;
+}): ReactNode {
+  const words = full ? fullPrName(number) : prName(number);
+  return (
+    <span className="lb-pr">
+      {url === null ? (
+        words
+      ) : (
+        <Link
+          href={url}
+          label={UI.openPr}
+          newTabLabel={UI.newTab}
+          isExternalLink
+          type="inherit"
+          color="inherit"
+          hasUnderline
+        >
+          {words}
+        </Link>
+      )}
+    </span>
+  );
+}

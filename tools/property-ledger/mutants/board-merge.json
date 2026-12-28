@@ -1,0 +1,88 @@
+{
+  "mutants": [
+    {
+      "id": "P-BRD-01",
+      "file": "internal/board/domain/pulls/judge.go",
+      "find": "\tcase f.draft:\n\t\treturn ResultDraft\n",
+      "replace": ""
+    },
+    {
+      "id": "P-BRD-02",
+      "file": "internal/board/domain/pulls/approval.go",
+      "find": "return last, found",
+      "replace": "return last, found || true"
+    },
+    {
+      "id": "P-BRD-03",
+      "file": "internal/board/application/pullflow/merge.go",
+      "find": "if !f.Confirm(ctx, count) {",
+      "replace": "if !f.Confirm(ctx, count) && false {"
+    },
+    {
+      "id": "P-BRD-04",
+      "file": "internal/board/domain/pulls/approval.go",
+      "find": "if base == \"\" || a.mark.Base() != base {",
+      "replace": "if base == \"\" {"
+    },
+    {
+      "id": "P-BRD-05",
+      "file": "internal/board/domain/pulls/approval.go",
+      "find": "a.mark.Patch() != \"\" && patch() == a.mark.Patch()",
+      "replace": "patch() == a.mark.Patch()"
+    },
+    {
+      "id": "P-BRD-05",
+      "file": "internal/board/domain/pulls/approval.go",
+      "find": "last, found = Approval{}, false\n\t\t}",
+      "replace": "}"
+    },
+    {
+      "id": "P-BRD-06",
+      "file": "internal/board/domain/pulls/judge.go",
+      "find": "\tcase !f.direct:\n\t\treturn ResultQueue\n",
+      "replace": ""
+    },
+    {
+      "id": "P-BRD-06",
+      "file": "internal/board/application/pullflow/facts.go",
+      "find": "\t\t\tDirect(!pull.Queue).WithApproval(needed, approved)",
+      "replace": "\t\t\tDirect(true).WithApproval(needed, approved)"
+    },
+    {
+      "id": "P-BRD-07",
+      "file": "internal/board/application/pullflow/merge.go",
+      "find": "case sent != nil && !errors.Is(sent, ErrRefused):",
+      "replace": "case sent != nil && !errors.Is(sent, ErrRefused) && false:"
+    },
+    {
+      "id": "P-BRD-08",
+      "file": "internal/board/application/pullflow/facts.go",
+      "find": "case f.needed(asked.Pulls) && slices.ContainsFunc(asked.Pulls, unapproved):",
+      "replace": "case f.needed(asked.Pulls) && slices.ContainsFunc(asked.Pulls, unapproved) && false:"
+    },
+    {
+      "id": "P-BRD-08",
+      "file": "internal/board/application/pullflow/act.go",
+      "find": "if slices.ContainsFunc(f.sending, stops) {",
+      "replace": "if slices.ContainsFunc(f.sending, stops) && false {"
+    },
+    {
+      "id": "P-BRD-08",
+      "file": "internal/board/application/pullflow/merge.go",
+      "find": "\tf.markSending(asked.Pulls)\n\tdefer f.markSending(nil)\n\tif got := f.recheck(asked); got != pulls.Pass {\n\t\treturn got, false\n\t}\n",
+      "replace": "\tif got := f.recheck(asked); got != pulls.Pass {\n\t\treturn got, false\n\t}\n\tf.markSending(asked.Pulls)\n\tdefer f.markSending(nil)\n"
+    },
+    {
+      "id": "P-BRD-09",
+      "file": "internal/board/application/pullflow/merge.go",
+      "find": "case state == pulls.StateMerged && pull.Base != one.Base:",
+      "replace": "case state == pulls.StateMerged && pull.Base != one.Base && false:"
+    },
+    {
+      "id": "P-BRD-10",
+      "file": "internal/board/application/pullflow/facts.go",
+      "find": "if ok && (asked == 0 || settled) {",
+      "replace": "if ok && (asked == 0 || settled && false) {"
+    }
+  ]
+}

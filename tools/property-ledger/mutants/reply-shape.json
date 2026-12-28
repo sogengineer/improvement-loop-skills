@@ -1,0 +1,10 @@
+{
+  "mutants": [
+    {
+      "id": "P-SKETCH-01",
+      "file": "internal/engine/application/reply/sketch.go",
+      "find": "return fmt.Sprintf(\"文字列（%d字まで）\", n.max)",
+      "replace": "return fmt.Sprint(\"文字列\")"
+    }
+  ]
+}

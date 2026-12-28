@@ -1,0 +1,315 @@
+{
+ "schema": 2,
+ "now": 1797898320000,
+ "loops": [
+  {
+   "key": "3f9a0c1be27d",
+   "name": "字の読み取りを良くする",
+   "repo": {
+    "id": "example/ouchi-app",
+    "name": "ouchi-app"
+   },
+   "project": {
+    "id": "おうちアプリ",
+    "name": "おうちアプリ"
+   },
+   "approve": "required",
+   "talks": true,
+   "view": {
+    "startedAt": 1797895500000,
+    "round": {
+     "number": 1,
+     "phase": "themes",
+     "since": null
+    },
+    "runner": {
+     "state": "limited",
+     "running": 0,
+     "signalAt": 1797898200000,
+     "resumeAt": 1797915600000,
+     "why": null,
+     "canHalt": false,
+     "canResume": false
+    },
+    "turns": 0,
+    "roundTurns": [],
+    "steps": [
+     {
+      "id": "intake",
+      "name": "受け付け",
+      "minutes": null
+     },
+     {
+      "id": "design",
+      "name": "設計",
+      "minutes": 9
+     },
+     {
+      "id": "implement",
+      "name": "実装",
+      "minutes": 6
+     },
+     {
+      "id": "check",
+      "name": "検査",
+      "minutes": 5
+     },
+     {
+      "id": "review",
+      "name": "レビュー",
+      "minutes": 4
+     },
+     {
+      "id": "accept",
+      "name": "受け入れの確かめ",
+      "minutes": 3
+     },
+     {
+      "id": "publish",
+      "name": "PR の公開",
+      "minutes": 8
+     },
+     {
+      "id": "retro",
+      "name": "ふり返り",
+      "minutes": null
+     }
+    ],
+    "figures": {
+     "adopted": 8,
+     "prs": 1,
+     "untouched": 1,
+     "medianMinutes": null,
+     "tokens": [],
+     "asks": 0,
+     "answerMinutes": 0,
+     "restarts": 0,
+     "reschedules": 0
+    },
+    "themes": [
+     {
+      "lane": "r1/字の読み取りが落ちた枚でも日付と合計の金額を見逃さない",
+      "title": "字の読み取りが落ちた枚でも日付と合計の金額を見逃さない",
+      "step": "publish",
+      "state": "awaiting_merge",
+      "since": 1797897300000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": null,
+      "turns": [],
+      "received": null,
+      "prs": [
+       {
+        "number": 226,
+        "url": "https://github.com/example/ouchi-app/pull/226",
+        "state": "draft",
+        "checks": "passed",
+        "order": 1,
+        "after": []
+       }
+      ],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": true,
+      "summary": "字の読み取りが失敗した枚があると、その1枚の金額が明細に残らず、抜けていることにも気づけないため。",
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/カテゴリーの名前の保存で明細の先読みを止めない",
+      "title": "カテゴリーの名前の保存で明細の先読みを止めない",
+      "step": "publish",
+      "state": "rescheduled",
+      "since": 1797897780000,
+      "lap": 1,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797916080000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": true,
+      "summary": null,
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/オフラインの読み取りの間も利用者の「やめる」ですぐ止める",
+      "title": "オフラインの読み取りの間も利用者の「やめる」ですぐ止める",
+      "step": "implement",
+      "state": "rescheduled",
+      "since": 1797897840000,
+      "lap": 1,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797917160000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": "読み取りの間は「やめる」が効かず、利用者が最長15秒待たされるため。",
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 3
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/リファクタリング: 切り出しの計算を純粋な関数に出して試験する",
+      "title": "リファクタリング: 切り出しの計算を純粋な関数に出して試験する",
+      "step": "implement",
+      "state": "rescheduled",
+      "since": 1797897600000,
+      "lap": 1,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797917160000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": true,
+      "summary": "切り出しの計算が画面の部品に混じっていて、試験で守れないため。",
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 3
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/一時停止・再開をまたいだ古い返事を今の明細として入れない",
+      "title": "一時停止・再開をまたいだ古い返事を今の明細として入れない",
+      "step": "review",
+      "state": "rescheduled",
+      "since": 1797897900000,
+      "lap": 2,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797916500000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": null,
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/買い忘れを知らせる窓を AI の返事の作成中に重ねない",
+      "title": "買い忘れを知らせる窓を AI の返事の作成中に重ねない",
+      "step": "check",
+      "state": "rescheduled",
+      "since": 1797897960000,
+      "lap": 1,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797916800000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": null,
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/為替の値の問い合わせの待ちを3秒の枠の中で見切る",
+      "title": "為替の値の問い合わせの待ちを3秒の枠の中で見切る",
+      "step": "design",
+      "state": "rescheduled",
+      "since": 1797897360000,
+      "lap": 1,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797917700000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": "為替の値が返らないと、前の日の値から戻れなくなるため。",
+      "started": true,
+      "slices": null,
+      "steers": 0
+     },
+     {
+      "lane": "r1/運用の計測: 読み取れなかった画像と応答の速さの日ごとの件数",
+      "title": "運用の計測: 読み取れなかった画像と応答の速さの日ごとの件数",
+      "step": "design",
+      "state": "rescheduled",
+      "since": 1797897360000,
+      "lap": 1,
+      "wakeAt": 1797915600000,
+      "forecast": {
+       "at": 1797917700000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": null,
+      "started": true,
+      "slices": null,
+      "steers": 0
+     }
+    ],
+    "past": [],
+    "deferred": [
+     {
+      "title": "並べ替えが決まらない間、絞り込みを押しても一覧が前の並びのまま動かない",
+      "reconsider": "起きる端末・場面を、実機か利用の記録で1件でも確かめられたとき"
+     },
+     {
+      "title": "レシートを続けて撮った時や画面を閉じた時、途中の画像が残らず最後の1枚しか明細に入らない",
+      "reconsider": "採用枠に空きがあるとき、または画像が残らなかった回を観察かログで確かめられたとき"
+     }
+    ],
+    "queued": [],
+    "nextRound": false
+   }
+  }
+ ]
+}

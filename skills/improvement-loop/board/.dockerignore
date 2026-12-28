@@ -1,0 +1,11 @@
+# 許す一覧。組み立てに効く物だけを文脈に入れて小さく保つ（node_modules・dist・テスト・検査の道具は入れない）。
+# loopctl board が組み立て直しを決めるハッシュの対象と同じ一覧にする。ずれると古い画面が配られる。
+*
+!index.html
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vite.config.ts
+!src
+!scripts/emit-licenses.ts

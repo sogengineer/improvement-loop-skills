@@ -1,0 +1,1998 @@
+[
+ {
+  "name": "empty existing",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "ui values and merge on",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w/",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": true,
+   "discussion-issues": true,
+   "ui-paths-regex": "^src/.*\\.tsx$",
+   "ui-principles-file": "/w/main/.claude/ui.md"
+  },
+  "problems": [],
+  "settings": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "1",
+    "LOOP_ALLOW_ISSUES": "1",
+    "LOOP_UI_PATHS_REGEX": "^src/.*\\.tsx$",
+    "LOOP_UI_PRINCIPLES_FILE": "/w/main/.claude/ui.md"
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: env.LOOP_UI_PATHS_REGEX",
+   "足した: env.LOOP_UI_PRINCIPLES_FILE",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: env.LOOP_UI_PATHS_REGEX",
+   "書かなかった: env.LOOP_UI_PRINCIPLES_FILE",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "1"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "1"
+   ],
+   [
+    "LOOP_UI_PATHS_REGEX",
+    "^src/.*\\.tsx$"
+   ],
+   [
+    "LOOP_UI_PRINCIPLES_FILE",
+    "/w/main/.claude/ui.md"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "human keys stay and repo differs",
+  "existing": {
+   "permissions": {
+    "allow": [
+     "Bash(python3 -)"
+    ]
+   },
+   "env": {
+    "LOOP_REPO": "someone/else",
+    "KEEP": "1"
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "permissions": {
+    "allow": [
+     "Bash(python3 -)"
+    ],
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   },
+   "env": {
+    "LOOP_REPO": "someone/else",
+    "KEEP": "1",
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   },
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_REPO（今は 'someone/else'、設定からは 'o/r'。上書きしない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_REPO（今は 'someone/else'、設定からは 'o/r'。上書きしない）"
+  ],
+  "blockers": [
+   "直す: env.LOOP_REPO を 'o/r' にする（今は 'someone/else'。広い・違う範囲のまま回さない）"
+  ],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "plugin off by hand",
+  "existing": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": false
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": false
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills（今は False、設定からは True。上書きしない）"
+  ],
+  "unwritten": [
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills（今は False、設定からは True。上書きしない）"
+  ],
+  "blockers": [
+   "プラグインを入れない: enabledPlugins.improvement-loop-guards@improvement-loop-skills（今は False、設定からは True。上書きしない）"
+  ],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "plugin on already and env same",
+  "existing": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0"
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_ALLOW_ISSUES": "0"
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "同じ値があった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "同じ値があった: env.LOOP_REPO",
+   "同じ値があった: env.LOOP_ALLOW_MERGE"
+  ],
+  "unwritten": [
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "同じ値があった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "同じ値があった: env.LOOP_REPO",
+   "同じ値があった: env.LOOP_ALLOW_MERGE"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "wide allowed dirs",
+  "existing": {
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/*:/p"
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/*:/p",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   },
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOWED_DIRS（今は '/*:/p'、設定からは '/w/loop-*:/w/main'。上書きしない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOWED_DIRS（今は '/*:/p'、設定からは '/w/loop-*:/w/main'。上書きしない）"
+  ],
+  "blockers": [
+   "直す: env.LOOP_ALLOWED_DIRS を '/w/loop-*:/w/main' にする（今は '/*:/p'。広い・違う範囲のまま回さない）"
+  ],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "env is not an object",
+  "existing": {
+   "env": "text"
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "env": "text",
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOWED_DIRS（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_REPO（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_MERGE（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_ISSUES（env が物でないので触らない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOWED_DIRS（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_REPO（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_MERGE（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_ISSUES（env が物でないので触らない）"
+  ],
+  "blockers": [
+   "直す: env が物でない（今は 'text'）。env.LOOP_ALLOWED_DIRS を '/w/loop-*:/w/main' にする",
+   "直す: env が物でない（今は 'text'）。env.LOOP_REPO を 'o/r' にする",
+   "直す: env が物でない（今は 'text'）。env.LOOP_ALLOW_MERGE を '0' にする",
+   "直す: env が物でない（今は 'text'）。env.LOOP_ALLOW_ISSUES を '0' にする"
+  ],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "env is null",
+  "existing": {
+   "env": null
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "env": null,
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOWED_DIRS（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_REPO（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_MERGE（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_ISSUES（env が物でないので触らない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOWED_DIRS（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_REPO（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_MERGE（env が物でないので触らない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_ISSUES（env が物でないので触らない）"
+  ],
+  "blockers": [
+   "直す: env が物でない（今は None）。env.LOOP_ALLOWED_DIRS を '/w/loop-*:/w/main' にする",
+   "直す: env が物でない（今は None）。env.LOOP_REPO を 'o/r' にする",
+   "直す: env が物でない（今は None）。env.LOOP_ALLOW_MERGE を '0' にする",
+   "直す: env が物でない（今は None）。env.LOOP_ALLOW_ISSUES を '0' にする"
+  ],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "deny is not a list",
+  "existing": {
+   "permissions": {
+    "deny": "Read(.env)"
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "permissions": {
+    "deny": "Read(.env)"
+   },
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "食い違って足さなかった: permissions.deny: Read(.env)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(.env.*)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env.*)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.ssh/**)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.aws/**)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.config/gh/**)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --force *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push -f *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --delete *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --delete *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * main)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push *:main)（permissions.deny が並びでないので触らない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "食い違って足さなかった: permissions.deny: Read(.env)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(.env.*)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env.*)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.ssh/**)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.aws/**)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.config/gh/**)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --force *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push -f *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --delete *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --delete *)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * main)（permissions.deny が並びでないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push *:main)（permissions.deny が並びでないので触らない）"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "permissions is a list",
+  "existing": {
+   "permissions": [
+    "x"
+   ]
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "permissions": [
+    "x"
+   ],
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "食い違って足さなかった: permissions.deny: Read(.env)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(.env.*)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env.*)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.ssh/**)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.aws/**)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.config/gh/**)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --force *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push -f *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --delete *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --delete *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * main)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push *:main)（permissions が物でないので触らない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "食い違って足さなかった: permissions.deny: Read(.env)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(.env.*)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Edit(.env.*)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.ssh/**)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.aws/**)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Read(~/.config/gh/**)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --force *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --force *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push -f *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * -f *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push --delete *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * --delete *)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push * main)（permissions が物でないので触らない）",
+   "食い違って足さなかった: permissions.deny: Bash(git push *:main)（permissions が物でないので触らない）"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "type differs not overwritten",
+  "existing": {
+   "env": {
+    "LOOP_ALLOW_MERGE": 0,
+    "LOOP_ALLOW_ISSUES": false
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "env": {
+    "LOOP_ALLOW_MERGE": 0,
+    "LOOP_ALLOW_ISSUES": false,
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r"
+   },
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main)",
+     "Bash(git push *:main)"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main)",
+   "足した: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOW_MERGE（今は 0、設定からは '0'。上書きしない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_ISSUES（今は False、設定からは '0'。上書きしない）"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main)",
+   "書かなかった: permissions.deny: Bash(git push *:main)",
+   "食い違って足さなかった: env.LOOP_ALLOW_MERGE（今は 0、設定からは '0'。上書きしない）",
+   "食い違って足さなかった: env.LOOP_ALLOW_ISSUES（今は False、設定からは '0'。上書きしない）"
+  ],
+  "blockers": [
+   "直す: env.LOOP_ALLOW_MERGE を '0' にする（今は 0。広い・違う範囲のまま回さない）",
+   "直す: env.LOOP_ALLOW_ISSUES を '0' にする（今は False。広い・違う範囲のまま回さない）"
+  ],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main)",
+   "Bash(git push *:main)"
+  ]
+ },
+ {
+  "name": "deny partly there",
+  "existing": {
+   "permissions": {
+    "deny": [
+     "keep-me",
+     "Read(.env)",
+     "Bash(git push * develop)"
+    ]
+   }
+  },
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "develop",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "permissions": {
+    "deny": [
+     "keep-me",
+     "Read(.env)",
+     "Bash(git push * develop)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push *:develop)"
+    ]
+   },
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push *:develop)",
+   "同じ値があった: permissions.deny: Read(.env)",
+   "同じ値があった: permissions.deny: Bash(git push * develop)"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push *:develop)",
+   "同じ値があった: permissions.deny: Read(.env)",
+   "同じ値があった: permissions.deny: Bash(git push * develop)"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * develop)",
+   "Bash(git push *:develop)"
+  ]
+ },
+ {
+  "name": "not text prefix",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": false,
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "worktree-prefix は文字列にする: False"
+  ]
+ },
+ {
+  "name": "not text branch and repo",
+  "existing": {},
+  "values": {
+   "repo": true,
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": 123,
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "repo は文字列にする: True",
+   "main-branch は文字列にする: 123"
+  ]
+ },
+ {
+  "name": "empty worktrees dir",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "worktrees-dir が空（LOOP_ALLOWED_DIRS が全フォルダに広がるので書かない）"
+  ]
+ },
+ {
+  "name": "wildcard prefix",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "*",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "worktree-prefix は空でなく、/ と区切り・ワイルドカードの字（* ? [ ] :）を含まない名前にする: '*'"
+  ]
+ },
+ {
+  "name": "relative project dir",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "project-dir が絶対パスでない: 'main'"
+  ]
+ },
+ {
+  "name": "root worktrees dir",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "worktrees-dir が根（/）そのもの: '/'"
+  ]
+ },
+ {
+  "name": "dotdot",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/../x",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "project-dir に .. がある: '/w/../x'"
+  ]
+ },
+ {
+  "name": "bad repo",
+  "existing": {},
+  "values": {
+   "repo": "o/r/x",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "repo は <owner>/<name> の形にする: 'o/r/x'"
+  ]
+ },
+ {
+  "name": "bad branch",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "a..b",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [
+   "main-branch は git のブランチ名の決まりに合う名前にする（.. か @{ がある）: 'a..b'"
+  ]
+ },
+ {
+  "name": "branch with bracket is fine",
+  "existing": {},
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main]",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "problems": [],
+  "settings": {
+   "enabledPlugins": {
+    "improvement-loop-guards@improvement-loop-skills": true
+   },
+   "env": {
+    "LOOP_ALLOWED_DIRS": "/w/loop-*:/w/main",
+    "LOOP_REPO": "o/r",
+    "LOOP_ALLOW_MERGE": "0",
+    "LOOP_ALLOW_ISSUES": "0"
+   },
+   "permissions": {
+    "deny": [
+     "Read(.env)",
+     "Read(.env.*)",
+     "Edit(.env)",
+     "Edit(.env.*)",
+     "Read(~/.ssh/**)",
+     "Read(~/.aws/**)",
+     "Read(~/.config/gh/**)",
+     "Bash(git push --force *)",
+     "Bash(git push * --force)",
+     "Bash(git push * --force *)",
+     "Bash(git push -f *)",
+     "Bash(git push * -f)",
+     "Bash(git push * -f *)",
+     "Bash(git push --delete *)",
+     "Bash(git push * --delete *)",
+     "Bash(git push * main])",
+     "Bash(git push *:main])"
+    ]
+   }
+  },
+  "written": [
+   "足した: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "足した: env.LOOP_ALLOWED_DIRS",
+   "足した: env.LOOP_REPO",
+   "足した: env.LOOP_ALLOW_MERGE",
+   "足した: env.LOOP_ALLOW_ISSUES",
+   "足した: permissions.deny: Read(.env)",
+   "足した: permissions.deny: Read(.env.*)",
+   "足した: permissions.deny: Edit(.env)",
+   "足した: permissions.deny: Edit(.env.*)",
+   "足した: permissions.deny: Read(~/.ssh/**)",
+   "足した: permissions.deny: Read(~/.aws/**)",
+   "足した: permissions.deny: Read(~/.config/gh/**)",
+   "足した: permissions.deny: Bash(git push --force *)",
+   "足した: permissions.deny: Bash(git push * --force)",
+   "足した: permissions.deny: Bash(git push * --force *)",
+   "足した: permissions.deny: Bash(git push -f *)",
+   "足した: permissions.deny: Bash(git push * -f)",
+   "足した: permissions.deny: Bash(git push * -f *)",
+   "足した: permissions.deny: Bash(git push --delete *)",
+   "足した: permissions.deny: Bash(git push * --delete *)",
+   "足した: permissions.deny: Bash(git push * main])",
+   "足した: permissions.deny: Bash(git push *:main])"
+  ],
+  "unwritten": [
+   "書かなかった: enabledPlugins.improvement-loop-guards@improvement-loop-skills",
+   "書かなかった: env.LOOP_ALLOWED_DIRS",
+   "書かなかった: env.LOOP_REPO",
+   "書かなかった: env.LOOP_ALLOW_MERGE",
+   "書かなかった: env.LOOP_ALLOW_ISSUES",
+   "書かなかった: permissions.deny: Read(.env)",
+   "書かなかった: permissions.deny: Read(.env.*)",
+   "書かなかった: permissions.deny: Edit(.env)",
+   "書かなかった: permissions.deny: Edit(.env.*)",
+   "書かなかった: permissions.deny: Read(~/.ssh/**)",
+   "書かなかった: permissions.deny: Read(~/.aws/**)",
+   "書かなかった: permissions.deny: Read(~/.config/gh/**)",
+   "書かなかった: permissions.deny: Bash(git push --force *)",
+   "書かなかった: permissions.deny: Bash(git push * --force)",
+   "書かなかった: permissions.deny: Bash(git push * --force *)",
+   "書かなかった: permissions.deny: Bash(git push -f *)",
+   "書かなかった: permissions.deny: Bash(git push * -f)",
+   "書かなかった: permissions.deny: Bash(git push * -f *)",
+   "書かなかった: permissions.deny: Bash(git push --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * --delete *)",
+   "書かなかった: permissions.deny: Bash(git push * main])",
+   "書かなかった: permissions.deny: Bash(git push *:main])"
+  ],
+  "blockers": [],
+  "env": [
+   [
+    "LOOP_ALLOWED_DIRS",
+    "/w/loop-*:/w/main"
+   ],
+   [
+    "LOOP_REPO",
+    "o/r"
+   ],
+   [
+    "LOOP_ALLOW_MERGE",
+    "0"
+   ],
+   [
+    "LOOP_ALLOW_ISSUES",
+    "0"
+   ]
+  ],
+  "deny": [
+   "Read(.env)",
+   "Read(.env.*)",
+   "Edit(.env)",
+   "Edit(.env.*)",
+   "Read(~/.ssh/**)",
+   "Read(~/.aws/**)",
+   "Read(~/.config/gh/**)",
+   "Bash(git push --force *)",
+   "Bash(git push * --force)",
+   "Bash(git push * --force *)",
+   "Bash(git push -f *)",
+   "Bash(git push * -f)",
+   "Bash(git push * -f *)",
+   "Bash(git push --delete *)",
+   "Bash(git push * --delete *)",
+   "Bash(git push * main])",
+   "Bash(git push *:main])"
+  ]
+ },
+ {
+  "name": "order kept and new keys appended",
+  "raw": "{\"zeta\": 1, \"env\": {\"Z_KEEP\": \"1\", \"A_KEEP\": \"2\"}, \"alpha\": {\"b\": 1, \"a\": [{\"y\": 1, \"x\": 2}]}, \"permissions\": {\"deny\": [\"keep-me\"], \"allow\": [\"Bash(x)\"]}}",
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "text": "{\n  \"zeta\": 1,\n  \"env\": {\n    \"Z_KEEP\": \"1\",\n    \"A_KEEP\": \"2\",\n    \"LOOP_ALLOWED_DIRS\": \"/w/loop-*:/w/main\",\n    \"LOOP_REPO\": \"o/r\",\n    \"LOOP_ALLOW_MERGE\": \"0\",\n    \"LOOP_ALLOW_ISSUES\": \"0\"\n  },\n  \"alpha\": {\n    \"b\": 1,\n    \"a\": [\n      {\n        \"y\": 1,\n        \"x\": 2\n      }\n    ]\n  },\n  \"permissions\": {\n    \"deny\": [\n      \"keep-me\",\n      \"Read(.env)\",\n      \"Read(.env.*)\",\n      \"Edit(.env)\",\n      \"Edit(.env.*)\",\n      \"Read(~/.ssh/**)\",\n      \"Read(~/.aws/**)\",\n      \"Read(~/.config/gh/**)\",\n      \"Bash(git push --force *)\",\n      \"Bash(git push * --force)\",\n      \"Bash(git push * --force *)\",\n      \"Bash(git push -f *)\",\n      \"Bash(git push * -f)\",\n      \"Bash(git push * -f *)\",\n      \"Bash(git push --delete *)\",\n      \"Bash(git push * --delete *)\",\n      \"Bash(git push * main)\",\n      \"Bash(git push *:main)\"\n    ],\n    \"allow\": [\n      \"Bash(x)\"\n    ]\n  },\n  \"enabledPlugins\": {\n    \"improvement-loop-guards@improvement-loop-skills\": true\n  }\n}\n"
+ },
+ {
+  "name": "order kept with plugin on and escapes",
+  "raw": "{\"enabledPlugins\": {\"zzz@m\": true, \"improvement-loop-guards@improvement-loop-skills\": true}, \"note\": \"\\u00e9 \\\"q\\\" \\\\ \\n \\u2028 <&>\", \"n\": 12345678901234567890, \"env\": {\"LOOP_REPO\": \"o/r\", \"B\": \"b\"}}",
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "main",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "text": "{\n  \"enabledPlugins\": {\n    \"zzz@m\": true,\n    \"improvement-loop-guards@improvement-loop-skills\": true\n  },\n  \"note\": \"é \\\"q\\\" \\\\ \\n   <&>\",\n  \"n\": 12345678901234567890,\n  \"env\": {\n    \"LOOP_REPO\": \"o/r\",\n    \"B\": \"b\",\n    \"LOOP_ALLOWED_DIRS\": \"/w/loop-*:/w/main\",\n    \"LOOP_ALLOW_MERGE\": \"0\",\n    \"LOOP_ALLOW_ISSUES\": \"0\"\n  },\n  \"permissions\": {\n    \"deny\": [\n      \"Read(.env)\",\n      \"Read(.env.*)\",\n      \"Edit(.env)\",\n      \"Edit(.env.*)\",\n      \"Read(~/.ssh/**)\",\n      \"Read(~/.aws/**)\",\n      \"Read(~/.config/gh/**)\",\n      \"Bash(git push --force *)\",\n      \"Bash(git push * --force)\",\n      \"Bash(git push * --force *)\",\n      \"Bash(git push -f *)\",\n      \"Bash(git push * -f)\",\n      \"Bash(git push * -f *)\",\n      \"Bash(git push --delete *)\",\n      \"Bash(git push * --delete *)\",\n      \"Bash(git push * main)\",\n      \"Bash(git push *:main)\"\n    ]\n  }\n}\n"
+ },
+ {
+  "name": "order kept empty containers",
+  "raw": "{\"z\": {}, \"a\": [], \"permissions\": {\"deny\": []}}",
+  "values": {
+   "repo": "o/r",
+   "project-dir": "/w/main",
+   "worktrees-dir": "/w",
+   "worktree-prefix": "loop-",
+   "main-branch": "develop",
+   "auto-merge": false,
+   "discussion-issues": false,
+   "ui-paths-regex": "",
+   "ui-principles-file": ""
+  },
+  "text": "{\n  \"z\": {},\n  \"a\": [],\n  \"permissions\": {\n    \"deny\": [\n      \"Read(.env)\",\n      \"Read(.env.*)\",\n      \"Edit(.env)\",\n      \"Edit(.env.*)\",\n      \"Read(~/.ssh/**)\",\n      \"Read(~/.aws/**)\",\n      \"Read(~/.config/gh/**)\",\n      \"Bash(git push --force *)\",\n      \"Bash(git push * --force)\",\n      \"Bash(git push * --force *)\",\n      \"Bash(git push -f *)\",\n      \"Bash(git push * -f)\",\n      \"Bash(git push * -f *)\",\n      \"Bash(git push --delete *)\",\n      \"Bash(git push * --delete *)\",\n      \"Bash(git push * develop)\",\n      \"Bash(git push *:develop)\"\n    ]\n  },\n  \"enabledPlugins\": {\n    \"improvement-loop-guards@improvement-loop-skills\": true\n  },\n  \"env\": {\n    \"LOOP_ALLOWED_DIRS\": \"/w/loop-*:/w/main\",\n    \"LOOP_REPO\": \"o/r\",\n    \"LOOP_ALLOW_MERGE\": \"0\",\n    \"LOOP_ALLOW_ISSUES\": \"0\"\n  }\n}\n"
+ }
+]

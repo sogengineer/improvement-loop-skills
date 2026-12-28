@@ -1,0 +1,97 @@
+{
+ "schema": 2,
+ "now": 1797898320000,
+ "loops": [
+  {
+   "key": "3f9a0c1be27d",
+   "name": "字の読み取りを良くする",
+   "repo": {
+    "id": "example/ouchi-app",
+    "name": "ouchi-app"
+   },
+   "project": {
+    "id": "おうちアプリ",
+    "name": "おうちアプリ"
+   },
+   "approve": "required",
+   "talks": true,
+   "view": {
+    "startedAt": 1797896100000,
+    "round": {
+     "number": 1,
+     "phase": "intake",
+     "since": 1797897900000
+    },
+    "runner": {
+     "state": "working",
+     "running": 1,
+     "signalAt": 1797898260000,
+     "resumeAt": null,
+     "why": null,
+     "canHalt": true,
+     "canResume": false
+    },
+    "turns": 0,
+    "roundTurns": [],
+    "steps": [
+     {
+      "id": "intake",
+      "name": "受け付け",
+      "minutes": null
+     },
+     {
+      "id": "design",
+      "name": "設計",
+      "minutes": 9
+     },
+     {
+      "id": "implement",
+      "name": "実装",
+      "minutes": 6
+     },
+     {
+      "id": "check",
+      "name": "検査",
+      "minutes": 5
+     },
+     {
+      "id": "review",
+      "name": "レビュー",
+      "minutes": 4
+     },
+     {
+      "id": "accept",
+      "name": "受け入れの確かめ",
+      "minutes": 3
+     },
+     {
+      "id": "publish",
+      "name": "PR の公開",
+      "minutes": 8
+     },
+     {
+      "id": "retro",
+      "name": "ふり返り",
+      "minutes": null
+     }
+    ],
+    "figures": {
+     "adopted": 0,
+     "prs": 0,
+     "untouched": 0,
+     "medianMinutes": null,
+     "tokens": [],
+     "asks": 0,
+     "answerMinutes": 0,
+     "restarts": 0,
+     "reschedules": 0
+    },
+    "themes": [],
+    "past": [],
+    "deferred": [],
+    "queued": [],
+    "nextRound": false
+   }
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+language js
+
+or {
+  JsIdentifierExpression(name=$name) as $hit,
+  JsStaticMemberExpression(member=$name) as $hit
+} where {
+  $name <: r"(?:localStorage|sessionStorage|indexedDB|setTimeout|clearTimeout|requestAnimationFrame|cancelAnimationFrame|document|window|navigator|location|history|globalThis|Notification)",
+  register_diagnostic(span=$hit, message="ブラウザの口（保存・時計・通知・document・window・location）を読むのは src/infrastructure/ だけ（ST4）。application の口（ports）を通して受ける。描く処理を決定的に保ち、テストで差し替えられるようにするため", severity="error")
+}

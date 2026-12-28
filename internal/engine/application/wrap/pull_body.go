@@ -1,0 +1,212 @@
+//declscope:core
+
+// WHY: 本文は記録の指摘と要求に照らすので、返答だけを見る reply の形の表では確かめられない
+package wrap
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+)
+
+const (
+	bodyLineMax = 30
+	bodyRuneMax = 2000
+)
+
+const pullBodyRemaining = "## 残した指摘"
+
+var pullBodySections = []string{"## そもそもこの PR は何か", "<summary>背景と直し方</summary>", "<summary>何が変わり、何が変わらないか</summary>",
+	"## レビューで見てほしいこと", "## 動作確認", pullBodyRemaining}
+
+var (
+	bodyPaths  = regexp.MustCompile("[^\\s（）()「」`]*(?:/Users/|/home/|/private/|/tmp/|agent-reports|agent-worktrees)[^\\s（）()「」`]*")
+	bodyHex    = regexp.MustCompile(`\b[0-9a-fA-F]{7,}\b`)
+	bodyJudged = regexp.MustCompile(`\b(met|unmet|unverifiable)\b`)
+	bodyURL    = regexp.MustCompile(`https?://[^\s)）]+`)
+	bodyDoc    = regexp.MustCompile("(?:[^\\s　（）()「」\\[\\]\"'`、。/*<>]+/)*docs/[^\\s　（）()「」\\[\\]\"'`、。*<>]+?\\.md")
+	bodyBullet = regexp.MustCompile(`^([-*]|\d+\.) `)
+)
+
+// WHY: PR は人が読むので記録の写しを出さない。直す所は1回の差し戻しで直せるように全部返す
+func PullBodyProblems(text string, left int, ids []string, hasDoc func(string) bool) []string {
+	lines := strings.Split(text, "\n")
+	problems := append(sectionProblems(lines, left), bannedProblems(text, ids)...)
+	for _, doc := range bodyDoc.FindAllString(bodyURL.ReplaceAllString(text, ""), -1) {
+		if !hasDoc(doc) {
+			problems = append(problems, fmt.Sprintf("本文が指す %s がブランチに無い。ある文書を指すか、指すのをやめる", doc))
+		}
+	}
+	shown, runes, folded := 0, 0, 0
+	for _, line := range lines {
+		folded += strings.Count(line, "<details")
+		if folded == 0 && strings.TrimSpace(line) != "" {
+			shown, runes = shown+1, runes+utf8.RuneCountInString(line)
+		}
+		folded -= strings.Count(line, "</details>")
+	}
+	if shown > bodyLineMax || runes > bodyRuneMax {
+		problems = append(problems, fmt.Sprintf("畳む欄の外が %d 行・%d 字ある。空行を除いて %d 行・%d 字までにする（長い説明は <details> に畳む）", shown, runes, bodyLineMax, bodyRuneMax))
+	}
+	return problems
+}
+
+func sectionProblems(lines []string, left int) []string {
+	var problems []string
+	var at []int
+	for _, mark := range pullBodySections {
+		i := slices.IndexFunc(lines, func(l string) bool {
+			return strings.TrimSpace(l) == mark || strings.HasPrefix(mark, "<") && strings.Contains(l, mark)
+		})
+		if i < 0 {
+			problems = append(problems, "節 "+mark+" が無い。見本の節を見本の順に書く（畳む節は <details><summary>…</summary> の形）")
+		}
+		at = append(at, i)
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+	if !slices.IsSorted(at) || len(slices.Compact(slices.Clone(at))) < len(at) {
+		return []string{"節の順が違う。節ごとに行を分け、" + strings.Join(pullBodySections, " → ") + " の順にする"}
+	}
+	at = append(at, len(lines))
+	for n, mark := range pullBodySections {
+		var said []string
+		bullets := 0
+		for _, line := range lines[at[n]+1 : at[n+1]] {
+			if t := strings.TrimSpace(line); t != "" && !strings.HasPrefix(t, "<details") && t != "</details>" {
+				said = append(said, t)
+			}
+			if bodyBullet.MatchString(line) {
+				bullets++
+			}
+		}
+		if only := strings.Trim(strings.Join(said, ""), "-* 。."); only == "" || only == "なし" {
+			problems = append(problems, "節 "+mark+" が空か「なし」だけ。書くことが無ければ、無いことと理由を文で書く")
+		}
+		if mark == pullBodyRemaining && bullets < left {
+			problems = append(problems, fmt.Sprintf("節 %s の箇条が %d 件で、依頼文の残した指摘は %d 件。1件につき行頭が - の箇条を1つ書く（多ければ <details> に畳む）", mark, bullets, left))
+		}
+	}
+	return problems
+}
+
+func bannedProblems(text string, ids []string) []string {
+	var found []string
+	found = append(found, bodyPaths.FindAllString(text, -1)...)
+	for _, h := range bodyHex.FindAllString(text, -1) {
+		if strings.ContainsAny(h, "0123456789") && strings.ContainsAny(h, "abcdefABCDEF") {
+			found = append(found, h)
+		}
+	}
+	found = append(found, bodyJudged.FindAllString(text, -1)...)
+	for _, id := range ids {
+		// WHY: 数字だけの id は本文のふつうの数と、見出しの字に含まれる id は必ず書く見出しと見分けられない
+		if strings.Trim(id, "0123456789") == "" || strings.Contains(strings.Join(pullBodySections, "\n"), id) {
+			continue
+		}
+		if regexp.MustCompile(`(^|[^0-9A-Za-z_-])` + regexp.QuoteMeta(id) + `($|[^0-9A-Za-z_-])`).MatchString(text) {
+			found = append(found, id)
+		}
+	}
+	slices.Sort(found)
+	found = slices.Compact(found)
+	problems := make([]string, 0, len(found))
+	for _, f := range found {
+		problems = append(problems, fmt.Sprintf("本文に %q がある。手元の場所・ハッシュ・判定の語・要求の id は書かず、読み手に分かる言葉に置き換える", f))
+	}
+	return problems
+}
+
+type Left struct {
+	result.Finding
+	Rebutted bool
+	Why      string
+}
+
+func LeftFindings(entries []domain.Entry, lane string) []string {
+	left := LeftOf(entries, lane)
+	out := make([]string, 0, len(left))
+	for _, f := range left {
+		line := fmt.Sprintf("%s（深刻度 %s）: %s", f.Location, f.Severity, f.Text)
+		if f.Rebutted {
+			line += "（実装はこの指摘を退けた。理由: " + f.Why + "）"
+		}
+		out = append(out, strings.ReplaceAll(line, "\n", " "))
+	}
+	return out
+}
+
+func LeftOf(entries []domain.Entry, lane string) []Left {
+	known := map[string]result.Finding{}
+	rebutted := map[result.Finding]string{}
+	var order []result.Finding
+	var last []result.Finding
+	for _, e := range entries {
+		r, ok := result.Decode(e.StepResult())
+		if !ok || e.Kind() != domain.RunEnded || e.Lane() != lane && !strings.HasPrefix(e.Lane(), lane+"/") {
+			continue
+		}
+		if r.Review != nil && e.Lane() == lane {
+			last = r.Review.Findings
+			for _, f := range last {
+				known[f.ID] = f
+			}
+		}
+		if r.Implement == nil {
+			continue
+		}
+		for _, reply := range r.Implement.Replies {
+			if f, found := known[reply.Finding]; found && reply.Action == guardRebutted {
+				if _, again := rebutted[f]; !again {
+					order = append(order, f)
+				}
+				rebutted[f] = reply.Evidence
+			}
+		}
+	}
+	all := slices.Clone(last)
+	for _, f := range order {
+		if !slices.Contains(last, f) {
+			all = append(all, f)
+		}
+	}
+	out := make([]Left, 0, len(all))
+	for _, f := range all {
+		why, found := rebutted[f]
+		out = append(out, Left{Finding: f, Rebutted: found, Why: why})
+	}
+	return out
+}
+
+// WHY: 全部満たすとは言えない返答の本文は、次の試行で書き直すので読まない
+func (w *work) pullBodyProblems(a *result.Accept) []string {
+	a.PullBodyText = ""
+	if a.PullBody == "" || slices.ContainsFunc(a.Criteria, func(c result.CriterionVerdict) bool { return c.Verdict != "met" }) {
+		return nil
+	}
+	text, err := w.d.Document(a.PullBody)
+	if err != nil {
+		return []string{fmt.Sprintf("accept.pull_body の場所 %s に本文が無い（この場所に Markdown を書いてから返す）", a.PullBody)}
+	}
+	var ids []string
+	for _, e := range w.entries {
+		if r, _ := result.Decode(e.StepResult()); r != nil && r.Intake != nil && e.Lane() == progress.RoundLane(w.o.Round) {
+			ids = nil
+			for _, q := range r.Intake.Requests {
+				if q.Verdict == "adopt" && q.Theme == w.o.Theme {
+					ids = append(ids, q.ID)
+				}
+			}
+		}
+	}
+	left := len(LeftOf(w.entries, progress.ThemeLane(w.o.Round, w.o.Theme)))
+	a.PullBodyText = text
+	return PullBodyProblems(text, left, ids, func(doc string) bool { return w.d.Worktree.Committed(w.o.Cwd, doc) })
+}

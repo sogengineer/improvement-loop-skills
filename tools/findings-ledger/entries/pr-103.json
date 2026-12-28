@@ -1,0 +1,29 @@
+{
+  "findings": [
+    {
+      "id": "F-PR103-01",
+      "kind": "missed-dependency-skips-check",
+      "severity": "高",
+      "origin": {
+        "pr": 103
+      },
+      "location": [
+        "tools/input_graph.py"
+      ],
+      "summary": "相対の import が途中で通るパッケージの __init__.py を入力に入れず、そこを壊しても facts.json・fix-guard.json の性質の変異を前の合格で省いた",
+      "guards": [
+        {
+          "id": "P-CACHE-03",
+          "scope": "site"
+        }
+      ],
+      "revert": [
+        {
+          "file": "tools/input_graph.py",
+          "find": "                inits.append(os.path.join(target, \"__init__.py\"))\n",
+          "replace": "                inits[:0] = []\n"
+        }
+      ]
+    }
+  ]
+}

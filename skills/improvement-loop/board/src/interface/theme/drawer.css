@@ -1,0 +1,193 @@
+.lb-drawer-main,
+.lb-drawer-side {
+  display: contents;
+}
+
+.lb-drawer-main > *,
+.lb-drawer-side > * {
+  flex: none;
+}
+
+.lb-drawer-body[data-ask="true"] .lb-q {
+  order: -1;
+}
+
+.lb-purpose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  order: 1;
+  gap: var(--spacing-3);
+  padding-block-start: var(--spacing-3);
+  border-block-start: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-screen :is(.lb-drawer, .lb-pull, .lb-steer) .lb-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-0-5);
+  padding-inline-start: var(--spacing-3);
+  list-style: disc;
+}
+
+.lb-list-long {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-0-5);
+}
+
+.lb-list-rest {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--size-element-lg);
+  font-size: var(--font-size-base);
+}
+
+.lb-stop-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--size-element-lg);
+}
+
+.lb-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--spacing-3);
+  padding: var(--spacing-1-5) var(--spacing-2);
+  border-radius: var(--board-radius);
+}
+
+.lb-handoff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-2);
+}
+
+.lb-handoff-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1-5);
+}
+
+.lb-handoff-head > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.lb-screen .lb-handoff h2 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-screen .lb-handoff :is(h3, h4) {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-io {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: var(--board-line-width) solid var(--board-line);
+  border-radius: var(--board-radius);
+  background: var(--board-surface);
+}
+
+.lb-did {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-0-5);
+  padding-inline: var(--spacing-3);
+}
+
+.lb-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lb-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--spacing-2);
+}
+
+.lb-group-head > .lb-stop-link {
+  margin-block: calc(var(--spacing-1-5) * -1);
+}
+
+.lb-io-end {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+.lb-handoff-arrow {
+  display: flex;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 1024px) {
+  .lb-drawer[data-columns="true"] {
+    display: grid;
+    grid-template-columns: calc(var(--size-element-md) * 14 + var(--spacing-4) * 2) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+
+  .lb-drawer[data-columns="true"] > :is(.lb-drawer-head, .lb-drawer-stale, .lb-drawer-alert) {
+    grid-column: 1 / -1;
+  }
+
+  .lb-drawer[data-columns="true"] > .lb-drawer-head {
+    border-block-end: var(--board-line-width) solid var(--board-line);
+  }
+
+  .lb-drawer[data-columns="true"] > .lb-drawer-stale:not(:empty) {
+    padding-block-start: var(--spacing-2);
+  }
+
+  .lb-screen .lb-drawer[data-columns="true"] .lb-drawer-head h2 {
+    padding-block-start: 0;
+    font-size: var(--font-size-lg);
+  }
+
+  .lb-drawer[data-columns="true"] > .lb-drawer-body {
+    display: contents;
+  }
+
+  .lb-drawer-main,
+  .lb-drawer-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-4);
+    grid-row: 4;
+    min-inline-size: 0;
+    overflow: auto;
+    padding: var(--spacing-3) var(--spacing-4) var(--spacing-4);
+  }
+
+  .lb-drawer-main {
+    grid-row: 4 / 6;
+    grid-column: 1;
+  }
+
+  .lb-drawer-side,
+  .lb-drawer[data-columns="true"] > .lb-drawer-foot {
+    grid-column: 2;
+    border-inline-start: var(--board-line-width) solid var(--board-line);
+    background: var(--color-background-body);
+  }
+
+  .lb-drawer[data-columns="true"] > .lb-drawer-foot {
+    grid-row: 5;
+  }
+
+  .lb-drawer-side > .lb-q {
+    padding: var(--spacing-3);
+    border: var(--board-line-width) solid var(--board-line);
+    border-radius: var(--board-radius);
+    background: var(--board-surface);
+  }
+}

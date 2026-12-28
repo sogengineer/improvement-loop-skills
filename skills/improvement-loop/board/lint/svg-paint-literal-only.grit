@@ -1,0 +1,7 @@
+language js
+
+JsxAttribute() as $hit where {
+  $hit <: r"(?is)^(?:fill|stroke|stopColor|floodColor|lightingColor)\s*=.*",
+  not $hit <: r"(?is)^\w+\s*=\s*(?:\"(?:currentColor|none|url\(#[^\"]*\))\"|\{\s*`url\(#[^`]*\)`\s*\})\s*$",
+  register_diagnostic(span=$hit, message="SVG の fill・stroke は currentColor・none・url(#…) の文字列だけにする（I5・AX2）。定数や式を通して色を渡さない", severity="error")
+}

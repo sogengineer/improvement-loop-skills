@@ -1,0 +1,7 @@
+# 決定 gorules-10。README の推奨のまま。baseline は置かない
+rules:
+  naming:
+    qualify: ondemand
+    exported: true
+  surplus: strict
+  unused: strict

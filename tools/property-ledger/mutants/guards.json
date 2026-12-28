@@ -1,0 +1,64 @@
+{
+  "mutants": [
+    {
+      "id": "P-GUARDS-01",
+      "file": "internal/engine/domain/guardsettings/merge.go",
+      "find": "if slices.Contains(deny, any(rule)) {",
+      "replace": "if slices.Contains(deny, any(rule+\" \")) {"
+    },
+    {
+      "id": "P-GUARDS-02",
+      "file": "internal/engine/domain/guardsettings/merge.go",
+      "find": "default:\n\t\tm.conflicts = append(m.conflicts, fmt.Sprintf(\"%s（今は",
+      "replace": "default:\n\t\tsec[key] = value\n\t\tm.conflicts = append(m.conflicts, fmt.Sprintf(\"%s（今は"
+    },
+    {
+      "id": "P-GUARDS-03",
+      "file": "internal/engine/application/guards/install.go",
+      "find": "if !in.agent.PluginEnabled(project, wanted.Plugin()) {\n\t\treturn fail(",
+      "replace": "if false && !in.agent.PluginEnabled(project, wanted.Plugin()) {\n\t\treturn fail("
+    },
+    {
+      "id": "P-GUARDS-04",
+      "file": "internal/engine/domain/guardsettings/values.go",
+      "find": "strings.ContainsAny(value, pathForbidden)",
+      "replace": "strings.ContainsAny(value, \"?\")"
+    },
+    {
+      "id": "P-GUARDS-05",
+      "file": "internal/engine/domain/guardsettings/merge.go",
+      "find": "return fmt.Sprintf(\"%T:%v\", a, a) == fmt.Sprintf(\"%T:%v\", b, b)",
+      "replace": "return fmt.Sprintf(\"%v\", a) == fmt.Sprintf(\"%v\", b)"
+    },
+    {
+      "id": "P-GUARDS-06",
+      "file": "internal/engine/application/guards/install.go",
+      "find": "filepath.Join(root, \".git\")",
+      "replace": "filepath.Join(root, \".tmp\")"
+    },
+    {
+      "id": "P-GUARDS-07",
+      "file": "internal/engine/application/guards/install.go",
+      "find": "if len(fresh.Blockers()) > 0 {",
+      "replace": "if false {"
+    },
+    {
+      "id": "P-GUARDS-08",
+      "file": "internal/engine/domain/guardsettings/merge.go",
+      "find": "found && !same(now, e.value)",
+      "replace": "found && now == nil"
+    },
+    {
+      "id": "P-GUARDS-09",
+      "file": "internal/engine/domain/guardsettings/values.go",
+      "find": "strings.Contains(name, \"..\") || strings.Contains(name, \"@{\")",
+      "replace": "strings.Contains(name, \"@{\")"
+    },
+    {
+      "id": "P-GUARDS-10",
+      "file": "internal/engine/application/guards/install.go",
+      "find": "m := guardsettings.Merge(now, wanted)",
+      "replace": "m := guardsettings.Merge(current, wanted)"
+    }
+  ]
+}

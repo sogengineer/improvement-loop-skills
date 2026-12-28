@@ -1,0 +1,13 @@
+{
+  "name": "improvement-loop-skills",
+  "version": "1.28.0",
+  "description": "人の要求と改善の候補を要求票に揃えるところから、優先度の吟味と採否・採ったテーマの事実の調べ・要件定義・設計書・実装・独立した第二意見・エビデンス付きの PR までを、工程ごとのスキルと、それらを順に呼ぶ司令塔のスキル（improvement-loop）にまとめたスキル集。届いていない要求は直して通さず、AI の案は優先度が低いものだけ見送り（人の要求は優先度が低くても採り、既存の要件・決定とぶつかるものと、挙動が変わる人のリファクタだけ見送る）、採ったもののうち、コードで確かめた前提が外れていないものだけを実装に進める。各スキルはサブエージェントで役割を分けて並列に動かす前提で、単体でも使える。",
+  "author": {
+    "name": "sogengineer",
+    "email": "sogen0921@icloud.com"
+  },
+  "homepage": "https://github.com/sogengineer/improvement-loop-skills",
+  "repository": "https://github.com/sogengineer/improvement-loop-skills",
+  "license": "MIT",
+  "keywords": ["improvement-loop", "review", "design", "subagents", "unattended"]
+}

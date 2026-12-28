@@ -1,0 +1,12 @@
+call	python3 tools/check_plan.py plan
+call	{"argv": ["python3", "-m", "unittest"]}
+call	"command": "python3 \"${ROOT}/bin/x.py\""
+call	`python3`
+call	cd x && python3 -m y
+call	python3 <loopctl のある所>/runner.py
+call	exec.Command("python3", args...)
+call	python3
+call	python3.11 -c 1
+prose	検査が起こす python3 の版
+prose	起こせない python3 に決まった版を当てる
+prose	道具と python3 の版・検査のコマンド

@@ -1,0 +1,4 @@
+[data-astryx-theme] {
+  --color-background-body: var(--color-border);
+  --text-body-leading: 1.3;
+}

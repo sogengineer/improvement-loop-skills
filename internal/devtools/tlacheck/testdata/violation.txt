@@ -1,0 +1,23 @@
+TLC2 Version 2.19
+Error: Invariant Safe is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ pc = "start"
+/\ count = 0
+/\ log = <<>>
+/\ pool = {3, 1, 2}
+/\ rec = [a |-> 1, b |-> "x|y"]
+/\ f = (1 :> "a" @@ 2 :> "b")
+/\ ok = TRUE
+
+State 2: <Step line 12, col 3 to line 14, col 9 of module Spec>
+/\ pc = "run"
+/\ count = 1
+/\ log = <<"a", "b">>
+/\ pool = {1}
+/\ rec = [a |-> 2, b |-> "y"]
+/\ f = (1 :> "a")
+/\ ok = FALSE
+
+12 states generated, 8 distinct states found, 0 states left on queue.
+Finished in 01s at (2026-12-19 10:00:00)

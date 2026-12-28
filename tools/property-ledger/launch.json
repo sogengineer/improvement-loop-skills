@@ -1,0 +1,49 @@
+{
+  "properties": [
+    {
+      "id": "P-LAU-01",
+      "claim": "ランナーが記録用の会話の記号（--session-id）・経過の出力（stream-json）・役割のモデルと effort を足すのは、エンジンが claude 互換（前置きと場所を剥がした名前が claude か harness.runner.claude-compatible に書いた名前）と決めた起動だけで、互換の起動には必ず足し、互換でない起動の字は変えない",
+      "kind": "core",
+      "test": "internal/engine/interface/stepcli/ledger_property_test.go::TestLedgerPLau01",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/interface/stepcli/deps.go"
+      ],
+      "origin": "起動の文の先頭の語の名前が claude のときだけ引数を足していたので、claude を包むラッパーで起こすと役割のモデル・会話の記号・経過の出力が全部効かなかった"
+    },
+    {
+      "id": "P-LAU-03",
+      "claim": "stream-json の出力から、トークンの量は結果の行の usage の和だけを読み、終わり方の見分けには結果の字を渡して途中の発言・ツールの結果を渡さない",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/agent/ledger_property_test.go::TestLedgerPLau03",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/agent/stream.go",
+        "internal/engine/infrastructure/agent/agent.go"
+      ],
+      "origin": "ラッパーで起こすと経過の出力が出ず、出力の読み手が本物の stream-json で確かめられていなかった"
+    },
+    {
+      "id": "P-LAU-04",
+      "claim": "起こし直し（前の会話の記号があっても）は --resume を付けず、毎回新しい会話の記号と依頼文で起こす",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/agent/ledger_property_test.go::TestLedgerPLau04",
+      "min_cases": 40,
+      "guards": [
+        "internal/engine/infrastructure/agent/agent.go"
+      ],
+      "origin": "続きから（--resume）は本物のループで一度も動いたことのない道で、作り直しの設計は毎回新しく起こして前の試行の要約を渡す。開けると検証していない会話の引き継ぎが起きる"
+    },
+    {
+      "id": "P-LAU-06",
+      "claim": "claude 互換の起動の argv は、最後に効く --output-format が stream-json で --verbose を含む。互換の起動の文に stream-json 以外の --output-format（値の欠けを含む）を書いた設定は init と next の設定の確かめが断る",
+      "kind": "core",
+      "test": "internal/engine/infrastructure/settings/ledger_property_test.go::TestLedgerPLau06",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/infrastructure/settings/settings.go"
+      ],
+      "origin": "起動の文に --output-format があると --verbose ごと足さなかったので、stream-json だけなら claude -p が終了コード 1 で落ち、json・text なら経過が出ず偽の予期せぬ停止が戻った。前置きの timeout --verbose を claude の --verbose と取り違えると、claude 側に --verbose が付かず終了コード 1 で落ちた"
+    }
+  ]
+}

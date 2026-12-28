@@ -1,0 +1,9 @@
+language js
+
+or {
+  JsStaticMemberExpression(member=$member) as $hit,
+  JsComputedMemberExpression(member=$member) as $hit
+} where {
+  $member <: r"[\s\"'`]*reveal[\s\"'`]*",
+  register_diagnostic(span=$hit, message="自由文（FreeText）の中身を取り出すのは src/interface/parts/Prose.tsx だけ（TY6）。画面は自由文で分岐しない（設計書 12.4）。分けたいなら board.json の id の欄を使い、無ければ核に欄を足す", severity="error")
+}

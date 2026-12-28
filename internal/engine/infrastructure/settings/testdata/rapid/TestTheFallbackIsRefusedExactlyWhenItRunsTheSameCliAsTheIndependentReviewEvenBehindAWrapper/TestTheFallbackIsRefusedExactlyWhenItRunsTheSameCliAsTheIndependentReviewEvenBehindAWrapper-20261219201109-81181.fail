@@ -1,0 +1,37 @@
+# 2026/12/19 20:11:09.871252 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw au: 1
+# 2026/12/19 20:11:09.871256 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw aw: "{}"
+# 2026/12/19 20:11:09.871257 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw bu: 1
+# 2026/12/19 20:11:09.871257 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw bw: "{}"
+# 2026/12/19 20:11:09.871258 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw cli1: "codex"
+# 2026/12/19 20:11:09.871258 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw cli2: "codex"
+# 2026/12/19 20:11:09.871258 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw p1: ""
+# 2026/12/19 20:11:09.871259 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] [rapid] draw p2: ""
+# 2026/12/19 20:11:09.871404 [TestTheFallbackIsRefusedExactlyWhenItRunsTheSameCliAsTheIndependentReviewEvenBehindAWrapper] 独立レビュー "codex exec --sandbox read-only"・代わりの席の起動 "codex exec --sandbox read-only" の代える決め "fable" が同じ CLI かの決まりと違う
+# 
+v0.4.8#17523895019488632789
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
