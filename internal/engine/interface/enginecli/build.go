@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
@@ -116,9 +115,4 @@ func say(w io.Writer, text string) {
 func fail(w io.Writer, err error) int {
 	say(w, err.Error())
 	return exitError
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }

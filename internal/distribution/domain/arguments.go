@@ -11,18 +11,11 @@ func TakesLoop(args []string) bool {
 	return len(args) > 0 && slices.Contains([]string{"answer", "metrics", "runner", "start", "status", "steer"}, args[0])
 }
 
-func ConfigArgument(args []string) (config string, written bool) {
-	for i, arg := range args {
-		name, value, inline := strings.Cut(arg, "=")
-		if name != "--config" && name != "-config" {
-			continue
-		}
-		written, config = true, value
-		if !inline && i+1 < len(args) {
-			config = args[i+1]
-		}
-	}
-	return config, written
+func WritesConfig(args []string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		name, _, _ := strings.Cut(arg, "=")
+		return name == "--config" || name == "-config"
+	})
 }
 
 // WHY: 引数の読み手は旗でない最初の語で読むのをやめるので、設定は動きの語のすぐ後ろに差し込む

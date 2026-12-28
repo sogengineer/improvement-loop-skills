@@ -194,7 +194,11 @@ func (d dialog) show(p application.Plan) {
 	} else {
 		add("エージェント: %s", p.Agent)
 	}
-	add("回す量: %d周（1周に%d件まで）", p.Rounds, p.Themes)
+	if p.Themes > 0 {
+		add("回す量: %d周（1周に%d件まで）", p.Rounds, p.Themes)
+	} else {
+		add("回す量: %d周", p.Rounds)
+	}
 	add("場所: %s", d.short(p.Reports))
 	if p.Finishing {
 		parts := "Claude Code のスキルとフック"

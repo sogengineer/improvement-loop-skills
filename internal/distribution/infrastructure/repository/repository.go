@@ -72,6 +72,11 @@ func (r repository) Hosted(origin string) (application.Hosted, error) {
 	return application.Hosted{Repo: view.Name, Branch: view.Branch.Name, Summary: view.Summary, Permission: view.Permission}, nil
 }
 
+func (r repository) Owns(root, project string) bool {
+	main, ok := agentsettings.New("claude").MainRoot(project)
+	return ok && main == root
+}
+
 func (r repository) Facts(root string) domain.Facts {
 	var files, tools []string
 	entries, _ := os.ReadDir(root) // WHY: 読めなければ候補が出ず、検査のコマンドを人に聞く

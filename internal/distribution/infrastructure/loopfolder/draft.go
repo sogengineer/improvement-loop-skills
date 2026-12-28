@@ -10,10 +10,11 @@ import (
 	"strings"
 
 	"github.com/goccy/go-yaml"
+	"github.com/goccy/go-yaml/ast"
 	"github.com/goccy/go-yaml/parser"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
-	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/guardsettings"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/guard"
 )
 
 const header = `# 改善ループの設定（loopctl init が作った）。
@@ -53,7 +54,8 @@ type sheetRunner struct {
 }
 
 func (f folder) Draft(p application.Plan) (application.Draft, error) {
-	draft := application.Draft{Config: p.Config, Reports: p.Reports, Rules: map[string]string{}}
+	draft := application.Draft{Config: p.Config, Reports: p.Reports, Rules: map[string]string{},
+		Rewrites: p.Previous != nil && p.Previous.Config == p.Config}
 	var err error
 	if p.Previous == nil {
 		draft.Text, err = f.fresh(p)
@@ -67,10 +69,7 @@ func (f folder) Draft(p application.Plan) (application.Draft, error) {
 	if err := yaml.Unmarshal([]byte(draft.Text), &values); err != nil {
 		return application.Draft{}, fmt.Errorf("作る設定を YAML として読めない: %w", err)
 	}
-	text := func(key string) guardsettings.Text { return guardsettings.NewText(valueText(values, key)) }
-	problems := guardsettings.NewValues(text("repo"), text("project-dir"), text("worktrees-dir"), text("worktree-prefix"),
-		text("main-branch"), text("ui-paths-regex"), text("ui-principles-file"), false, false).Problems()
-	if len(problems) > 0 {
+	if problems := guard.Problems(values); len(problems) > 0 {
 		return application.Draft{}, fmt.Errorf("%w\n%s", errRefusedByGuards, strings.Join(problems, "\n"))
 	}
 	for key, from := range map[string]string{"comment-policy-file": f.names.Comments, "ui-principles-file": f.names.Screens} {
@@ -148,10 +147,16 @@ func inherited(p application.Plan) (string, error) {
 		return "", err
 	}
 	var changes [][2]string
-	if prev.Started {
+	from := filepath.Clean(prev.Project)
+	for key := range values {
+		if at := valueText(values, key); p.Project != prev.Project && inside(at, from) {
+			changes = append(changes, [2]string{key, p.Project + strings.TrimPrefix(at, from)})
+		}
+	}
+	if p.Config != prev.Config {
 		changes = append(changes, [2]string{"reports-dir", p.Reports})
 		requests := valueText(values, "requests-dir")
-		if requests != "" && strings.HasPrefix(filepath.Clean(requests)+"/", filepath.Clean(prev.Reports)+"/") {
+		if requests != "" && inside(filepath.Clean(requests), filepath.Clean(prev.Reports)) {
 			changes = append(changes, [2]string{"requests-dir", ""})
 		}
 		if valueText(values, "loop-name") != "" {
@@ -178,21 +183,29 @@ func rewritten(text string, values map[string]any, changes [][2]string) (string,
 	}
 	added := ""
 	for _, c := range changes {
-		scalar, err := yaml.Marshal(c[1])
-		if err != nil {
-			return "", fmt.Errorf("%s を書けない: %w", c[0], err)
-		}
 		if _, written := values[c[0]]; !written {
-			added += c[0] + ": " + string(scalar)
-			continue
-		}
-		path, err := yaml.PathString("$." + c[0])
-		if err == nil {
-			err = path.ReplaceWithReader(file, strings.NewReader(string(scalar)))
-		}
-		if err != nil {
+			line, err := yaml.Marshal(map[string]string{c[0]: c[1]})
+			if err != nil {
+				return "", fmt.Errorf("%s を書けない: %w", c[0], err)
+			}
+			added += string(line)
+		} else if err := swap(file, c[0], c[1]); err != nil {
 			return "", fmt.Errorf("前の設定の %s を替えられない: %w", c[0], err)
 		}
 	}
 	return strings.TrimRight(file.String(), "\n") + "\n" + added, nil
+}
+
+// WHY: 行末のコメントは値の節に付いているので、写さずに値を差し替えると消える
+func swap(file *ast.File, key, value string) error {
+	path := (&yaml.PathBuilder{}).Root().Child(key).Build()
+	old, err := path.FilterFile(file)
+	if err != nil {
+		return err
+	}
+	fresh, err := yaml.ValueToNode(value)
+	if err != nil {
+		return err
+	}
+	return errors.Join(fresh.SetComment(old.GetComment()), path.ReplaceWithNode(file, fresh))
 }

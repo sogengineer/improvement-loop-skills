@@ -105,6 +105,12 @@ func TestScenarioRealInitThenRequestThenRunnerOpensOnePullRequest(t *testing.T) 
 	}
 	w.env = append(w.env, "HOME="+home, "XDG_CONFIG_HOME="+home, "XDG_CACHE_HOME="+home,
 		"GIT_SSH_COMMAND='"+ssh+"'", "GIT_SSH_VARIANT=simple")
+	if err := os.WriteFile(filepath.Join(w.project, "Makefile"), []byte("check:\n\tcheck\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.git(w.project, "add", "Makefile")
+	w.git(w.project, "commit", "-q", "-m", "検査の目標を足す")
+	w.git(w.project, "push", "-q", "origin", "HEAD:main")
 	w.git(w.project, "remote", "set-url", "origin", "git@github.com:owner/name.git")
 	w.loop = filepath.Join(home, "agent-reports", "name-1")
 	sys := realInitSystem{realSystem{bin: bin, config: filepath.Join(w.loop, "config.yaml")}}
@@ -115,10 +121,10 @@ func TestScenarioRealInitThenRequestThenRunnerOpensOnePullRequest(t *testing.T) 
 		}
 	})
 
-	t.Log("$ loopctl init --yes --check check\n" + sys.output(w, "init", "--yes", "--check", "check"))
+	t.Log("$ loopctl init --yes\n" + sys.output(w, "init", "--yes"))
 	config, err := os.ReadFile(sys.config)
-	if err != nil || strings.Contains(string(config), "second-opinion-command") {
-		t.Fatalf("init の設定が無いか、つながっていない codex を独立レビューに書いた: %v\n%s", err, config)
+	if err != nil || strings.Contains(string(config), "second-opinion-command") || !strings.Contains(string(config), "\ncheck-command: make check\n") {
+		t.Fatalf("init の設定が無いか、検査を Makefile から選ばないか、つながっていない codex を独立レビューに書いた: %v\n%s", err, config)
 	}
 	t.Log("$ loopctl request\n" + sys.output(w, "request", realInitTrouble))
 	runner := w.startRunner(false)

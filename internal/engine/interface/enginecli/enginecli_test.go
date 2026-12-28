@@ -61,6 +61,26 @@ func TestStartOpensTheGoEngineOnlyOnce(t *testing.T) {
 	}
 }
 
+func TestALoopStoppedBetweenItsCopyAndItsRecordCanStartAgain(t *testing.T) {
+	config, loop := writeConfig(t)
+	if err := os.MkdirAll(loop, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.Pinned(loop), []byte("途中まで書いた写し"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := call(t, start, "--config", config); code != exitOK {
+		t.Fatalf("記録の無いループを始められない %d %s", code, errOut)
+	}
+	want, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(settings.Pinned(loop)); err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("途中の写しが残った %v %s", err, got)
+	}
+}
+
 func TestALoopNotStartedOrWithoutItsFoldersIsRefused(t *testing.T) {
 	config, _ := writeConfig(t)
 	if _, _, ok, err := Open(config); ok || err == nil {

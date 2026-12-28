@@ -35,42 +35,37 @@ func Complete(args []string, stderr io.Writer) ([]string, int) {
 	if !domain.TakesLoop(args) {
 		return args, exitOK
 	}
-	config, written := domain.ConfigArgument(args)
-	out := args
-	if !written {
-		var err error
-		if config, err = rememberedConfig(); err != nil {
+	if !domain.WritesConfig(args) {
+		config, err := rememberedConfig()
+		if err != nil {
 			say(stderr, err.Error())
 			return args, exitUsage
 		}
-		out = domain.WithConfig(args, config)
+		args = domain.WithConfig(args, config)
 	}
 	if args[0] != "runner" {
-		return out, exitOK
+		return args, exitOK
 	}
-	runs, foreground := runnercli.Runs(out[1:])
+	config, runs, foreground := runnercli.Runs(args[1:])
 	if !runs {
-		return out, exitOK
+		return args, exitOK
 	}
 	s, err := settings.Read(config)
 	if err != nil {
-		return out, exitOK // WHY: 読めない理由は、この後のランナーが伝える
+		return args, exitOK // WHY: 読めない理由は、この後のランナーが伝える
 	}
-	record := settings.Record(s.Loop)
-	_, unpinned := os.Stat(settings.Pinned(s.Loop))
-	_, unrecorded := os.Stat(record)
-	if errors.Is(unpinned, os.ErrNotExist) && errors.Is(unrecorded, os.ErrNotExist) {
+	entries, err := recordfile.NewRecordReader(settings.Record(s.Loop)).Entries()
+	switch {
+	case err != nil: // WHY: 別の形の版の記録でもここに来る。ランナーが、その版の実行ファイルに替わるか、理由を伝える
+	case len(entries) == 0:
 		if code := enginecli.Start([]string{"--config", config}, io.Discard, stderr); code != exitOK {
-			return out, code
+			return args, code
 		}
 		if foreground {
 			say(stderr, "ループを始めた。止めるときは Ctrl+C。進み具合は Loop Board か、別の端末の loopctl status で見る")
 		}
-		return out, exitOK
-	}
-	entries, err := recordfile.NewRecordReader(record).Entries()
-	if foreground && err == nil && engine.Finished(entries) {
+	case foreground && engine.Finished(entries):
 		say(stderr, "このループは終わっている。続けるなら loopctl init で次のループを作る")
 	}
-	return out, exitOK
+	return args, exitOK
 }

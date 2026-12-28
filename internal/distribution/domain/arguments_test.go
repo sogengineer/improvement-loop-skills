@@ -46,7 +46,7 @@ func TestAnInsertedConfigIsReadTogetherWithEveryGivenArgument(t *testing.T) {
 			args = append(args, last)
 		}
 		config := "/" + rapid.StringMatching(`[a-z ]{1,10}`).Draw(t, "config")
-		if _, written := ConfigArgument(args); written {
+		if WritesConfig(args) {
 			t.Fatalf("書いていないのに有ると読んだ %q", args)
 		}
 		out := WithConfig(args, config)
@@ -57,16 +57,16 @@ func TestAnInsertedConfigIsReadTogetherWithEveryGivenArgument(t *testing.T) {
 		if last != "" && !slices.Contains(rest, last) {
 			t.Fatalf("%q → %q: 語 %q が消えた", args, out, last)
 		}
-		if found, written := ConfigArgument(out); !written || found != config {
-			t.Fatalf("足した設定を読めない %q", out)
+		if !WritesConfig(out) {
+			t.Fatalf("足した設定が無いと読んだ %q", out)
 		}
 	})
 }
 
 func TestEveryWayOfWritingTheConfigIsRecognised(t *testing.T) {
 	for _, args := range [][]string{{"status", "--config", "c"}, {"status", "-config", "c"}, {"status", "--config=c"}, {"status", "-config=c"}} {
-		if config, written := ConfigArgument(args); !written || config != "c" {
-			t.Errorf("%q を読めない %q %v", args, config, written)
+		if !WritesConfig(args) {
+			t.Errorf("%q の設定を見落とした", args)
 		}
 	}
 	for _, args := range [][]string{{"init"}, {"hook"}, {}} {

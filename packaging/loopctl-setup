@@ -40,7 +40,7 @@ printf '{}' | "$root/bin/loopctl" hook pr-permission >/dev/null ||
 command -v claude >/dev/null 2>&1 || fail "claude が無い。Claude Code を入れてから、もう一度 loopctl-setup を流す"
 
 status=0
-running=$(pgrep -fl 'loopctl[^ ]* runner ') || status=$?
+running=$(pgrep -fl 'loopctl[^ ]* runner( |$)') || status=$?
 case $status in
 0)
 	warn "ランナーが動いている:"

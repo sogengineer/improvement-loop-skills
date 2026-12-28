@@ -68,15 +68,13 @@ func startable(s settings.Settings, store recordStore) error {
 	if err := os.MkdirAll(s.Loop, 0o700); err != nil {
 		return fmt.Errorf("ループのフォルダを作れない: %w", err)
 	}
-	if exists(settings.Pinned(s.Loop)) {
-		return errors.New("このループはもう始まっている（終わったループは、新しい reports-dir で始める）")
-	}
+	// WHY: 設定の写しの有無で見ると、写しを置いた直後に止まったループを、二度と始められない
 	entries, err := store.reader.Entries()
 	if err != nil {
 		return err
 	}
 	if len(entries) > 0 {
-		return errors.New("記録にもう行がある（前のループ）。新しい reports-dir で始める")
+		return errors.New("このループはもう始まっている（終わったループは、新しい reports-dir で始める）")
 	}
 	return nil
 }

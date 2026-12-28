@@ -38,6 +38,7 @@ type machine struct {
 	home, project, bin string
 	loopctl, gitPath   string
 	morePath           string
+	vars               []string
 }
 
 func put(t *testing.T, path, body string, mode os.FileMode) {
@@ -110,7 +111,8 @@ func (w machine) tool(name, script string) string {
 }
 
 func (w machine) gh(permission string) {
-	w.tool("gh", `echo '{"nameWithOwner":"you/my-app","defaultBranchRef":{"name":"main"},"description":"家計簿のアプリ","viewerPermission":"`+permission+`"}'`)
+	w.tool("gh", `[ "$*" = "repo view https://github.com/you/my-app --json nameWithOwner,defaultBranchRef,description,viewerPermission" ] || exit 1
+echo '{"nameWithOwner":"you/my-app","defaultBranchRef":{"name":"main"},"description":"家計簿のアプリ","viewerPermission":"`+permission+`"}'`)
 }
 
 func (w machine) setup(script string) {
@@ -118,8 +120,8 @@ func (w machine) setup(script string) {
 }
 
 func (w machine) env() []string {
-	return []string{"HOME=" + w.home, "PATH=" + w.bin + ":/usr/bin:/bin" + w.morePath, "GIT_CONFIG_NOSYSTEM=1",
-		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid"}
+	return append([]string{"HOME=" + w.home, "PATH=" + w.bin + ":/usr/bin:/bin" + w.morePath, "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid"}, w.vars...)
 }
 
 func (w machine) git(args ...string) {

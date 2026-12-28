@@ -17,6 +17,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/stepfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -24,6 +25,11 @@ import (
 const (
 	configName = "config.yaml"
 	reportsDir = "agent-reports"
+)
+
+var (
+	errTaken   = errors.New("別の loopctl init が、先に同じ番号のループを作った。もう一度 loopctl init を流す")
+	errStarted = errors.New("作っている間に、このループが始まった。もう一度 loopctl init を流すと、次のループを作る")
 )
 
 type folder struct {
@@ -42,6 +48,8 @@ func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+func inside(path, dir string) bool { return strings.HasPrefix(path+"/", dir+"/") }
 
 func readValues(config string) (string, map[string]any, error) {
 	raw, err := os.ReadFile(config)
@@ -72,14 +80,12 @@ func (f folder) Previous(config string) (application.Previous, bool, error) {
 	if err != nil {
 		return application.Previous{}, false, err
 	}
-	record := settings.Record(s.Loop)
-	prev := application.Previous{Config: config, Reports: filepath.Dir(s.Loop), Repo: valueText(values, "repo"), Project: s.Project,
+	entries, err := recordfile.NewRecordReader(settings.Record(s.Loop)).Entries()
+	return application.Previous{Config: config, Reports: filepath.Dir(s.Loop), Repo: valueText(values, "repo"), Project: s.Project,
 		MainBranch: s.MainBranch, Prepare: s.PrepareCommand, Check: s.CheckCommand, Build: s.BuildCommand,
 		Review: valueText(values, "second-opinion-command"), Agent: s.Agent, Rounds: s.Rounds, Themes: s.ThemesPerRound,
-		Started: exists(settings.Pinned(s.Loop)) || exists(record), Running: oslock.Held(oslock.RunnerLock(s.Loop))}
-	entries, err := recordfile.NewRecordReader(record).Entries()
-	prev.Finished = err == nil && engine.Finished(entries)
-	return prev, true, nil
+		Started: err != nil || len(entries) > 0, Finished: err == nil && engine.Finished(entries),
+		Running: oslock.Held(oslock.RunnerLock(s.Loop))}, true, nil
 }
 
 func repoName(repo string) string {
@@ -104,7 +110,32 @@ func (f folder) Place(repo string) (string, string, error) {
 	return reports, filepath.Join(reports, configName), nil
 }
 
+// WHY: 返事と仕上げを待つ間に、別の init が同じ番号を使うことも、runner がこのループを始めることもある
+func (f folder) claim(draft application.Draft) error {
+	if draft.Rewrites {
+		prev, _, err := f.Previous(draft.Config)
+		if err == nil && prev.Started {
+			return errStarted
+		}
+		return err
+	}
+	err := os.MkdirAll(filepath.Dir(draft.Reports), 0o700)
+	if err == nil {
+		err = os.Mkdir(draft.Reports, 0o700)
+	}
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		return errTaken
+	case err != nil:
+		return fmt.Errorf("ループのフォルダを作れない: %w", err)
+	}
+	return nil
+}
+
 func (f folder) Write(draft application.Draft) error {
+	if err := f.claim(draft); err != nil {
+		return err
+	}
 	for path, body := range draft.Rules {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return fmt.Errorf("決まりのファイルのフォルダを作れない: %w", err)
@@ -113,13 +144,15 @@ func (f folder) Write(draft application.Draft) error {
 			return fmt.Errorf("決まりのファイルを書けない: %w", err)
 		}
 	}
-	for _, dir := range []string{draft.Reports, filepath.Join(draft.Reports, "requests")} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return fmt.Errorf("ループのフォルダを作れない: %w", err)
-		}
+	if err := os.MkdirAll(filepath.Join(draft.Reports, "requests"), 0o700); err != nil {
+		return fmt.Errorf("受け箱を作れない: %w", err)
 	}
-	if err := os.WriteFile(draft.Config, []byte(draft.Text), 0o600); err != nil {
-		return fmt.Errorf("設定を書けない: %w", err)
+	config, err := filepath.EvalSymlinks(draft.Config)
+	if err != nil {
+		config = draft.Config // WHY: 新しいループの設定はまだ無いので、リンクを辿れない
+	}
+	if err := stepfile.Replace(config, []byte(draft.Text)); err != nil {
+		return err
 	}
 	if _, err := settings.Read(draft.Config); err != nil {
 		return fmt.Errorf("書いた設定を読み直せない: %w", err)

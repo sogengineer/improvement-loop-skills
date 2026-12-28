@@ -14,6 +14,7 @@ import (
 
 type fakeRepository struct {
 	noRoot, reviewer, table bool
+	elsewhere               bool
 	origin                  string
 	missing                 []string
 	hosted                  application.Hosted
@@ -26,6 +27,7 @@ func (f *fakeRepository) Root() (string, bool)                      { return "/p
 func (f *fakeRepository) Origin(string) string                      { return f.origin }
 func (f *fakeRepository) Installed(program string) bool             { return !slices.Contains(f.missing, program) }
 func (f *fakeRepository) Hosted(string) (application.Hosted, error) { return f.hosted, nil }
+func (f *fakeRepository) Owns(_, _ string) bool                     { return !f.elsewhere }
 func (f *fakeRepository) CheckTable(string) bool                    { return f.table }
 func (f *fakeRepository) ReviewerReady() bool                       { return f.reviewer }
 func (f *fakeRepository) Drift(_, _ string) (string, int)           { return f.branch, f.behind }
@@ -159,6 +161,14 @@ func TestThePreviousConfigIsInheritedAndAStartedLoopGetsANewFolder(t *testing.T)
 	w.folder.previous.Finished = true
 	if p = w.survey(t); strings.Contains(strings.Join(p.Warnings, "\n"), "まだ途中") {
 		t.Fatalf("終わったループを途中と言った %v", p.Warnings)
+	}
+}
+
+func TestThePreviousConfigOfAnotherCheckoutIsCopiedNotRewritten(t *testing.T) {
+	w := newWorld()
+	w.folder.previous, w.folder.found, w.repo.elsewhere = previous(), true, true
+	if p := w.survey(t); p.Project != "/p" || p.Config != "/r/new/config.yaml" || p.Check.Line() != "make check" || p.MainBranch != "trunk" {
+		t.Fatalf("別のチェックアウトの設定を、そのまま使うか書き直す %+v", p)
 	}
 }
 

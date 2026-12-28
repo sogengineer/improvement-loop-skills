@@ -57,6 +57,8 @@ func valuesOf(raw map[string]any) guardsettings.Values {
 		raw["auto-merge"] == true, raw["discussion-issues"] == true)
 }
 
+func Problems(raw map[string]any) []string { return valuesOf(raw).Problems() }
+
 type refusal struct{ lines []string }
 
 func (r refusal) Error() string {

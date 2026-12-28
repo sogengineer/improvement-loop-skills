@@ -156,6 +156,9 @@ func TestSetupChangesNothingWithoutClaudeOrWhileARunnerIsRunning(t *testing.T) {
 		"ランナーが動いている": {func(_ *testing.T, s installed) {
 			s.env["FAKE_PS"] = "321 /x/loopctl runner run --config c.yaml"
 		}, "halt"},
+		"ランナーが引数なしで動いている": {func(_ *testing.T, s installed) {
+			s.env["FAKE_PS"] = "321 /x/loopctl runner"
+		}, "321 /x/loopctl runner\n"},
 		"形の版の名で動いている": {func(_ *testing.T, s installed) {
 			s.env["FAKE_PS"] = "321 /x/loopctl-format-3 runner run --config c.yaml"
 		}, "321 /x/loopctl-format-3"},

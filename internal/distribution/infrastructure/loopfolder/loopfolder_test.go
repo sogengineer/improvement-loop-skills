@@ -4,6 +4,7 @@ package loopfolder
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +16,8 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	record "github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
 
 func newFolder(t *testing.T) (application.LoopFolder, string, string) {
@@ -145,11 +148,19 @@ func previousConfig(home, project string) (string, string) {
 		"check-command: make check   # 検査\nprepare-command: >-\n  npm ci\nrounds: 7\nuser-persona: 家族\nharness:\n  runner:\n    command: claude -p\n"
 }
 
+func begin(t *testing.T, reports string) {
+	t.Helper()
+	store := recordfile.NewRecordFile(settings.Record(filepath.Join(reports, "harness")), func() record.Instant { return 1 }, nil)
+	if _, err := store.Append(record.NewLoopStartedEntry(1, "go-1", "d", 1)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInheritingKeepsCommentsAndOtherKeysAndSwapsTheFolder(t *testing.T) {
 	f, home, project := newFolder(t)
 	config, body := previousConfig(home, project)
 	write(t, config, body)
-	write(t, filepath.Join(filepath.Dir(config), "harness", "config.yaml"), body)
+	begin(t, filepath.Dir(config))
 	prev, found, err := f.Previous(config)
 	if err != nil || !found || !prev.Started || prev.Running || prev.Repo != "o/app" || prev.Check != "make check" || prev.Prepare != "npm ci" {
 		t.Fatalf("%+v %v %v", prev, found, err)
@@ -204,18 +215,102 @@ func TestAnUnstartedPreviousLoopKeepsItsFolder(t *testing.T) {
 	f, home, project := newFolder(t)
 	config, body := previousConfig(home, project)
 	write(t, config, body)
+	p := unstarted(t, f, config)
+	create(t, f, p)
+	got := read(t, config)
+	for _, want := range []string{"reports-dir: " + p.Reports, "requests-dir: " + p.Reports + "/inbox", "loop-name: 一回目", "check-command: make ci # 検査"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q が無い:\n%s", want, got)
+		}
+	}
+}
+
+func unstarted(t *testing.T, f application.LoopFolder, config string) application.Plan {
+	t.Helper()
 	prev, _, err := f.Previous(config)
 	if err != nil || prev.Started {
 		t.Fatalf("%+v %v", prev, err)
 	}
-	p := application.Plan{Previous: &prev, Config: config, Reports: prev.Reports, Prepare: domain.NewCommand(prev.Prepare, ""),
-		Check: domain.NewCommand("make ci", ""), Build: domain.NewCommand("", "")}
+	return application.Plan{Previous: &prev, Project: prev.Project, Config: config, Reports: prev.Reports, Check: domain.NewCommand("make ci", "")}
+}
+
+func TestAFolderTakenWhileWaitingIsNotOverwritten(t *testing.T) {
+	f, _, project := newFolder(t)
+	first, second := newPlan(t, f, project), newPlan(t, f, t.TempDir())
+	create(t, f, first)
+	before := read(t, first.Config)
+	draft, err := f.Draft(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Write(draft); !errors.Is(err, errTaken) || read(t, first.Config) != before {
+		t.Fatalf("先に作られたループを上書きした %v", err)
+	}
+}
+
+func TestALoopStartedWhileWaitingKeepsItsConfig(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body)
+	p := unstarted(t, f, config)
+	draft, err := f.Draft(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	begin(t, p.Reports)
+	if err := f.Write(draft); !errors.Is(err, errStarted) || read(t, config) != body {
+		t.Fatalf("始まったループの設定を書き換えた %v", err)
+	}
+}
+
+func TestRewritingReplacesTheFileBehindTheLinkInOneStep(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	original := filepath.Join(home, "dotfiles", "app.yaml")
+	write(t, original, body)
+	if err := errors.Join(os.MkdirAll(filepath.Dir(config), 0o700), os.Symlink(original, config)); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := os.Open(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = opened.Close() }() // WHY: 読むだけなので、閉じられなくても結果は変わらない
+	create(t, f, unstarted(t, f, config))
+	if old, err := io.ReadAll(opened); err != nil || string(old) != body {
+		t.Fatalf("元のファイルを直に書き換えた（途中で止まると値が残らない） %v\n%s", err, old)
+	}
+	if info, err := os.Lstat(config); err != nil || info.Mode()&os.ModeSymlink == 0 || !strings.Contains(read(t, original), "check-command: make ci") {
+		t.Fatalf("リンクの先を書き直していない %v\n%s", err, read(t, original))
+	}
+}
+
+func TestInheritingInAnotherCheckoutPointsAtThatCheckout(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body+"agents-file: AGENTS.md\ncomment-policy-file: "+project+"/.claude/comment-policy.md\nui-principles-file: "+project+"-other/x.md\n")
+	prev, _, err := f.Previous(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := newPlan(t, f, "/moved/app")
+	p.Previous = &prev
 	create(t, f, p)
-	got := read(t, config)
-	for _, want := range []string{"reports-dir: " + prev.Reports, "requests-dir: " + prev.Reports + "/inbox", "loop-name: 一回目", "check-command: make ci"} {
+	got := read(t, p.Config)
+	for _, want := range []string{"project-dir: /moved/app\n", "comment-policy-file: /moved/app/.claude/comment-policy.md\n",
+		"ui-principles-file: " + project + "-other/x.md\n", "agents-file: AGENTS.md\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q が無い:\n%s", want, got)
 		}
+	}
+}
+
+func TestAnInheritedValueThatIsNotTextIsRefusedAsTheRunnerDoes(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body+"ui-paths-regex: false\n")
+	if _, err := f.Draft(unstarted(t, f, config)); !errors.Is(err, errRefusedByGuards) {
+		t.Fatalf("断らない %v", err)
 	}
 }
 
@@ -234,6 +329,11 @@ func TestRewritingTouchesOnlyTheChangedValues(t *testing.T) {
 	}
 	for _, c := range changes {
 		values[c[0]] = c[1]
+	}
+	for _, want := range []string{"reports-dir: /new # <reports-dir>", "# <check-command>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("替えた行のコメント %q が消えた", want)
+		}
 	}
 	after := map[string]any{}
 	if err := yaml.Unmarshal([]byte(got), &after); err != nil || !reflect.DeepEqual(after, values) {

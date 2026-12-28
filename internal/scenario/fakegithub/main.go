@@ -45,7 +45,7 @@ func gh(s script.Script, argv []string) int {
 		say("github.com\n  Logged in to github.com account fake")
 		return 0
 	}
-	if len(argv) >= 3 && argv[0] == "repo" && argv[1] == "view" && argv[2] == "https://github.com/"+s.Repo {
+	if slices.Equal(argv, []string{"repo", "view", "https://github.com/" + s.Repo, "--json", "nameWithOwner,defaultBranchRef,description,viewerPermission"}) {
 		return printJSON(map[string]any{"nameWithOwner": s.Repo, "defaultBranchRef": map[string]string{"name": "main"},
 			"description": "", "viewerPermission": "ADMIN"})
 	}

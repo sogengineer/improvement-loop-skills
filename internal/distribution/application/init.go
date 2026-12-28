@@ -33,6 +33,7 @@ type Repository interface {
 	Origin(root string) string
 	Installed(program string) bool
 	Hosted(origin string) (Hosted, error)
+	Owns(root, project string) bool
 	Facts(root string) domain.Facts
 	CheckTable(root string) bool
 	ReviewerReady() bool
@@ -79,6 +80,7 @@ type Plan struct {
 type Draft struct {
 	Config, Reports, Text string
 	Rules                 map[string]string
+	Rewrites              bool
 }
 
 type Initializer struct {
@@ -170,10 +172,14 @@ func (in Initializer) inherit(p *Plan, from string) error {
 	case prev.Running:
 		return fmt.Errorf("%w。loopctl runner instruct --config %s halt で止めてから、もう一度 loopctl init を流す", ErrRunnerRunning, prev.Config)
 	}
-	p.Previous, p.Project, p.MainBranch = &prev, prev.Project, prev.MainBranch
+	p.Previous, p.MainBranch = &prev, prev.MainBranch
+	// WHY: 別の clone や動かす前の場所を引き継ぐと、今いる所でないチェックアウトを読み書きする
+	if in.repo.Owns(p.Project, prev.Project) {
+		p.Project = prev.Project
+	}
 	p.Prepare, p.Check, p.Build = domain.NewCommand(prev.Prepare, ""), domain.NewCommand(prev.Check, ""), domain.NewCommand(prev.Build, "")
 	p.Review, p.Agent, p.Rounds, p.Themes = prev.Review, prev.Agent, prev.Rounds, prev.Themes
-	if !prev.Started {
+	if !prev.Started && p.Project == prev.Project {
 		p.Reports, p.Config = prev.Reports, prev.Config
 		return nil
 	}

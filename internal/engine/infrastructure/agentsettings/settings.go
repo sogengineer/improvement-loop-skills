@@ -65,6 +65,15 @@ func childEnv() []string {
 	return out
 }
 
+// WHY: git のフックの中などで打つと、今いるフォルダでなく、変数の指す別のリポジトリを読み書きする
+func UnsetGitLocation() {
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); localGitVar(name) {
+			_ = os.Unsetenv(name) // WHY: 失敗するのは名が空のときだけで、一覧に空の名は無い
+		}
+	}
+}
+
 func localGitVar(name string) bool {
 	switch name {
 	case "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_OBJECT_DIRECTORY",

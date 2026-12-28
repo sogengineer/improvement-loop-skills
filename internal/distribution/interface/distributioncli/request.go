@@ -55,7 +55,7 @@ func placeRequest(config string, request domain.Request) (started bool, err erro
 	if err != nil {
 		return false, err
 	}
-	if _, err := os.Stat(settings.Pinned(s.Loop)); err == nil {
+	if _, err := os.Stat(settings.Record(s.Loop)); err == nil {
 		snapshot, err := (&source.Source{Loop: s.Loop}).Read()
 		if err != nil {
 			return true, err

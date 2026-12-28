@@ -12,6 +12,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/infrastructure/finish"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/infrastructure/loopfolder"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/infrastructure/repository"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/agentsettings"
 	"github.com/sogengineer/improvement-loop-skills/skills"
 )
 
@@ -24,6 +25,7 @@ const (
 type place struct{ dir, home, self string }
 
 func newPlace() (place, error) {
+	agentsettings.UnsetGitLocation()
 	dir, err := os.Getwd()
 	if err != nil {
 		return place{}, fmt.Errorf("今のフォルダを引けない: %w", err)

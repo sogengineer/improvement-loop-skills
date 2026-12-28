@@ -120,6 +120,8 @@ func mainArgs(args []string) (string, options, error) {
 	opts, err := parse(args)
 	switch {
 	case err != nil:
+	case sub == "run" && len(opts.rest) > 0:
+		err = fmt.Errorf("loopctl runner に %s は無い", opts.rest[0])
 	case sub == "instruct":
 		_, _, err = instruction(opts)
 	case sub == "service":
@@ -128,11 +130,11 @@ func mainArgs(args []string) (string, options, error) {
 	return sub, opts, err
 }
 
-// WHY: 別の読み方で決めると、--help や打ち間違いでもループが始まり、config.yaml の書き換えが効かなくなる
-func Runs(args []string) (runs, foreground bool) {
+// WHY: 別の読み方で決めると、--help や打ち間違いでも、ほかの値に書いた設定のループでも始まってしまう
+func Runs(args []string) (config string, runs, foreground bool) {
 	sub, opts, err := mainArgs(args)
-	foreground = err == nil && sub == "run" && len(opts.rest) == 0
-	return foreground || err == nil && sub == "service" && opts.rest[0] == "install", foreground
+	foreground = err == nil && sub == "run"
+	return opts.config, foreground || err == nil && sub == "service" && opts.rest[0] == "install", foreground
 }
 
 //declscope:shared

@@ -54,6 +54,26 @@ func TestUsageTellsTheCurrentLimits(t *testing.T) {
 	}
 }
 
+func TestAWordTheRunnerDoesNotKnowIsRefusedBeforeAnythingOpens(t *testing.T) {
+	opened := false
+	choose := func(string) (GoEngine, bool, error) { opened = true; return GoEngine{}, false, nil }
+	var stdout, stderr bytes.Buffer
+	code := Main([]string{"--config", "/c.yaml", "stauts"}, &stdout, &stderr, choose)
+	if code != exitUsage || opened || !strings.Contains(stderr.String(), "stauts") {
+		t.Fatalf("打ち間違いで回った %d %v %s", code, opened, stderr.String())
+	}
+	if _, runs, foreground := Runs([]string{"--config", "/c.yaml", "stauts"}); runs || foreground {
+		t.Fatal("打ち間違いを、回す呼び方と読んだ")
+	}
+}
+
+func TestTheConfigToStartIsTheOneTheRunnerReads(t *testing.T) {
+	config, runs, foreground := Runs([]string{"--config", "/a.yaml", "--text", "--config=/b.yaml"})
+	if config != "/a.yaml" || !runs || !foreground {
+		t.Fatalf("別の設定を始める %q %v %v", config, runs, foreground)
+	}
+}
+
 func TestRunnerRefusesALoopItCannotOpen(t *testing.T) {
 	for _, c := range []struct {
 		name string
