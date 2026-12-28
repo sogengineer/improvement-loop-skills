@@ -45,6 +45,10 @@ func gh(s script.Script, argv []string) int {
 		say("github.com\n  Logged in to github.com account fake")
 		return 0
 	}
+	if len(argv) >= 3 && argv[0] == "repo" && argv[1] == "view" && argv[2] == "https://github.com/"+s.Repo {
+		return printJSON(map[string]any{"nameWithOwner": s.Repo, "defaultBranchRef": map[string]string{"name": "main"},
+			"description": "", "viewerPermission": "ADMIN"})
+	}
 	state, err := script.LoadGitHub(s.Scratch)
 	if err != nil {
 		warn(err)
