@@ -53,9 +53,12 @@ func (s *Source) Place(title, body string) error {
 	if err != nil {
 		return err
 	}
-	dir := pinned.Requests
 	s.placing.Lock()
 	defer s.placing.Unlock()
+	return PlaceRequest(pinned.Requests, title, body)
+}
+
+func PlaceRequest(dir, title, body string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("受け箱を作れない: %w", err)
 	}
@@ -64,9 +67,7 @@ func (s *Source) Place(title, body string) error {
 	if err != nil {
 		return fmt.Errorf("要求を書けない: %w", err)
 	}
-	defer func() {
-		_ = os.Remove(draft.Name()) // WHY: 残っても . で始まるので受け付けは読まない
-	}()
+	defer func() { _ = os.Remove(draft.Name()) }() // WHY: 残っても . で始まるので受け付けは読まない
 	_, err = draft.WriteString("# " + title + "\n\n" + body + "\n")
 	if err := errors.Join(err, draft.Close()); err != nil {
 		return fmt.Errorf("要求を書けない: %w", err)
