@@ -128,6 +128,13 @@ func mainArgs(args []string) (string, options, error) {
 	return sub, opts, err
 }
 
+// WHY: 別の読み方で決めると、--help や打ち間違いでもループが始まり、config.yaml の書き換えが効かなくなる
+func Runs(args []string) (runs, foreground bool) {
+	sub, opts, err := mainArgs(args)
+	foreground = err == nil && sub == "run" && len(opts.rest) == 0
+	return foreground || err == nil && sub == "service" && opts.rest[0] == "install", foreground
+}
+
 //declscope:shared
 type limitFlags struct {
 	rescheduleTime   time.Duration
@@ -239,7 +246,7 @@ type loop struct {
 	engine GoEngine
 }
 
-var errNoLoop = errors.New("ループを開けない（Go のエンジンの loopctl init が済んでいないか、設定にループの場所が無い）")
+var errNoLoop = errors.New("まだ始めていないループ。loopctl runner で始める")
 
 func open(o options, choose EngineChoice) (loop, error) {
 	g, ok, err := choose(o.config)

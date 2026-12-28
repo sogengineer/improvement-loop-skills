@@ -90,7 +90,7 @@ func Open(config string) (loop string, e *engine.Engine, ok bool, err error) {
 		return s.Loop, nil, false, err
 	}
 	if err != nil || len(entries) == 0 || entries[0].Kind() != domain.LoopStarted {
-		return "", nil, false, errors.New("まだ始めていないループは、先に loopctl start --config で始める")
+		return "", nil, false, errors.New("まだ始めていないループ。loopctl runner で始める")
 	}
 	pinned, err := settings.Read(settings.Pinned(s.Loop))
 	if err != nil {
