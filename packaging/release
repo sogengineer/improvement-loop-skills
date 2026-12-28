@@ -30,9 +30,9 @@ tar -xf "$work/src.tar" -C "$src" || fail "$head の中身を開けない"
 version=$(pick "$src/.claude-plugin/plugin.json")
 [ -n "$version" ] || fail ".claude-plugin/plugin.json から版を読めない"
 # WHY: Release を消しても tag は残る。そこへ出し直すと、tag の指すソースと配る物が食い違う
-tag=$(git ls-remote origin "refs/tags/v$version") || fail "origin の tag を調べられない"
+tag=$(git ls-remote origin "refs/tags/v$version" "refs/tags/v$version^{}") || fail "origin の tag を調べられない"
 case $tag in
-'' | "$head"*) ;;
+'' | *"$head"*) ;;
 *) fail "v$version の tag が別のコミットにもうある。版を上げてから流す" ;;
 esac
 

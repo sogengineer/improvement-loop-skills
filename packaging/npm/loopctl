@@ -12,8 +12,8 @@ case $machine in
 *) targets= ;;
 esac
 # WHY: npm が入れるのは本体の中か隣だけ。上のフォルダまで探すと、別の版の loopctl を起こしうる
-for modules in "$package/node_modules" "$(dirname "$package")"; do
-	for target in $targets; do
+for target in $targets; do
+	for modules in "$package/node_modules" "$(dirname "$package")"; do
 		bin=$modules/improvement-loop-$target/bin/loopctl
 		[ ! -x "$bin" ] || exec "$bin" "$@"
 	done

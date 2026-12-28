@@ -5,6 +5,7 @@ package packaging
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -67,6 +68,16 @@ func TestTheEntryStartsTheBinaryForThisMachineWithTheSameArgumentsInputAndExitCo
 				t.Errorf("%s 用が起きないか、引数・標準入力・終了コードがそのまま渡らない: %+v", c.want, got)
 			}
 		})
+	}
+}
+
+func TestTheEntryPrefersTheBinaryOfThisMachineToANearerOne(t *testing.T) {
+	t.Parallel()
+	e := newEntry(t, "Darwin arm64")
+	e.install(t, []string{"darwin-x64"}, "improvement-loop", "node_modules")
+	e.install(t, []string{"darwin-arm64"})
+	if got := e.run(t, e.dir, e.command); !strings.HasPrefix(got.out, "darwin-arm64\n") {
+		t.Errorf("近くにある Intel 用を先に起こした: %+v", got)
 	}
 }
 

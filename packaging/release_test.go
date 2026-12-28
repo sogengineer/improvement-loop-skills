@@ -226,6 +226,16 @@ func TestReleaseResumesAfterAStopAndSkipsWhatIsAlreadyPublished(t *testing.T) {
 	expectCalls(t, p.takeCalls(t), head, seen)
 }
 
+func TestReleaseAcceptsAnAnnotatedTagOnTheSameCommit(t *testing.T) {
+	t.Parallel()
+	p := newPublished(t)
+	p.git(t, p.root, "tag", "-a", "-m", "先に付けた tag", "v"+skillsVersion)
+	p.git(t, p.root, "push", "--quiet", "origin", "v"+skillsVersion)
+	if got := p.release(t); got.code != 0 {
+		t.Fatalf("同じコミットの tag を、別のコミットの物と読んだ: %+v", got)
+	}
+}
+
 func TestReleaseStopsAtAVersionPublishedFromAnotherCommit(t *testing.T) {
 	t.Parallel()
 	p := newPublished(t)
