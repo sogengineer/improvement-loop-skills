@@ -123,7 +123,7 @@ func TestSetupInstallsEverythingAndRepeatsWithTheSameResult(t *testing.T) {
 			t.Errorf("知らせに %q が無い: %s", want, first.out)
 		}
 	}
-	for _, unwanted := range []string{"そろう", "PATH", "前の版", "次にすること"} {
+	for _, unwanted := range []string{"そろう", "前の版", "次にすること"} {
 		if strings.Contains(first.out, unwanted) {
 			t.Errorf("要らない知らせ %q が出た: %s", unwanted, first.out)
 		}
@@ -295,24 +295,15 @@ func TestSetupTellsHowToUpdateTheGuardsInRepositoriesOnlyWhenTheirVersionChanged
 	}
 }
 
-func TestSetupTellsAboutAnotherSkillsVersionAndAnotherLoopctlOnPath(t *testing.T) {
+func TestSetupTellsWhenTheSkillsInClaudeCodeAreAnotherVersion(t *testing.T) {
 	t.Parallel()
 	s := newInstalled(t)
-	bin := filepath.Join(s.dir, "bin")
-	link(t, filepath.Join(s.pkg, "bin", "loopctl"), filepath.Join(bin, "loopctl"))
-	s.env["EXTRA_PATH"] = bin + ":"
-	if got := s.setup(t); got.code != 0 || strings.Contains(got.out, "PATH") {
-		t.Errorf("自分の loopctl が先に見つかるのに知らせた: %+v", got)
-	}
-	other := filepath.Join(s.dir, "other")
-	script(t, filepath.Join(other, "loopctl"), fakeLoopctl("別の版", "0"))
-	s.env["EXTRA_PATH"] = other + ":" + bin + ":"
 	s.env["FAKE_SKILLS"] = "9.9.9"
 	got := s.setup(t)
 	if got.code != 0 {
 		t.Fatalf("知らせるだけのはずが落ちた: %+v", got)
 	}
-	for _, want := range []string{filepath.Join(other, "loopctl"), "9.9.9", "npm install -g improvement-loop@latest"} {
+	for _, want := range []string{"9.9.9", "npm install -g improvement-loop@latest"} {
 		if !strings.Contains(got.out, want) {
 			t.Errorf("知らせに %q が無い: %s", want, got.out)
 		}

@@ -140,7 +140,7 @@ func (m *machine) run(t *testing.T, dir, name string, args ...string) result {
 	t.Helper()
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
-	cmd.Env = []string{"PATH=" + m.fakes + ":" + m.env["EXTRA_PATH"] + "/usr/bin:/bin"}
+	cmd.Env = []string{"PATH=" + m.fakes + ":/usr/bin:/bin"}
 	for key, value := range m.env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}

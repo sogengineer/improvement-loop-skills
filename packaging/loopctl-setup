@@ -134,12 +134,4 @@ if [ "$copy_version" != "$version" ]; then
 	say "Claude Code の写しのスキル集は ${copy_version:-読めない}、このパッケージは ${version}。npm install -g improvement-loop@latest の後に、もう一度 loopctl setup を流すと、そろう"
 fi
 
-found=$(command -v loopctl || true)
-if [ -n "$found" ]; then
-	real=$(readlink -f "$found" || printf '%s' "$found")
-	if [ "$real" != "$root/bin/loopctl" ]; then
-		say "いま loopctl と打つと、このパッケージの物ではなく ${real} が動く（PATH で先に見つかるのは ${found}）"
-	fi
-fi
-
 say "開いている Claude Code は、開き直す"
