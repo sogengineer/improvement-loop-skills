@@ -88,19 +88,21 @@ cd my-app
 loopctl init
 ```
 
-リポジトリを読んで、設定を作ります。確かめるのは、検査のコマンドが合っているかだけです。
+リポジトリを読んで、設定の案を見せます。確かめるのは、検査のコマンドが合っているかだけです。違えば `n` で書き直せます。
 
 ```text
-対象: you/my-app（main）
+対象: you/my-app（main）  ~/my-app
 準備: npm ci（package-lock.json から）
 検査: npm run check（package.json から）
 ビルド: npm run build（package.json から）
+独立レビュー: codex exec --sandbox read-only
+エージェント: claude -p --permission-mode auto（編集とコマンドは、Claude Code の自動の確認を通る）
+回す量: 3周（1周に2件まで）
 場所: ~/agent-reports/my-app-1
+入れる物: Claude Code のスキルとフック・Loop Board（~/Applications）
 
 この内容で作りますか？ [Y/n]
 ```
-
-初めてのときは、Claude Code のスキルと、Mac なら画面のアプリも一緒に入ります。
 
 ### 3. 困りごとを置いて、回す
 
