@@ -75,6 +75,14 @@ func TestALoopNotStartedOrWithoutItsFoldersIsRefused(t *testing.T) {
 	}
 }
 
+func TestStatusOfALoopNotStartedSaysHowToStartIt(t *testing.T) {
+	config, _ := writeConfig(t)
+	code, out, errOut := call(t, status, "--config", config)
+	if code != exitOK || !strings.Contains(out, "loopctl runner --config "+config) || strings.Contains(out, "resume") {
+		t.Fatalf("始めていないループで、始め方を言わない %d %s %s", code, out, errOut)
+	}
+}
+
 func TestStatusMetricsAndAnswerReadOnlyTheRecord(t *testing.T) {
 	config, loop := writeConfig(t)
 	if code, _, errOut := call(t, start, "--config", config); code != exitOK {

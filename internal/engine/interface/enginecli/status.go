@@ -53,6 +53,10 @@ func Status(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
+	if len(entries) == 0 && !*asJSON {
+		say(stdout, "まだ始めていないループ\t→ loopctl runner --config "+*config)
+		return exitOK
+	}
 	head, _ := worktree.NewMainline(s.Project, s.MainBranch, gitLimit).Head() // WHY: 読めなければ空で、マージ後の取り込みのレーンを出さないだけ
 	view := statusOf(entries, head, oslock.Held(oslock.RunnerLock(s.Loop)))
 	if *asJSON {
