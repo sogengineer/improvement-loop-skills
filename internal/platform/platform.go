@@ -42,7 +42,7 @@ func Advice(running, want Target, rosetta bool) string {
 	var head string
 	switch {
 	case rosetta:
-		head = fmt.Sprintf("loopctl: この実行ファイル（%s）は Rosetta の下で動いている。この機械には %s を置く", running.BinaryName(), want.BinaryName())
+		head = fmt.Sprintf("loopctl: この実行ファイル（%s）は Rosetta の下で動いている。この機械には %s を置く（npm で入れたなら、arm64 版の Node で npm install -g improvement-loop@latest を流す）", running.BinaryName(), want.BinaryName())
 	case want != Target{}:
 		head = fmt.Sprintf("loopctl: この実行ファイル（%s）はこの機械に合わない。この機械には %s を置く", running.BinaryName(), want.BinaryName())
 	default:

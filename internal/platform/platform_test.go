@@ -46,7 +46,7 @@ func TestAnAmd64BinaryUnderRosettaStopsAndNamesTheArm64Binary(t *testing.T) {
 		t.Errorf("置く実行ファイルが arm64 でない: %+v", mismatch)
 	}
 	text := Advice(mismatch.Running, mismatch.Want, mismatch.Rosetta)
-	for _, want := range []string{"Rosetta", "loopctl-darwin-amd64", "この機械には loopctl-darwin-arm64 を置く"} {
+	for _, want := range []string{"Rosetta", "loopctl-darwin-amd64", "この機械には loopctl-darwin-arm64 を置く", "arm64 版の Node で npm install -g improvement-loop@latest を流す"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("文に %q が無い: %s", want, text)
 		}

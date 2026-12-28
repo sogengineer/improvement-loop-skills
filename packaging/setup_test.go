@@ -24,13 +24,12 @@ func fakeLoopctl(mark string, code string) string {
 	return "#!/bin/sh\n# " + mark + "\n[ \"$*\" = \"hook pr-permission\" ] && [ \"$(cat)\" = '{}' ] || exit 9\nexit " + code + "\n"
 }
 
-// WHY: Homebrew は bin に symlink を張るので、直に流すと根の求め方の壊れを見逃す
 func newInstalled(t *testing.T) installed {
 	t.Helper()
 	m := newMachine(t)
 	m.fakeClaude(t)
 	m.fakePgrep(t)
-	pkg := filepath.Join(m.dir, "cellar", skillsVersion)
+	pkg := filepath.Join(m.dir, "lib", "node_modules", "improvement-loop", "node_modules", "improvement-loop-darwin-arm64")
 	body, err := os.ReadFile("loopctl-setup")
 	if err != nil {
 		t.Fatal(err)
@@ -40,9 +39,7 @@ func newInstalled(t *testing.T) installed {
 	write(t, filepath.Join(pkg, "libexec", "version"), skillsVersion+"\n", 0o644)
 	write(t, filepath.Join(pkg, "libexec", "guards-version"), guardsVersion+"\n", 0o644)
 	write(t, filepath.Join(pkg, appName, "Contents", "mark"), "新しい版", 0o644)
-	command := filepath.Join(m.dir, "brew", "bin", "loopctl-setup")
-	link(t, filepath.Join(pkg, "bin", "loopctl-setup"), command)
-	return installed{machine: m, pkg: pkg, command: command,
+	return installed{machine: m, pkg: pkg, command: filepath.Join(pkg, "bin", "loopctl-setup"),
 		loopctl: filepath.Join(m.binHome, guardsVersion, "loopctl"), app: filepath.Join(m.home, "Applications", appName)}
 }
 
@@ -121,12 +118,12 @@ func TestSetupInstallsEverythingAndRepeatsWithTheSameResult(t *testing.T) {
 	if got := read(t, filepath.Join(s.app, "Contents", "mark")); got != "新しい版" {
 		t.Errorf("アプリが置かれていない: %q", got)
 	}
-	for _, want := range []string{s.loopctl, s.app, "#設定を書く", "開き直す"} {
+	for _, want := range []string{s.loopctl, s.app, "開き直す"} {
 		if !strings.Contains(first.out, want) {
 			t.Errorf("知らせに %q が無い: %s", want, first.out)
 		}
 	}
-	for _, unwanted := range []string{"そろう", "PATH", "前の版"} {
+	for _, unwanted := range []string{"そろう", "PATH", "前の版", "次にすること"} {
 		if strings.Contains(first.out, unwanted) {
 			t.Errorf("要らない知らせ %q が出た: %s", unwanted, first.out)
 		}
@@ -177,6 +174,9 @@ func TestSetupChangesNothingWithoutClaudeOrWhileARunnerIsRunning(t *testing.T) {
 			if got.code != 1 || !strings.HasPrefix(got.errOut, "loopctl-setup: ") || !strings.Contains(got.errOut, c.message) {
 				t.Errorf("1 と %q を期待する: %+v", c.message, got)
 			}
+			if name != "pgrep が失敗する" && name != "claude が無い" && !strings.Contains(got.errOut, "loopctl setup を流す") {
+				t.Errorf("流し直し方が無い: %s", got.errOut)
+			}
 			if calls := s.logged(); calls != nil {
 				t.Errorf("claude を呼んだ: %q", calls)
 			}
@@ -197,7 +197,7 @@ func TestSetupStopsAndKeepsThePreviousFilesWhenSomethingIsWrong(t *testing.T) {
 		message string
 		calls   int
 	}{
-		"ガードの版が違う": {func(_ *testing.T, s installed) { s.env["FAKE_GUARDS"] = "9.9.9" }, "brew upgrade improvement-loop", 2},
+		"ガードの版が違う": {func(_ *testing.T, s installed) { s.env["FAKE_GUARDS"] = "9.9.9" }, "npm install -g improvement-loop@latest の後に、もう一度 loopctl setup を流す", 2},
 		"claude の命令が失敗する": {func(_ *testing.T, s installed) {
 			s.env["FAKE_FAIL"] = "plugin update"
 		}, "plugin update", 4},
@@ -298,21 +298,21 @@ func TestSetupTellsHowToUpdateTheGuardsInRepositoriesOnlyWhenTheirVersionChanged
 func TestSetupTellsAboutAnotherSkillsVersionAndAnotherLoopctlOnPath(t *testing.T) {
 	t.Parallel()
 	s := newInstalled(t)
-	brew := filepath.Dir(s.command)
-	link(t, filepath.Join(s.pkg, "bin", "loopctl"), filepath.Join(brew, "loopctl"))
-	s.env["EXTRA_PATH"] = brew + ":"
+	bin := filepath.Join(s.dir, "bin")
+	link(t, filepath.Join(s.pkg, "bin", "loopctl"), filepath.Join(bin, "loopctl"))
+	s.env["EXTRA_PATH"] = bin + ":"
 	if got := s.setup(t); got.code != 0 || strings.Contains(got.out, "PATH") {
 		t.Errorf("自分の loopctl が先に見つかるのに知らせた: %+v", got)
 	}
 	other := filepath.Join(s.dir, "other")
 	script(t, filepath.Join(other, "loopctl"), fakeLoopctl("別の版", "0"))
-	s.env["EXTRA_PATH"] = other + ":" + brew + ":"
+	s.env["EXTRA_PATH"] = other + ":" + bin + ":"
 	s.env["FAKE_SKILLS"] = "9.9.9"
 	got := s.setup(t)
 	if got.code != 0 {
 		t.Fatalf("知らせるだけのはずが落ちた: %+v", got)
 	}
-	for _, want := range []string{filepath.Join(other, "loopctl"), "9.9.9", "brew upgrade improvement-loop"} {
+	for _, want := range []string{filepath.Join(other, "loopctl"), "9.9.9", "npm install -g improvement-loop@latest"} {
 		if !strings.Contains(got.out, want) {
 			t.Errorf("知らせに %q が無い: %s", want, got.out)
 		}
@@ -332,6 +332,16 @@ func TestSetupLeavesTheAppAloneWithoutOneInThePackage(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(s.home, "Applications")); err == nil {
 		t.Error("Applications を作った")
+	}
+}
+
+func TestSetupNeverMentionsTheOldWayOfInstalling(t *testing.T) {
+	t.Parallel()
+	body := read(t, "loopctl-setup")
+	for _, unwanted := range []string{"brew", "もう一度 loopctl-setup", "次にすること"} {
+		if body == "" || strings.Contains(body, unwanted) {
+			t.Errorf("loopctl-setup を読めないか、%q が残っている", unwanted)
+		}
 	}
 }
 

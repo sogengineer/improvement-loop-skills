@@ -1,0 +1,13 @@
+#!/bin/sh
+# npm で入れた loopctl の入口。OS ごとの版に入っている実行ファイルを起こす。
+self=$(readlink -f "$0") || exit 1
+dir=$(dirname "$(dirname "$self")")
+while :; do
+	for bin in "$dir"/node_modules/improvement-loop-*/bin/loopctl; do
+		[ ! -x "$bin" ] || exec "$bin" "$@"
+	done
+	[ "$dir" != / ] || break
+	dir=$(dirname "$dir")
+done
+printf 'loopctl: この機械（%s）で動く実行ファイルが入っていない。配っているのは Mac と Linux の arm64・x64。その機械なら、npm install -g improvement-loop@latest を流し直す\n' "$(uname -sm)" >&2
+exit 1
