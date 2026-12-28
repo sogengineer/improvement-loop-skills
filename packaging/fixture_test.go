@@ -4,6 +4,7 @@ package packaging
 
 import (
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,19 +145,40 @@ func (m *machine) run(t *testing.T, dir, name string, args ...string) result {
 	for key, value := range m.env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
-	cmd.Stdin = strings.NewReader("標準入力の行\n")
-	var out, errOut strings.Builder
-	cmd.Stdout, cmd.Stderr = &out, &errOut
+	// WHY: パイプで渡すと、スクリプトの中で命令の入出力をつなぎ替えても見分けられない
+	in, out := m.stream(t, "標準入力の行\n"), m.stream(t, "")
+	var errOut strings.Builder
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, &errOut
 	err := cmd.Run()
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
-		return result{out.String(), errOut.String(), 0}
+		return result{read(t, out.Name()), errOut.String(), 0}
 	case errors.As(err, &exit):
-		return result{out.String(), errOut.String(), exit.ExitCode()}
+		return result{read(t, out.Name()), errOut.String(), exit.ExitCode()}
 	}
 	t.Fatal(err)
 	return result{}
+}
+
+func (m *machine) stream(t *testing.T, content string) *os.File {
+	t.Helper()
+	file, err := os.CreateTemp(m.dir, "stream-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := file.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := file.WriteString(content); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	return file
 }
 
 func (m *machine) logged() []string {

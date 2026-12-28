@@ -31,7 +31,10 @@ version=$(pick "$src/.claude-plugin/plugin.json")
 [ -n "$version" ] || fail ".claude-plugin/plugin.json から版を読めない"
 # WHY: Release を消しても tag は残る。そこへ出し直すと、tag の指すソースと配る物が食い違う
 tag=$(git ls-remote origin "refs/tags/v$version") || fail "origin の tag を調べられない"
-[ -z "$tag" ] || fail "v$version の tag がもうある。版を上げてから流す"
+case $tag in
+'' | "$head"*) ;;
+*) fail "v$version の tag が別のコミットにもうある。版を上げてから流す" ;;
+esac
 
 awk -v want="## $version" '
 	$0 == want { found = 1; next }
@@ -62,6 +65,10 @@ for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64 latest; do
 	esac
 done
 
-gh release create "v$version" -R "$slug" --target "$head" --title "$version" --notes-file "$work/notes.md" --latest ||
-	fail "gh release create が失敗した。npm への公開は済んでいる。GitHub の Releases を確かめてから流し直す"
+if gh release view "v$version" -R "$slug" >/dev/null 2>&1; then
+	printf 'release: GitHub の Release v%s は作成済み\n' "$version"
+else
+	gh release create "v$version" -R "$slug" --target "$head" --title "$version" --notes-file "$work/notes.md" --latest ||
+		fail "gh release create が失敗した。npm への公開は済んでいる。もう一度流すと、続きから進む"
+fi
 printf 'release: v%s を出した\n' "$version"

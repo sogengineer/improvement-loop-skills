@@ -125,7 +125,7 @@ open ~/Applications/"Loop Board.app"
 |---|---|
 | 端末を閉じても、夜の間も回し続ける | [無人で回し続ける](skills/improvement-loop/references/setup.md#5-無人で回し続ける) |
 | 全部の周が終わった後に、続きを回す | もう一度 `loopctl init` を流す。前の設定を引き継ぐ |
-| 新しい版にする | ランナーを止めて、`npm install -g improvement-loop@latest && loopctl setup` |
+| 新しい版にする | ランナーを止めて、`npm install -g improvement-loop@latest && loopctl setup`（[気をつけること](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換)） |
 | 設定を細かく決める | [作った設定を見直す](skills/improvement-loop/references/setup.md#作った設定を見直す) |
 | スキルを1つだけ使う・ソースから入れる | [ほかの入れ方](skills/improvement-loop/references/setup.md#ほかの入れ方) |
 | うまく進まない | [1周目の後に確かめること](skills/improvement-loop/references/setup.md#1周目の後に確かめること) |

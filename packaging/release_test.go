@@ -58,6 +58,7 @@ view)
 publish)
 	name=$(basename "$2" .tgz)
 	version=${name#improvement-loop-}
+	if [ -p /dev/fd/0 ] || [ -p /dev/fd/1 ]; then echo "入出力がパイプにつながっている $version" >&2; fi
 	if read -r line; then echo "標準入力を読めた: $line"; fi
 	echo "本人確認の案内 $version" >&2
 	[ "$version" != "${FAKE_PUBLISH_FAIL:-}" ] || exit 1
@@ -65,11 +66,19 @@ publish)
 	bsdtar -xzOf "$2" package/LICENSE >>"$FAKE_STATE/licenses"
 	;;
 esac`)
+	p.env["FAKE_ORIGIN"] = origin
 	p.fake(t, "gh", `echo "gh $*" >>"$FAKE_LOG"
+[ "$2" != view ] || exec test -f "$FAKE_STATE/release-$3"
+[ "${FAKE_CREATE_FAIL:-}" != 作る前 ] || exit 1
+name=$3
 while [ $# -gt 0 ]; do
-	[ "$1" != --notes-file ] || cp "$2" "$FAKE_STATE/notes"
+	case $1 in
+	--notes-file) cp "$2" "$FAKE_STATE/notes" ;;
+	--target) git -C "$FAKE_ORIGIN" tag "$name" "$2" ;;
+	esac
 	shift
 done
+touch "$FAKE_STATE/release-$name"
 [ -z "${FAKE_CREATE_FAIL:-}" ]`)
 	return p
 }
@@ -119,15 +128,18 @@ func expectCalls(t *testing.T, got []string, head string, want []string) {
 	}
 }
 
-const createRelease = "gh release create v" + skillsVersion + " -R sogengineer/improvement-loop-skills --target <head> --title " +
-	skillsVersion + " --notes-file <notes> --latest"
+const (
+	viewRelease   = "gh release view v" + skillsVersion + " -R sogengineer/improvement-loop-skills"
+	createRelease = "gh release create v" + skillsVersion + " -R sogengineer/improvement-loop-skills --target <head> --title " +
+		skillsVersion + " --notes-file <notes> --latest"
+)
 
 func everything() []string {
 	want := []string{whoami}
 	for _, v := range npmVersions {
 		want = append(want, view(v), publish(v))
 	}
-	return append(want, createRelease)
+	return append(want, viewRelease, createRelease)
 }
 
 func TestReleasePublishesThePlatformsThenTheEntryThenTheGitHubRelease(t *testing.T) {
@@ -140,7 +152,8 @@ func TestReleasePublishesThePlatformsThenTheEntryThenTheGitHubRelease(t *testing
 	}
 	expectCalls(t, p.takeCalls(t), head, everything())
 	// WHY: npm の本人確認は端末が要るので、入力と出力がそのまま渡ることを見る
-	if !strings.Contains(got.out, "標準入力を読めた: 標準入力の行\n") || !strings.Contains(got.errOut, "本人確認の案内 "+skillsVersion+"\n") {
+	if !strings.Contains(got.out, "標準入力を読めた: 標準入力の行\n") || !strings.Contains(got.errOut, "本人確認の案内 "+skillsVersion+"\n") ||
+		strings.Contains(got.errOut, "パイプにつながっている") {
 		t.Errorf("npm publish の入出力がつなぎ替わっている: %+v", got)
 	}
 	for _, v := range npmVersions {
@@ -181,7 +194,7 @@ func TestReleaseResumesAfterAStopAndSkipsWhatIsAlreadyPublished(t *testing.T) {
 		view(npmVersions[1]), publish(npmVersions[1]), view(npmVersions[2]), publish(npmVersions[2])})
 
 	delete(p.env, "FAKE_PUBLISH_FAIL")
-	p.env["FAKE_CREATE_FAIL"] = "yes"
+	p.env["FAKE_CREATE_FAIL"] = "作る前"
 	got = p.release(t)
 	if got.code != 1 || !strings.Contains(got.errOut, "gh release create が失敗した") {
 		t.Fatalf("1 と Release の失敗を期待する: %+v", got)
@@ -191,17 +204,26 @@ func TestReleaseResumesAfterAStopAndSkipsWhatIsAlreadyPublished(t *testing.T) {
 	}
 	expectCalls(t, p.takeCalls(t), head, []string{whoami, view(npmVersions[0]), view(npmVersions[1]),
 		view(npmVersions[2]), publish(npmVersions[2]), view(npmVersions[3]), publish(npmVersions[3]),
-		view(npmVersions[4]), publish(npmVersions[4]), createRelease})
+		view(npmVersions[4]), publish(npmVersions[4]), viewRelease, createRelease})
+
+	seen := make([]string, 0, len(npmVersions)+3)
+	seen = append(seen, whoami)
+	for _, v := range npmVersions {
+		seen = append(seen, view(v))
+	}
+	seen = append(seen, viewRelease)
+	// WHY: GitHub の側では Release と tag ができた後に、返事が届かないことがある
+	p.env["FAKE_CREATE_FAIL"] = "作った後"
+	if got := p.release(t); got.code != 1 {
+		t.Fatalf("1 を期待する: %+v", got)
+	}
+	expectCalls(t, p.takeCalls(t), head, append(slices.Clone(seen), createRelease))
 
 	delete(p.env, "FAKE_CREATE_FAIL")
-	if got := p.release(t); got.code != 0 {
-		t.Fatalf("流し直せない: %+v", got)
+	if got := p.release(t); got.code != 0 || !strings.Contains(got.out, "Release v"+skillsVersion+" は作成済み") {
+		t.Fatalf("流し直せないか、作成済みと知らせていない: %+v", got)
 	}
-	want := []string{whoami}
-	for _, v := range npmVersions {
-		want = append(want, view(v))
-	}
-	expectCalls(t, p.takeCalls(t), head, append(want, createRelease))
+	expectCalls(t, p.takeCalls(t), head, seen)
 }
 
 func TestReleaseStopsAtAVersionPublishedFromAnotherCommit(t *testing.T) {
@@ -233,7 +255,7 @@ func TestReleaseRefusesBeforePublishingAnything(t *testing.T) {
 			p.git(t, p.root, "commit", "--quiet", "--allow-empty", "-m", "前の Release")
 			p.git(t, p.root, "push", "--quiet", "origin", "HEAD:refs/tags/v"+skillsVersion)
 			p.git(t, p.root, "checkout", "--quiet", "-B", "main", "origin/main")
-		}, "tag がもうある", nil},
+		}, "tag が別のコミットにもうある", nil},
 		"変更の記録に節が無い": {func(t *testing.T, p published) {
 			write(t, filepath.Join(p.root, "CHANGELOG.md"), "# 変更の記録\n\n## 1.0.0\n\n- 古い事\n", 0o644)
 			p.git(t, p.root, "commit", "--quiet", "-am", "no section")

@@ -237,6 +237,31 @@ exec /bin/mv "$@"`)
 	}
 }
 
+func TestTheFirstSetupLeavesNoAppWithoutLoopctlWhenItStopsHalfway(t *testing.T) {
+	t.Parallel()
+	for name, mv := range map[string]string{
+		"アプリを置いた直後に止められる": `/bin/mv "$@" || exit 1
+case "$1" in */.loop-board.*/"Loop Board.app") kill -TERM "$PPID" ;; esac`,
+		"loopctl を置く途中で失敗する": `[ "$1" = -f ] && exit 1
+exec /bin/mv "$@"`,
+	} {
+		name, mv := name, mv
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newInstalled(t)
+			s.fake(t, "mv", mv)
+			if got := s.setup(t); got.code != 1 {
+				t.Errorf("1 を期待する: %+v", got)
+			}
+			for path := range s.files(t) {
+				if strings.Contains(path, appName) || strings.Contains(path, ".loop-board.") || strings.Contains(path, "/loopctl") {
+					t.Errorf("途中で止まったのに、置いた物が残った: %s", path)
+				}
+			}
+		})
+	}
+}
+
 func TestSetupKeepsTheNewPairWhenStoppedRightAfterReplacingLoopctl(t *testing.T) {
 	t.Parallel()
 	s := newInstalled(t)

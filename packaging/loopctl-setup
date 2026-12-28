@@ -62,6 +62,7 @@ cc plugin update improvement-loop-skills@improvement-loop-skills
 
 tmp=
 work=
+copied=
 app_dest=
 cleanup() {
 	replaced=yes
@@ -71,10 +72,11 @@ cleanup() {
 	fi
 	[ -n "$work" ] || return 0
 	# WHY: loopctl を替える前に止まったのに新しいアプリを残すと、前の loopctl と混ざる
-	if [ -z "$replaced" ] && [ -d "$work/old.app" ]; then
+	if [ -z "$replaced" ] && [ -n "$copied" ]; then
 		# WHY: 自分の写しが手元にあれば、置かれているのは同時に流した別の loopctl-setup の物なので、触ると壊す
 		[ -d "$work/$name" ] || mv "$app_dest" "$work/$name" || :
-		[ -d "$app_dest" ] || mv "$work/old.app" "$app_dest" || { warn "前の版を戻せない。$work/old.app に残した"; return 0; }
+		[ ! -d "$work/old.app" ] || [ -d "$app_dest" ] || mv "$work/old.app" "$app_dest" ||
+			{ warn "前の版を戻せない。$work/old.app に残した"; return 0; }
 	fi
 	rm -rf "$work"
 }
@@ -103,6 +105,7 @@ if [ -d "$root/$name" ] && [ "$(uname -s)" = Darwin ]; then
 	mkdir -p "$apps" || fail "$apps を作れない。$again"
 	work=$(mktemp -d "$apps/.loop-board.XXXXXX") || fail "$apps に一時のフォルダを作れない。$again"
 	cp -R "$root/$name" "$work/$name" || fail "アプリを $apps に写せない。$again"
+	copied=yes
 	if pgrep -f "$app_dest/Contents/MacOS/loop-board" >/dev/null 2>&1; then
 		app_open=yes
 	fi

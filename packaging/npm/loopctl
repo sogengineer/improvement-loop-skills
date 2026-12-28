@@ -1,13 +1,22 @@
 #!/bin/sh
-# npm で入れた loopctl の入口。OS ごとの版に入っている実行ファイルを起こす。
+# npm で入れた loopctl の入口。この機械用の版に入っている実行ファイルを起こす。
 self=$(readlink -f "$0") || exit 1
-dir=$(dirname "$(dirname "$self")")
-while :; do
-	for bin in "$dir"/node_modules/improvement-loop-*/bin/loopctl; do
+package=$(dirname "$(dirname "$self")")
+machine=$(uname -sm)
+case $machine in
+# WHY: Rosetta の端末や Intel 用の Node では、uname と、npm が入れた版の CPU が食い違う
+'Darwin arm64') targets='darwin-arm64 darwin-x64' ;;
+'Darwin x86_64') targets='darwin-x64 darwin-arm64' ;;
+'Linux aarch64') targets=linux-arm64 ;;
+'Linux x86_64') targets=linux-x64 ;;
+*) targets= ;;
+esac
+# WHY: npm が入れるのは本体の中か隣だけ。上のフォルダまで探すと、別の版の loopctl を起こしうる
+for modules in "$package/node_modules" "$(dirname "$package")"; do
+	for target in $targets; do
+		bin=$modules/improvement-loop-$target/bin/loopctl
 		[ ! -x "$bin" ] || exec "$bin" "$@"
 	done
-	[ "$dir" != / ] || break
-	dir=$(dirname "$dir")
 done
-printf 'loopctl: この機械（%s）で動く実行ファイルが入っていない。配っているのは Mac と Linux の arm64・x64。その機械なら、npm install -g improvement-loop@latest を流し直す\n' "$(uname -sm)" >&2
+printf 'loopctl: この機械（%s）で動く実行ファイルが入っていない。配っているのは Mac と Linux の arm64・x64。その機械なら、npm install -g improvement-loop@latest を流し直す\n' "$machine" >&2
 exit 1

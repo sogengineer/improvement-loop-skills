@@ -39,7 +39,9 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir "$work/out"
 
-screen=$(cd "$repo" && LOOP_SKILLS_ROOT="$repo" go run ./cmd/loopctl board --screen) || fail "画面を組み立てられない"
+# WHY: 前に組んだ画面の控えを使うと、そのフォルダに後から増えたファイルまで配ってしまう
+screen=$(cd "$repo" && XDG_CACHE_HOME="$work/cache" LOOP_SKILLS_ROOT="$repo" go run ./cmd/loopctl board --screen) ||
+	fail "画面を組み立てられない"
 [ -f "$screen/index.html" ] || fail "画面のフォルダに index.html が無い: $screen"
 goroot=$(cd "$repo" && go env GOROOT) || fail "go env GOROOT が失敗した"
 

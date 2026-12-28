@@ -62,11 +62,16 @@ func newRepository(t *testing.T) repository {
 	write(t, filepath.Join(goroot, "LICENSE"), "Go のライセンス\n", 0o444)
 	write(t, filepath.Join(module, "LICENSE"), "ライブラリのライセンス\n", 0o444)
 	m.env["FAKE_SCREEN"], m.env["FAKE_GOROOT"], m.env["FAKE_MODULE"] = screen, goroot, module
+	for _, name := range []string{"index.html", "手元で増えたファイル"} {
+		write(t, filepath.Join(m.home, ".cache", "screen", name), "前に組んだ画面の控え", 0o600)
+	}
 	m.fake(t, "go", `echo "go ${GOOS:-}/${GOARCH:-} $*" >>"$FAKE_LOG"
 case "$1" in
 run)
 	[ -z "${FAKE_EDIT:-}" ] || echo 組んでいる間の書き換え >"$FAKE_EDIT"
-	echo "$FAKE_SCREEN"
+	cache=${XDG_CACHE_HOME:-$HOME/.cache}
+	[ -f "$cache/screen/index.html" ] || { mkdir -p "$cache" && cp -R "$FAKE_SCREEN" "$cache/screen"; }
+	echo "$cache/screen"
 	;;
 env) echo "$FAKE_GOROOT" ;;
 list)
@@ -218,15 +223,16 @@ func TestBuildMakesTheEntryPackageAndOnePackagePerPlatform(t *testing.T) {
 	r := newRepository(t)
 	r.buildCommit(t)
 
-	var made []string
 	left, err := os.ReadDir(r.dist)
 	if err != nil {
 		t.Fatal(err)
 	}
+	made := make([]string, 0, len(left))
 	for _, entry := range left {
 		made = append(made, filepath.Join(r.dist, entry.Name()))
 	}
-	want := []string{r.archive(skillsVersion)}
+	want := make([]string, 0, len(platforms)+1)
+	want = append(want, r.archive(skillsVersion))
 	optional := map[string]any{}
 	for name, p := range platforms {
 		npmVersion := skillsVersion + "-" + name
