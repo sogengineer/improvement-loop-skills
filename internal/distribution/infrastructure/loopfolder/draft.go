@@ -1,0 +1,191 @@
+//declscope:core
+
+package loopfolder
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"path/filepath"
+	"strings"
+
+	"github.com/goccy/go-yaml"
+	"github.com/goccy/go-yaml/parser"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/guardsettings"
+)
+
+const header = `# 改善ループの設定（loopctl init が作った）。
+# 書き換えが効くのは、loopctl runner を初めて流す前まで。始めた後は、loopctl init で次のループを作る。
+# ほかのキーと意味: https://github.com/sogengineer/improvement-loop-skills/blob/main/skills/improvement-loop/references/config.example.yaml
+`
+
+var errRefusedByGuards = errors.New("設定の値がガードの決まりに合わないので、何も作らなかった。次を直してから、もう一度 loopctl init を流す")
+
+type sheet struct {
+	Repo        string       `yaml:"repo"`
+	ProjectDir  string       `yaml:"project-dir"`
+	MainBranch  string       `yaml:"main-branch"`
+	Summary     string       `yaml:"product-summary,omitempty"`
+	AgentsFile  string       `yaml:"agents-file,omitempty"`
+	ReportsDir  string       `yaml:"reports-dir"`
+	Worktrees   string       `yaml:"worktrees-dir"`
+	Prefix      string       `yaml:"worktree-prefix"`
+	Prepare     string       `yaml:"prepare-command,omitempty"`
+	Check       string       `yaml:"check-command,omitempty"`
+	Build       string       `yaml:"build-command,omitempty"`
+	Review      string       `yaml:"second-opinion-command,omitempty"`
+	Rounds      int          `yaml:"rounds"`
+	Themes      int          `yaml:"themes-per-round"`
+	CommentRule string       `yaml:"comment-policy-file"`
+	UIRules     string       `yaml:"ui-principles-file"`
+	Harness     sheetHarness `yaml:"harness"`
+}
+
+type sheetHarness struct {
+	Runner        sheetRunner `yaml:"runner"`
+	BaselineCheck bool        `yaml:"baseline-check"`
+}
+
+type sheetRunner struct {
+	Command string `yaml:"command"`
+}
+
+func (f folder) Draft(p application.Plan) (application.Draft, error) {
+	draft := application.Draft{Config: p.Config, Reports: p.Reports, Rules: map[string]string{}}
+	var err error
+	if p.Previous == nil {
+		draft.Text, err = f.fresh(p, draft.Rules)
+	} else {
+		draft.Text, err = inherited(p)
+	}
+	if err != nil {
+		return application.Draft{}, err
+	}
+	var values map[string]any
+	if err := yaml.Unmarshal([]byte(draft.Text), &values); err != nil {
+		return application.Draft{}, fmt.Errorf("作る設定を YAML として読めない: %w", err)
+	}
+	text := func(key string) guardsettings.Text { return guardsettings.NewText(valueText(values, key)) }
+	problems := guardsettings.NewValues(text("repo"), text("project-dir"), text("worktrees-dir"), text("worktree-prefix"),
+		text("main-branch"), text("ui-paths-regex"), text("ui-principles-file"), false, false).Problems()
+	if len(problems) > 0 {
+		return application.Draft{}, fmt.Errorf("%w\n%s", errRefusedByGuards, strings.Join(problems, "\n"))
+	}
+	return draft, nil
+}
+
+func (f folder) fresh(p application.Plan, rules map[string]string) (string, error) {
+	name := repoName(p.Repo)
+	s := sheet{Repo: p.Repo, ProjectDir: p.Project, MainBranch: p.MainBranch, Summary: strings.Join(strings.Fields(p.Summary), " "),
+		ReportsDir: p.Reports, Worktrees: filepath.Join(f.home, "agent-worktrees"), Prefix: name + "-",
+		Prepare: p.Prepare.Line(), Check: p.Check.Line(), Build: p.Build.Line(), Review: p.Review, Rounds: p.Rounds, Themes: p.Themes}
+	for _, agents := range []string{"AGENTS.md", "CLAUDE.md"} {
+		if exists(filepath.Join(p.Project, agents)) {
+			s.AgentsFile = agents
+			break
+		}
+	}
+	for _, rule := range []struct {
+		to   *string
+		from string
+	}{{&s.CommentRule, f.names.Comments}, {&s.UIRules, f.names.Screens}} {
+		base := filepath.Base(rule.from)
+		*rule.to = filepath.Join(p.Project, ".claude", base)
+		if exists(*rule.to) {
+			continue
+		}
+		*rule.to = filepath.Join(f.home, reportsDir, name+"-rules", base)
+		if exists(*rule.to) {
+			continue
+		}
+		body, err := fs.ReadFile(f.rules, rule.from)
+		if err != nil {
+			return "", fmt.Errorf("決まりのファイルの元を読めない: %w", err)
+		}
+		rules[*rule.to] = string(body)
+		if rule.from == f.names.Screens {
+			rules[*rule.to] = withoutExceptions(string(body))
+		}
+	}
+	// WHY: main の確かめは依存の無い一時のフォルダで回るので、準備が要るリポジトリでは必ず落ちる
+	s.Harness = sheetHarness{Runner: sheetRunner{Command: p.Agent}, BaselineCheck: p.Prepare.Line() == ""}
+	body, err := yaml.Marshal(s)
+	if err != nil {
+		return "", fmt.Errorf("設定を組み立てられない: %w", err)
+	}
+	return header + string(body), nil
+}
+
+// WHY: 例外の節に山かっこの語が残っていると、フックが原則を渡さない
+func withoutExceptions(text string) string {
+	const heading = "## プロジェクトの例外"
+	before, section, found := strings.Cut(text, heading)
+	if !found {
+		return text
+	}
+	var out []string
+	replaced := false
+	for _, line := range strings.Split(section, "\n") {
+		if open := strings.Index(line, "<"); open < 0 || !strings.Contains(line[open:], ">") {
+			out = append(out, line)
+		} else if !replaced {
+			out, replaced = append(out, "なし"), true
+		}
+	}
+	return before + heading + strings.Join(out, "\n")
+}
+
+func inherited(p application.Plan) (string, error) {
+	prev := p.Previous
+	text, values, err := readValues(prev.Config)
+	if err != nil {
+		return "", err
+	}
+	var changes [][2]string
+	if prev.Started {
+		changes = append(changes, [2]string{"reports-dir", p.Reports})
+		requests := valueText(values, "requests-dir")
+		if requests != "" && strings.HasPrefix(filepath.Clean(requests)+"/", filepath.Clean(prev.Reports)+"/") {
+			changes = append(changes, [2]string{"requests-dir", ""})
+		}
+		if valueText(values, "loop-name") != "" {
+			changes = append(changes, [2]string{"loop-name", ""})
+		}
+	}
+	for _, c := range [][3]string{{"prepare-command", prev.Prepare, p.Prepare.Line()}, {"check-command", prev.Check, p.Check.Line()},
+		{"build-command", prev.Build, p.Build.Line()}} {
+		if c[1] != c[2] {
+			changes = append(changes, [2]string{c[0], c[2]})
+		}
+	}
+	return rewritten(text, values, changes)
+}
+
+// WHY: 組み直して書くと、人が書いたコメントと init の知らないキーが消える
+func rewritten(text string, values map[string]any, changes [][2]string) (string, error) {
+	file, err := parser.ParseBytes([]byte(text), parser.ParseComments)
+	if err != nil {
+		return "", fmt.Errorf("前の設定を YAML として読めない: %w", err)
+	}
+	added := ""
+	for _, c := range changes {
+		scalar, err := yaml.Marshal(c[1])
+		if err != nil {
+			return "", fmt.Errorf("%s を書けない: %w", c[0], err)
+		}
+		if _, written := values[c[0]]; !written {
+			added += c[0] + ": " + string(scalar)
+			continue
+		}
+		path, err := yaml.PathString("$." + c[0])
+		if err == nil {
+			err = path.ReplaceWithReader(file, strings.NewReader(string(scalar)))
+		}
+		if err != nil {
+			return "", fmt.Errorf("前の設定の %s を替えられない: %w", c[0], err)
+		}
+	}
+	return strings.TrimRight(file.String(), "\n") + "\n" + added, nil
+}

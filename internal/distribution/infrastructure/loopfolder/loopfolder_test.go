@@ -1,0 +1,200 @@
+//declscope:core
+
+package loopfolder
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
+	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+)
+
+func newFolder(t *testing.T) (application.LoopFolder, string, string) {
+	t.Helper()
+	home, project := t.TempDir(), t.TempDir()
+	names := RuleNames{Comments: "implement-with-evidence/references/comment-policy.md", Screens: "ui-audit/references/ui-design-principles.md"}
+	return NewLoopFolder(home, os.DirFS(filepath.Join("..", "..", "..", "..", "skills")), names), home, project
+}
+
+func write(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func newPlan(t *testing.T, f application.LoopFolder, project string) application.Plan {
+	t.Helper()
+	reports, config, err := f.Place("o/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return application.Plan{Repo: "o/app", Project: project, MainBranch: "main", Summary: "家計簿の: アプリ\nの続き", Agent: "claude -p --permission-mode auto",
+		Reports: reports, Config: config, Prepare: domain.NewCommand("npm ci", ""), Check: domain.NewCommand(`npm run check -- "a: b"`, ""),
+		Rounds: 3, Themes: 2}
+}
+
+func create(t *testing.T, f application.LoopFolder, p application.Plan) {
+	t.Helper()
+	draft, err := f.Draft(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Write(draft); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAWrittenConfigIsReadBackAndItsRulesAreUsable(t *testing.T) {
+	f, home, project := newFolder(t)
+	write(t, filepath.Join(project, "CLAUDE.md"), "x")
+	p := newPlan(t, f, project)
+	create(t, f, p)
+	s, err := settings.Read(p.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Project != project || s.Prefix != "app-" || s.CheckCommand != p.Check.Line() || s.PrepareCommand != "npm ci" || s.BaselineCheck ||
+		s.Agent != p.Agent || s.Rounds != 3 || s.ThemesPerRound != 2 || s.Worktrees != filepath.Join(home, "agent-worktrees") {
+		t.Fatalf("%+v", s)
+	}
+	body := read(t, p.Config)
+	for _, want := range []string{"# 改善ループの設定", "repo: o/app", "agents-file: CLAUDE.md", "家計簿の: アプリ の続き", "baseline-check: false"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%q が無い:\n%s", want, body)
+		}
+	}
+	for _, unwanted := range []string{"build-command", "second-opinion-command"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("空の値を書いた %s:\n%s", unwanted, body)
+		}
+	}
+	screens := read(t, filepath.Join(home, "agent-reports", "app-rules", "ui-design-principles.md"))
+	_, exceptions, found := strings.Cut(screens, "## プロジェクトの例外")
+	if !found || strings.Contains(exceptions, "<画面>") || !strings.Contains(exceptions, "\nなし\n") || !strings.Contains(exceptions, "agents-file") {
+		t.Fatalf("例外の節: %s", exceptions)
+	}
+	if info, err := os.Stat(p.Config); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("設定の権限 %v %v", info.Mode(), err)
+	}
+	for _, dir := range []string{p.Reports, filepath.Join(p.Reports, "requests")} {
+		if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
+			t.Fatalf("フォルダの権限 %s %v", dir, err)
+		}
+	}
+}
+
+func TestRulesOfTheProjectAreUsedAndExistingOnesAreKept(t *testing.T) {
+	f, home, project := newFolder(t)
+	own := filepath.Join(project, ".claude", "comment-policy.md")
+	kept := filepath.Join(home, "agent-reports", "app-rules", "ui-design-principles.md")
+	write(t, own, "自分の決まり")
+	write(t, kept, "直した原則")
+	p := newPlan(t, f, project)
+	create(t, f, p)
+	if read(t, kept) != "直した原則" || !strings.Contains(read(t, p.Config), "comment-policy-file: "+own) {
+		t.Fatalf("前の決まりを使わない:\n%s", read(t, p.Config))
+	}
+}
+
+func TestTheNextNumberFollowsTheLargest(t *testing.T) {
+	f, home, _ := newFolder(t)
+	for _, name := range []string{"app-2", "app-10", "app-rules", "apple-30"} {
+		write(t, filepath.Join(home, "agent-reports", name, "x"), "")
+	}
+	if reports, _, err := f.Place("o/app"); err != nil || filepath.Base(reports) != "app-11" {
+		t.Fatalf("%s %v", reports, err)
+	}
+}
+
+func TestAValueTheGuardsRefuseStopsBeforeAnythingIsWritten(t *testing.T) {
+	f, home, _ := newFolder(t)
+	p := newPlan(t, f, "relative/path")
+	if _, err := f.Draft(p); !errors.Is(err, errRefusedByGuards) {
+		t.Fatalf("断らない %v", err)
+	}
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+		t.Fatalf("何か作った %v %v", entries, err)
+	}
+}
+
+func previousConfig(home, project string) (string, string) {
+	old := filepath.Join(home, "agent-reports", "app-1")
+	return filepath.Join(old, "config.yaml"), "# 手で足したコメント\nrepo: o/app\nproject-dir: " + project + "\nworktrees-dir: " + home + "/wt\n" +
+		"worktree-prefix: app-\nmain-branch: main\nreports-dir: " + old + "\nrequests-dir: " + old + "/inbox\nloop-name: 一回目\n" +
+		"check-command: make check   # 検査\nprepare-command: >-\n  npm ci\nrounds: 7\nuser-persona: 家族\nharness:\n  runner:\n    command: claude -p\n"
+}
+
+func TestInheritingKeepsCommentsAndOtherKeysAndSwapsTheFolder(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body)
+	write(t, filepath.Join(filepath.Dir(config), "harness", "config.yaml"), body)
+	prev, found, err := f.Previous(config)
+	if err != nil || !found || !prev.Started || prev.Running || prev.Repo != "o/app" || prev.Check != "make check" || prev.Prepare != "npm ci" {
+		t.Fatalf("%+v %v %v", prev, found, err)
+	}
+	p := newPlan(t, f, project)
+	p.Previous = &prev
+	p.Prepare, p.Check, p.Build = domain.NewCommand("", ""), domain.NewCommand("make check", ""), domain.NewCommand("make build", "")
+	create(t, f, p)
+	got := read(t, p.Config)
+	for _, want := range []string{"# 手で足したコメント", "# 検査", "reports-dir: " + p.Reports, "user-persona: 家族", "rounds: 7", "build-command: make build"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q が無い:\n%s", want, got)
+		}
+	}
+	s, err := settings.Read(p.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.PrepareCommand != "" || s.BuildCommand != "make build" || s.Requests != filepath.Join(p.Reports, "requests") || strings.Contains(got, "一回目") {
+		t.Fatalf("%+v\n%s", s, got)
+	}
+	if read(t, config) != body {
+		t.Fatal("始めたループの設定を書き換えた")
+	}
+}
+
+func TestAnUnstartedPreviousLoopKeepsItsFolder(t *testing.T) {
+	f, home, project := newFolder(t)
+	config, body := previousConfig(home, project)
+	write(t, config, body)
+	prev, _, err := f.Previous(config)
+	if err != nil || prev.Started {
+		t.Fatalf("%+v %v", prev, err)
+	}
+	p := application.Plan{Previous: &prev, Config: config, Reports: prev.Reports, Prepare: domain.NewCommand(prev.Prepare, ""),
+		Check: domain.NewCommand("make ci", ""), Build: domain.NewCommand("", "")}
+	create(t, f, p)
+	got := read(t, config)
+	for _, want := range []string{"reports-dir: " + prev.Reports, "requests-dir: " + prev.Reports + "/inbox", "loop-name: 一回目", "check-command: make ci"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q が無い:\n%s", want, got)
+		}
+	}
+}
+
+func TestAMissingPreviousConfigIsNotAnError(t *testing.T) {
+	f, home, _ := newFolder(t)
+	if _, found, err := f.Previous(filepath.Join(home, "none.yaml")); found || err != nil {
+		t.Fatalf("%v %v", found, err)
+	}
+}
