@@ -8,6 +8,7 @@ import (
 
 const readmePairGuardEn = `English | [日本語](https://github.com/sogengineer/improvement-loop-skills/blob/main/packaging/npm/README.ja.md)
 ## Steps
+Needs Node 18 or later.
 Implement for 90 minutes, review for 60 minutes. A failure goes back to ③.
 See [glossary](words.md) and [usage](https://github.com/sogengineer/improvement-loop-skills#readme).
 
@@ -20,6 +21,7 @@ See [glossary](words.md) and [usage](https://github.com/sogengineer/improvement-
 
 const readmePairGuardJa = `[English](README.md) | 日本語
 ## ステップ
+Node 18 以上が要る。
 実装は 90 分、レビューは 60 分。失敗は③に戻る。
 [用語集](words.md)と[使い方](https://github.com/sogengineer/improvement-loop-skills/blob/main/README.ja.md)を見る。
 
@@ -101,7 +103,20 @@ func TestReadmeIndentedCommandIsReported(t *testing.T) {
 }
 
 func TestReadmeNodeMinorVersionIsReported(t *testing.T) {
-	readmePairGuardDrift(t, "## End\n", "Node.js 18.1 or later\n## End\n", "の数 が違う")
+	readmePairGuardDrift(t, "18 or later", "18.1 or later", "の数 が違う")
+}
+
+func TestReadmeIndentedHeadingIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\n  ## Troubleshooting\n", "見出し")
+}
+
+func TestReadmeUnclosedFenceIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\n```bash\nloopctl status\n", "閉じていない")
+}
+
+func TestReadmeCommentedLanguageLinkIsReported(t *testing.T) {
+	const link = "[日本語](https://github.com/sogengineer/improvement-loop-skills/blob/main/packaging/npm/README.ja.md)"
+	readmePairGuardDrift(t, link, "<!-- "+link+" -->", "HTML のコメント")
 }
 
 func TestReadmePipelessTableRowIsReported(t *testing.T) {

@@ -54,7 +54,7 @@ var readmePairs = []readmePair{
 const readmePairTarget = `\(\s*<?([^)\s>]+)>?(\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`
 
 var (
-	readmePairHeading = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
+	readmePairHeading = regexp.MustCompile(`^ {0,3}(#{1,6})\s+(.*)$`)
 	readmePairCode    = regexp.MustCompile("`[^`]+`")
 	// WHY: 閉じ括弧まで無いものは画面でリンクにならないので、行き先に数えない。
 	readmePairMDLink  = regexp.MustCompile(`\]` + readmePairTarget)
@@ -69,7 +69,7 @@ var (
 	readmePairBare    = regexp.MustCompile(`https?://[^\s)<>"]+`)
 	readmePairAlt     = regexp.MustCompile(`<[^>]*?\salt="([^"]*)"[^>]*>`)
 	readmePairTag     = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
-	readmePairNumber  = regexp.MustCompile(`\d+|[①-⑳]`)
+	readmePairNumber  = regexp.MustCompile(`\d+(?:\.\d+)*|[①-⑳]`)
 	readmePairBadge   = regexp.MustCompile(`img\.shields\.io/badge/[^-/]+-(\d+\.\d+\.\d+)-`)
 	readmePairItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+\.)\s`)
 	readmePairVaries  = regexp.MustCompile(`<[^<>]*>|"[^"]*"|'[^']*'`)
@@ -299,13 +299,15 @@ func readmePairOutline(all []readmePairSection) []string {
 	return out
 }
 
-// WHY: 下線の見出し・~~~・字下げの囲みは本文に混ざって比べられないので、書き方ごと止める。
+// WHY: 本文に混ざる書き方・閉じていない囲み・画面に出ないコメントは比べ損ねるので、書き方ごと止める。
 func readmePairUnread(path, text string) []string {
 	var out []string
-	prev, fenced := "", false
+	prev, fenced, opened := "", false, 0
 	for i, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			fenced = !fenced
+			fenced, opened = !fenced, i+1
+		} else if !fenced && strings.Contains(readmePairCode.ReplaceAllString(line, ""), "<!--") {
+			out = append(out, fmt.Sprintf("%s:%d: HTML のコメントは使わない。要らない文は消す", path, i+1))
 		} else if !fenced && readmePairTilde.MatchString(line) {
 			out = append(out, fmt.Sprintf("%s:%d: ~~~ の囲みは使わない。``` で囲む", path, i+1))
 		} else if !fenced && strings.TrimSpace(prev) == "" && readmePairIndent.MatchString(line) {
@@ -314,6 +316,9 @@ func readmePairUnread(path, text string) []string {
 			out = append(out, fmt.Sprintf("%s:%d: 下線の見出しは使わない。# の見出しにし、区切り線なら前に空行を置く", path, i+1))
 		}
 		prev = line
+	}
+	if fenced {
+		out = append(out, fmt.Sprintf("%s:%d: 閉じていない ``` の囲みがある。``` で閉じる", path, opened))
 	}
 	return out
 }
