@@ -171,7 +171,7 @@ func (s *sending) publish(p *result.Publish, ended domain.Entry) {
 		why = ended.Note()
 	}
 	lines, more := failLines(why)
-	s.g.add("refused", nil, refusedLines(lines, s.g.language)...)
+	s.g.add("refused", nil, refusedLines(lines, why, s.g.language)...)
 	s.g.cut("refused", more)
 }
 

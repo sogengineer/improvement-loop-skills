@@ -4,6 +4,7 @@ package boardview_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
@@ -41,6 +42,7 @@ func TestTheFixedWordsOfARefusalAreReadInEnglish(t *testing.T) {
 		{wrap.PrePublishRefusal + "lint", "The checks before the PR failed: lint", true},
 		{"CI が終わらない: 30 分待っても終わらない検査がある", "CI didn't finish: 30 分待っても終わらない検査がある", false},
 		{moved, movedEnglish, false},
+		{wrap.CIRefusal + "build\n[build]\nCI が終わらない: 例", "CI failed: build\n[build]\nCI が終わらない: 例", true},
 	} {
 		r := newRecord(t, 1)
 		r.intake("r1", "甲")
@@ -53,10 +55,10 @@ func TestTheFixedWordsOfARefusalAreReadInEnglish(t *testing.T) {
 				t.Fatal("テーマの中身が無い")
 			}
 			published, fixed := refusedItems(d.Handoffs)
-			if !slices.Equal(published, []string{want}) {
+			if !slices.Equal(published, strings.Split(want, "\n")) {
 				t.Errorf("%s 公開の行: %q（%q のはず）", language, published, want)
 			}
-			if (c.backToImplement || len(fixed) > 0) && !slices.Equal(fixed, []string{want}) {
+			if (c.backToImplement || len(fixed) > 0) && !slices.Equal(fixed, strings.Split(want, "\n")) {
 				t.Errorf("%s 戻った直しの行: %q（%q のはず）", language, fixed, want)
 			}
 		}

@@ -175,7 +175,7 @@ func fixLines(entries []domain.Entry, lane string, back domain.StepID, design *r
 		return failLines(res.Check.Failures)
 	case res.Publish != nil:
 		refused, cut := failLines(res.Publish.Refused)
-		return refusedLines(refused, l), cut
+		return refusedLines(refused, res.Publish.Refused, l), cut
 	case res.Review != nil:
 		for _, f := range res.Review.Findings {
 			if f.Severity != severityLow {

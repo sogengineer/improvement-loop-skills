@@ -232,8 +232,9 @@ func (s folded) summary(t theme) *string {
 	if len(requests) == 0 || strings.TrimSpace(requests[0].Why) == "" {
 		return nil
 	}
-	text := wording.Clean(requests[0].Why, s.snap.Language)
-	if text == wording.Untitled.In(s.snap.Language) {
+	// WHY: 画面の言語で比べると、記録の「Untitled」が英語でだけ概要から消える
+	text := wording.Clean(requests[0].Why, message.Japanese)
+	if text == wording.Untitled.In(message.Japanese) {
 		return nil
 	}
 	if chars := []rune(text); len(chars) > summaryLimit {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { momentOf } from "@/domain/durations";
 import { copyOf } from "@/interface/copy/ui-copy";
+import { loopOf, themeOf } from "../support/boards";
 
 const ja = copyOf("ja");
 const en = copyOf("en");
@@ -16,7 +17,7 @@ describe("数の字は、英語では1と2で形が替わる", () => {
     [
       "mergePickedText",
       [en.mergePickedText(1), en.mergePickedText(2)],
-      ["Merge 1 selected PR", "Merge 2 selected PRs"],
+      ["Merge 1 selected request", "Merge 2 selected requests"],
     ],
   ])("%s", (_name, got, want) => {
     expect(got).toEqual(want);
@@ -25,6 +26,40 @@ describe("数の字は、英語では1と2で形が替わる", () => {
   it("durationText は分と時間の単位を数で替えない", () => {
     const spans = (["minutes", "hours"] as const).flatMap((unit) => [1, 2].map((count) => ({ unit, count })));
     expect(spans.map(en.durationText)).toEqual(["1 min", "2 min", "1 hr", "2 hr"]);
+  });
+});
+
+describe("まとめてマージの英語の字", () => {
+  const prs = [7, 8].map((number) => ({ repo: "app", number }));
+
+  it("PR が2本ある要求の説明は、途中で止まれば先にマージした分が残ると読める", () => {
+    const note = en.mergeAskNote({
+      key: "k",
+      target: { item: { loop: "l", lane: "r1/t" }, pulls: [] },
+      title: themeOf(loopOf("scene2"), "asking").title,
+      prs,
+      unapproved: false,
+      unchecked: false,
+      intoMain: true,
+    });
+    expect(note).toContain("merged ones stay");
+    expect(note).not.toContain("none are merged");
+  });
+
+  it("要求の件数は、PR の本数でなく要求の数として読める", () => {
+    const notes = [1, 2].flatMap((total) => [
+      en.mergeNoteText({ kind: "confirming", id: 1, total }),
+      en.mergeNoteText({ kind: "merging", id: 1, at: 1, total }),
+      en.mergeNoteText({ kind: "done", id: 1, merged: total, left: [] }),
+    ]);
+    expect(notes).toEqual([
+      "Waiting for you to confirm your identity. Then 1 request merges in order.",
+      "Merging request 1 of 1.",
+      "Merged 1 request.",
+      "Waiting for you to confirm your identity. Then 2 requests merge in order.",
+      "Merging request 1 of 2.",
+      "Merged 2 requests.",
+    ]);
   });
 });
 

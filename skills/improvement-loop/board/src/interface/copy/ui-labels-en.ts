@@ -795,7 +795,7 @@ const everyText: Copy["everyText"] = (count) => `Select ${String(count)} ready t
 
 const pickedText: Copy["pickedText"] = (count) => `${String(count)} selected`;
 
-const mergePickedText: Copy["mergePickedText"] = (count) => `Merge ${plural(count, "selected PR")}`;
+const mergePickedText: Copy["mergePickedText"] = (count) => `Merge ${plural(count, "selected request")}`;
 
 const mergeAskTitle: Copy["mergeAskTitle"] = (rows) => {
   const [first] = rows;
@@ -816,7 +816,7 @@ const mergeAskAct: Copy["mergeAskAct"] = (count) => (count === 1 ? UI.merge : `M
 
 const askPrs = (prs: Parameters<Copy["requestName"]>[0]): string =>
   prs.length > 1
-    ? `${prs.map(repoPrText).join(" → ")} (in this order; if one stops, none are merged)`
+    ? `${prs.map(repoPrText).join(" → ")} (in this order; if one stops, merged ones stay and the rest wait)`
     : requestName(prs);
 
 const mergeAskNote: Copy["mergeAskNote"] = ({ prs, unapproved, unchecked }) =>
@@ -825,17 +825,17 @@ const mergeAskNote: Copy["mergeAskNote"] = ({ prs, unapproved, unchecked }) =>
 const mergeNoteText: Copy["mergeNoteText"] = (note) => {
   switch (note.kind) {
     case "confirming":
-      return `Waiting for you to confirm your identity. Then ${plural(note.total, "PR merges", "PRs merge")} in order.`;
+      return `Waiting for you to confirm your identity. Then ${plural(note.total, "request merges", "requests merge")} in order.`;
     case "merging":
-      return `Merging PR ${String(note.at)} of ${String(note.total)}.`;
+      return `Merging request ${String(note.at)} of ${String(note.total)}.`;
     case "canceled":
       return "Your identity wasn't confirmed, so nothing was merged.";
     case "done":
       if (note.merged > 0) {
-        return `Merged ${plural(note.merged, "PR")}.`;
+        return `Merged ${plural(note.merged, "request")}.`;
       }
       return note.left.some((left) => left.result === "unsure")
-        ? "No PR could be confirmed as merged."
+        ? "No request could be confirmed as merged."
         : "Nothing was merged.";
   }
 };

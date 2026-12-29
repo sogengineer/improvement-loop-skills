@@ -11,9 +11,12 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"golang.org/x/sync/errgroup"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 func userConfigAt(t *testing.T, body string) string {
@@ -63,6 +66,21 @@ func TestAddLoopsCreatesAPrivateFileAndAddsOnce(t *testing.T) {
 	}
 	if err := AddLoops(""); err == nil {
 		t.Error("空の指定を足した")
+	}
+}
+
+func TestAddLoopsTellsALockItCannotOpenInEnglish(t *testing.T) {
+	path := userConfigAt(t, "")
+	if err := os.MkdirAll(path+".lock", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	err := AddLoops(t.TempDir())
+	if err == nil {
+		t.Fatal("ロックを開けないのに足した")
+	}
+	got := message.FromError(err).In(message.English)
+	if !strings.HasPrefix(got, "Cannot open the lock file: ") || !strings.HasPrefix(err.Error(), "ロックのファイルを開けない: ") {
+		t.Fatalf("%q / %q", got, err)
 	}
 }
 
