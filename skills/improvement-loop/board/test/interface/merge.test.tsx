@@ -8,7 +8,7 @@ import { MergeNote } from "@/interface/parts/MergeNote";
 import { PullFoot, PullTools } from "@/interface/parts/PullActions";
 import { appPullWith, boardWith, loopOf, loopWith, NOW, prWith, themeOf, themePullsWith } from "../support/boards";
 import { fakeChangeSink } from "../support/fakes";
-import { liveDone } from "../support/live-board";
+import { drawerIn, liveDone } from "../support/live-board";
 
 afterEach(cleanup);
 
@@ -250,10 +250,10 @@ const dangling = (): readonly string[] =>
     .filter((id) => document.getElementById(id) === null);
 
 describe("中身の下に固定する欄", () => {
-  it("Approve とマージは下の欄に、draft・GitHub・たどった道は題の下に、この順で置く", async () => {
+  it("Approve とマージは下の欄に、draft・GitHub・各ステップの入口は題の下に、この順で置く", async () => {
     open();
     await screen.findByRole("button", { name: "Approve する" });
-    expect(namesIn(".lb-pull-actions")).toEqual(["draft に戻す", "GitHub", "たどった道を見る"]);
+    expect(namesIn(".lb-pull-actions")).toEqual(["draft に戻す", "GitHub", "進捗で各ステップを見る"]);
     expect(namesIn(".lb-pull-foot")).toEqual(["Approve する", "マージする"]);
     expect(pane(".lb-pull").lastElementChild).toBe(pane(".lb-pull-foot"));
   });
@@ -271,6 +271,26 @@ describe("中身の下に固定する欄", () => {
       });
       await waitFor(() => expect(document.querySelector(".lb-pull-body")).not.toBeNull());
       expect(document.querySelector(".lb-pull-foot")).toBeNull();
+    });
+  }
+
+  const seen = [
+    ["マージ待ち", one],
+    ["マージ済み", ended[0][1]],
+    ["打ち切り", ended[1][1]],
+  ] as const;
+  for (const [name, held] of seen) {
+    it(`${name}の要求は、GitHub と同じ形のボタンから、進捗の引き出しの受け渡しを開ける`, async () => {
+      const run = liveDone(boardOfThemes(held), itemOf(held), {
+        pulls: { kind: "ok", pulls: both },
+        themePulls: { kind: "ok", pulls: detailed(1) },
+      });
+      const entry = await screen.findByRole("link", { name: "進捗で各ステップを見る" });
+      expect(screen.queryByText("たどった道を見る")).toBeNull();
+      expect(entry.className).toContain("lb-outline");
+      expect(screen.getByRole("link", { name: /^GitHub/ }).className).toContain("lb-outline");
+      run.urlHash.change(entry.getAttribute("href") ?? "");
+      await waitFor(() => expect(drawerIn(run.container)?.querySelector(".lb-handoff h2")).toBeTruthy());
     });
   }
 
@@ -372,7 +392,7 @@ describe("中身の下に固定する欄", () => {
     const order = [
       named("draft に戻す"),
       screen.getByRole("link", { name: /^GitHub/ }),
-      screen.getByRole("link", { name: "たどった道を見る" }),
+      screen.getByRole("link", { name: "進捗で各ステップを見る" }),
       body,
       named("Approve する"),
       named("マージする"),
