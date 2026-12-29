@@ -55,6 +55,25 @@ func TestOnlyARealSliceBriefIsBoundToItsFiles(t *testing.T) {
 	}
 }
 
+// WHY: 低の指摘は直しに回らないので、条件を満たさない物が低で通ると、受け入れの確かめで同じ理由で戻る
+func TestAnUnmetConditionIsNeverALowFinding(t *testing.T) {
+	got := implementRulesBrief(t, domain.StepReview, wrap.BriefInputs{Order: shape.Order{Lane: "r1/t"}})
+	_, medium, _ := strings.Cut(got, "- medium: ")
+	medium, low, _ := strings.Cut(medium, "\n")
+	if !strings.Contains(medium, "受け入れの条件か「人の追加の指定」を満たさない") || !strings.HasPrefix(strings.TrimSpace(low), "- low: 上のどれにも当たらない") {
+		t.Errorf("深刻度の決め方: %q", got)
+	}
+}
+
+func TestTheImplementerRunsTheLintOfTheTouchedFilesBeforeCommitting(t *testing.T) {
+	for slice, lane := range map[string]string{"": "r1/t", "s1": "r1/t/s1"} {
+		got := implementRulesBrief(t, domain.StepImplement, wrap.BriefInputs{Order: shape.Order{Slice: slice, Lane: lane}})
+		if !strings.Contains(got, "触ったファイルに掛かる lint") || !strings.Contains(got, "全体の検査は、エンジンが回す") {
+			t.Errorf("レーン %s: %q", lane, got)
+		}
+	}
+}
+
 // WHY: 実装の通過判定は files の外を断るので、テストも files に書かせる
 func TestTheTestFilesAreDeclaredInFiles(t *testing.T) {
 	for id, want := range map[domain.StepID]string{

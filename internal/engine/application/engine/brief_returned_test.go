@@ -39,3 +39,54 @@ func TestAFixReturnedFromPublishReadsTheSameOnTheThemeAndTheMainLane(t *testing.
 		}
 	}
 }
+
+const returnedPastHead = "（新しい順。もう直した物も含む）:\n"
+
+func returnedReview(t *testing.T, at domain.Instant, lane string, d domain.GateDecision, found ...result.Finding) domain.Entry {
+	t.Helper()
+	raw, err := encodeResult(&result.Step{Review: &result.Review{Findings: found}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := domain.NewJudgedEntry(domain.NewStamp(at, 1, lane, int64(at)), domain.NewRun(domain.StepReview, domain.NewTarget("t", ""), 1), d, false, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func returnedFix(entries []domain.Entry) string {
+	return task(wrap.BriefInputs{Order: shape.Order{Round: 1, Lane: movedThemeLane, Theme: "t", Step: domain.StepImplement}, Entries: entries})
+}
+
+func TestTheReviewFixReadsTheEarlierFindingsOfTheSameThemeAfterTheLastOnes(t *testing.T) {
+	found := func(severity, at, text string) result.Finding {
+		return result.Finding{ID: "f1", Severity: severity, Location: at, Text: text, Evidence: text + "の証拠"}
+	}
+	entries := []domain.Entry{returnedReview(t, 1, movedThemeLane, domain.GateBack, found("high", "a.go:1", "最初の穴"), found("low", "a.go:2", "書き方"))}
+	first := returnedFix(entries)
+	if !strings.HasPrefix(first, reviewFixTask) || !strings.Contains(first, "最初の穴の証拠") || strings.Contains(first, "回前") {
+		t.Errorf("1回目の直しの仕事: %q", first)
+	}
+	entries = append(entries,
+		returnedReview(t, 2, movedThemeLane, domain.GatePass, found("low", "a.go:3", "軽い物")),
+		returnedReview(t, 3, movedThemeLane, domain.GateBack, found("medium", "b.go:1", "次の穴")),
+		returnedReview(t, 4, "r1/u", domain.GateBack, found("high", "c.go:1", "よその穴")),
+		returnedReview(t, 5, movedThemeLane, domain.GateBack, found("high", "b.go:2", "今回の穴")))
+	got := returnedFix(entries)
+	now, past, _ := strings.Cut(got, returnedPastHead)
+	if !strings.HasPrefix(now, reviewFixTask) || !strings.Contains(now, "今回の穴の証拠") || !strings.Contains(now, "今回の穴だけを塞がない") || past != "- 1回前 b.go:1: 次の穴\n- 3回前 a.go:1: 最初の穴" {
+		t.Errorf("今回の分 %q\n前の回までの分 %q", now, past)
+	}
+}
+
+func TestTheEarlierFindingsAreCutFromTheOldestSoThatTheFixBriefStaysReadable(t *testing.T) {
+	var entries []domain.Entry
+	for at := domain.Instant(1); at <= 60; at++ {
+		entries = append(entries, returnedReview(t, at, movedThemeLane, domain.GateBack, result.Finding{ID: "f1", Severity: "high", Location: "a.go", Text: strings.Repeat("穴", 400)}))
+	}
+	_, past, _ := strings.Cut(returnedFix(entries), returnedPastHead)
+	if n := len([]rune(past)); n < 9_000 || n > 10_000 || !strings.HasPrefix(past, "- 1回前 ") || strings.Contains(past, "- 59回前 ") {
+		t.Errorf("前の回までの分が %d 字: %.40q", n, past)
+	}
+}

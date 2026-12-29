@@ -30,6 +30,29 @@ func TestWithoutATableTheStepChecksWithTheCheckCommand(t *testing.T) {
 	}
 }
 
+func TestTheTableIsComparedWithTheMainThatTheThemeTakesIn(t *testing.T) {
+	project := t.TempDir()
+	if err := os.Mkdir(filepath.Join(project, "tools"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "tools", "check-plan.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	self := filepath.Join(t.TempDir(), "loopctl")
+	body := "#!/bin/sh\ncase \"$*\" in\n\"dev checkplan plan --stage check --base origin/develop\") echo '| A1 | 回す | - |' ;;\n\"dev checkplan run --stage check --base origin/develop\") ;;\n*) echo \"$*\" >&2; exit 1 ;;\nesac\n"
+	if err := os.WriteFile(self, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := checksOf(self, project, settings.Settings{}, "origin/develop", os.Environ())
+	ids, _, err := c.Plan(context.Background(), project)
+	if err != nil || len(ids) != 1 || ids[0] != "A1" {
+		t.Fatalf("選ぶとき: %v %v", ids, err)
+	}
+	if passed, _, err := c.Run(context.Background(), project, ids[0]); err != nil || !passed {
+		t.Fatalf("回すとき: %v %v", passed, err)
+	}
+}
+
 func TestTheIntakeBriefCarriesTheImpactAxesFromTheConfig(t *testing.T) {
 	project, err := settings.ReadProject("../../../../skills/improvement-loop/references/config.example.yaml")
 	if err != nil {

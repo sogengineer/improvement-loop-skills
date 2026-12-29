@@ -206,6 +206,8 @@ const steerTask = "人の追加の指定の直し。スライスは全部取り�
 
 const reviewFixTask = "レビューの直し。指摘ごとに直すか、証拠を付けて退ける（replies に書く）。"
 
+const repeatedAsk = "今回の指摘が、下にある前の回までの指摘と同じ条件か同じ作りへの物なら（形が違っていても）、今回の穴だけを塞がない。穴が出続ける元の作りを、もっと単純な物に替えて、まとめて直す（この直しでは、設計と違う作りにしてよい。受け入れの条件と、人が決めたことは変えない）。それらを変えないと直せないときは、questions で人に問う（kind は repair）。replies に書くのは、上にある今回の指摘だけ。\n前の回までのレビューの中以上の指摘（新しい順。もう直した物も含む）:\n"
+
 const guardAsk = "深刻度 high の指摘を直したら、直す前に落ち、直した後に通る試験を足してコミットし、その replies の guard に試験のファイル（file。リポジトリの根からの相対）と名（name）を書く。エンジンが同じ試験を、直す前と後の中身で2回ずつ回して確かめ、揃わなければ直したと数えない"
 
 const lintAsk = "その指摘の形を静的に見つけられるなら、試験の代わりに（または加えて）、このプロジェクトの lint に規則を足してコミットし、replies の lint に規則の名（rule）と、足した規則と lint の設定のファイル（files。根からの相対）を書く。規則と設定は lint の場所（%s）の下に置く（スライスの files の外でも触ってよい。直す前の中身に重ねるのは、この場所だけ）。エンジンが設定の lint のコマンドを、直す前の中身（lint の場所だけを直した後の物にした物）と直した後の中身で2回ずつ回し、直す前に規則の名と直したコードのファイルの場所を出して落ち、直した後に通らなければ直したと数えない。静的に見つけられなければ guard に試験を書き、規則にしない訳を evidence に書く"
@@ -231,7 +233,7 @@ func task(in wrap.BriefInputs) string {
 	case back == domain.StepCheck:
 		text = "検査の後の直し。落ちた検査を通す。\n" + lastOf(in.Entries, o.Lane, domain.StepCheck, failures)
 	case back == domain.StepReview:
-		text = reviewFixTask + "\n" + lastOf(in.Entries, o.Lane, domain.StepReview, findings)
+		text = reviewFixTask + "\n" + lastOf(in.Entries, o.Lane, domain.StepReview, findings) + earlierFindings(in.Entries, o.Lane)
 	case back == domain.StepAccept:
 		text = "受け入れの後の直し。満たさない受け入れの条件を満たす。\n" + lastOf(in.Entries, o.Lane, domain.StepAccept, unmet)
 	}
@@ -258,14 +260,40 @@ func sliceTask(entries []domain.Entry, lane, slice string) string {
 	return "スライス " + slice + " を実装する。"
 }
 
+func recorded(e domain.Entry, lane string, id domain.StepID) bool {
+	return e.Kind() == domain.RunEnded && e.Lane() == lane && e.Run().Step() == id && e.Reason() == domain.ReplyRecorded
+}
+
 func LastResult(entries []domain.Entry, lane string, id domain.StepID) (*result.Step, bool) {
 	for i := len(entries) - 1; i >= 0; i-- {
-		e := entries[i]
-		if e.Kind() == domain.RunEnded && e.Lane() == lane && e.Run().Step() == id && e.Reason() == domain.ReplyRecorded {
-			return result.Decode(e.StepResult())
+		if recorded(entries[i], lane, id) {
+			return result.Decode(entries[i].StepResult())
 		}
 	}
 	return nil, false
+}
+
+// WHY: 直前の指摘だけを渡すと、同じ作りの穴が続いていることが伝わらず、1つずつ塞いで上限に達する
+func earlierFindings(entries []domain.Entry, lane string) string {
+	out, ago := "", -1
+	for i := len(entries) - 1; i >= 0; i-- {
+		if !recorded(entries[i], lane, domain.StepReview) {
+			continue
+		}
+		ago++
+		if r, ok := result.Decode(entries[i].StepResult()); ago > 0 && ok && r.Review != nil {
+			for _, f := range r.Review.Findings {
+				if f.Severity != "low" {
+					out += fmt.Sprintf("- %d回前 %s: %s\n", ago, f.Location, f.Text)
+				}
+			}
+		}
+	}
+	if out == "" {
+		return ""
+	}
+	// WHY: 回の数に上限が無いので、切らないと依頼文が入りきらず、直しの試行が全部落ちる
+	return "\n" + repeatedAsk + strings.TrimSpace(fmt.Sprintf("%.10000s", out))
 }
 
 func lastOf(entries []domain.Entry, lane string, id domain.StepID, pick func(*result.Step) string) string {
