@@ -36,7 +36,7 @@ The Loop Board screens, command-line messages, detailed guides, and the pull req
 |---|---|
 | Each run jumps to a different step, and nobody records why | The engine's code decides the next step and the gate from the record |
 | It says it is done, but you cannot tell whether it is | The engine runs the checks itself, and acceptance criteria are verified with evidence |
-| A weak idea gets patched again and again until it passes | Low-priority AI ideas, and ideas whose premise does not hold, are not taken |
+| A weak idea gets patched again and again until it passes | Low-priority AI ideas, and ideas whose premise does not hold, are rejected |
 | After a crash, nobody knows where to resume | The state is rebuilt from the record, and work resumes from the step where it stopped |
 
 ## Screens
@@ -66,7 +66,7 @@ The Loop Board is where you watch progress and send answers and instructions. Op
 | Send steering to a request in progress. File a request for the next round | Add steering (追加で指定する) |
 | Look at the PR summary, checks, and body. Approve and merge from the Mac app | Merge and done (マージと完了) |
 
-How to read the screens is in the [Loop Board README](skills/improvement-loop/board/README.md).
+To learn how to read the screens, see the [Loop Board README](skills/improvement-loop/board/README.md).
 
 ## Getting started
 
@@ -108,7 +108,7 @@ loopctl request "When a read fails, I cannot tell why"
 loopctl runner
 ```
 
-If you leave nothing, the AI looks for things to fix on its own. It keeps running until it finishes 3 rounds (up to 2 PRs per round) or you stop it with Ctrl+C.
+If you do not file any requests, the AI looks for things to fix on its own. It keeps running until it finishes 3 rounds (up to 2 PRs per round) or you stop it with Ctrl+C.
 
 ### 4. Look at the PR and decide
 
@@ -176,7 +176,7 @@ Each diagram answers one question. Follow the links for details.
 |---|---|
 | loop | The improvement process run against one repository, plus the folder holding its record and settings |
 | round | One cycle from picking requests to looking back |
-| theme | One request taken in a round. It becomes 1 PR |
+| theme | One request selected in a round. It becomes 1 PR |
 | step | A piece of work within a round. There are 8 |
 | engine | The part that reads the record and decides the next step and the gate. It makes no judgment calls |
 | runner | A program that repeatedly asks the engine what is next, starts an agent, and writes the result to the record |
@@ -232,7 +232,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  S1["① Intake<br/>AI scores requests and decides which to take"]
+  S1["① Intake<br/>AI scores requests and decides which to select"]
   subgraph TH["Per theme (many run at once)"]
     direction LR
     S2["② Requirements and design<br/>AI"] --> S3["③ Slice implementation<br/>AI"]
@@ -244,7 +244,7 @@ flowchart TB
     S3 -.->|back| S2
   end
   S8["⑧ Numbers and retrospective<br/>engine counts, AI reflects"]
-  S1 -->|each taken request is one theme| TH
+  S1 -->|each selected request becomes one theme| TH
   TH -->|once every theme is closed| S8
   S8 -.->|next round| S1
 
@@ -262,7 +262,7 @@ flowchart TB
   | redo | Run the same step again, with the reason added to the next prompt |
   | back | Return to an earlier step. A failure in ④ to ⑦ goes back to ③; if ③ finds that a requirement does not match the facts, it goes back to ②. Once a fix is committed, ⑤ and ⑥, which had passed, run again |
   | ask | Ask you a question; the theme waits for your answer |
-  | abandon | Give up a theme that had been taken |
+  | abandon | Give up a theme that had been selected |
 
 - In ④ the engine runs the check commands. In ⑥ an agent actually runs the app and reports, with evidence, whether each acceptance criterion is met.
 - ③ runs per slice (a small unit covering part of the acceptance criteria) and merges into the theme's branch. Slices that touch different files proceed at the same time.
@@ -326,8 +326,8 @@ Under `skills/` there are 10 skills and a folder of loop-wide material, `improve
 |---|---|---|
 | Overall | `improvement-loop` (material folder) | Holds the setup guide ([setup.md](skills/improvement-loop/references/setup.md)), sample settings, and the [Loop Board](skills/improvement-loop/board/README.md) |
 | Collect | [`improvement-candidates`](skills/improvement-candidates/SKILL.md) | Finds improvement candidates and new initiatives from the code and market information |
-| Collect and define | [`requirement-definition`](skills/requirement-definition/SKILL.md) | Shapes requests into uniform request tickets and writes requirement definitions for the taken ones |
-| Pick and verify | [`requirement-impact-review`](skills/requirement-impact-review/SKILL.md) | Prioritizes request tickets, decides which to take, checks their premises against the code, and writes a premise check |
+| Collect and define | [`requirement-definition`](skills/requirement-definition/SKILL.md) | Shapes requests into uniform request tickets and writes requirement definitions for the selected ones |
+| Pick and verify | [`requirement-impact-review`](skills/requirement-impact-review/SKILL.md) | Prioritizes request tickets, decides which to select, checks their premises against the code, and writes a premise check |
 | Pick and verify | [`ui-audit`](skills/ui-audit/SKILL.md) | Only in rounds themed on screen cleanup: reviews screens against criteria and proposes fixes |
 | Design | [`improvement-design`](skills/improvement-design/SKILL.md) | Writes a design and test design from the requirement definition and premise check |
 | Build and PR | [`implement-with-evidence`](skills/implement-with-evidence/SKILL.md) | Implements each theme in its own worktree and opens a PR with evidence (test results and run logs) |
