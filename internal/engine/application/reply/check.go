@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -13,6 +14,15 @@ const checkQuestionsKey = "questions"
 
 // WHY: エンジンが集める欄も返答の値のまま返る。包みが上書きしないと、エージェントの申告が事実になる
 func Check(id domain.StepID, reply string) (*result.Step, []string) {
+	return checkWith(id, reply, questionRules)
+}
+
+// WHY: 日本語の問いの決まりのままだと、普通の英語で書いた問いが断られて人に届かない
+func CheckEnglish(id domain.StepID, reply string) (*result.Step, []string) {
+	return checkWith(id, reply, questionEnglishRules)
+}
+
+func checkWith(id domain.StepID, reply string, rules func([]map[string]any) []string) (*result.Step, []string) {
 	known, ok := shapeOf(id)
 	if !ok {
 		return nil, []string{fmt.Sprintf("ステップ %s は契約に無い", id)}
@@ -24,7 +34,7 @@ func Check(id domain.StepID, reply string) (*result.Step, []string) {
 	problems := checkTopProblems(id, top)
 	asking := false
 	if value := top[checkQuestionsKey]; value != nil {
-		problems = append(problems, checkQuestionProblems(value)...)
+		problems = append(problems, checkQuestionProblems(value, rules)...)
 		list, isList := value.([]any)
 		asking = isList && len(list) > 0
 	}
@@ -40,9 +50,13 @@ func Check(id domain.StepID, reply string) (*result.Step, []string) {
 }
 
 // WHY: 設計書と PR の本文の場所は実行ごとに違い返答の形の表に書けないので、包みの組み立てで Check に重ねる
-func CheckAt(document, pullBody string) func(domain.StepID, string) (*result.Step, []string) {
+func CheckAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
+	check := Check
+	if language == message.English {
+		check = CheckEnglish
+	}
 	return func(id domain.StepID, reply string) (*result.Step, []string) {
-		step, problems := Check(id, reply)
+		step, problems := check(id, reply)
 		if step != nil && step.Design != nil && step.Design.Document != document {
 			return nil, []string{fmt.Sprintf("design.document は %s にする（設計書もこの場所に書く。返答は %s）", document, step.Design.Document)}
 		}
@@ -67,7 +81,7 @@ func checkTopProblems(id domain.StepID, top map[string]any) []string {
 	return []string{fmt.Sprintf("返答に契約に無いキー %v がある（%s の返答は %s と %s だけ）", unknown, id, id, checkQuestionsKey)}
 }
 
-func checkQuestionProblems(value any) []string {
+func checkQuestionProblems(value any, rules func([]map[string]any) []string) []string {
 	var problems []string
 	questionsNode().check(value, checkQuestionsKey, &problems)
 	if len(problems) > 0 {
@@ -78,7 +92,7 @@ func checkQuestionProblems(value any) []string {
 	for _, row := range rows {
 		typed = append(typed, row.(map[string]any))
 	}
-	return questionRules(typed)
+	return rules(typed)
 }
 
 func checkBodyProblems(id domain.StepID, known shape, body any, asking bool) []string {

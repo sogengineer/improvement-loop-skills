@@ -5,10 +5,10 @@ package wrap
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -36,11 +36,11 @@ func (w *work) guardFixes(ctx context.Context, im *result.Implement) error {
 	}
 	after, err := w.d.Worktree.Head(w.o.Cwd)
 	if err != nil {
-		return fmt.Errorf("直した後の先頭を読めない: %w", err)
+		return message.Errorf("直した後の先頭を読めない: %w", "Cannot read the head after the fix: %w", err)
 	}
 	before, err := w.d.Worktree.Rev(w.o.Cwd, commits[0]+"^")
 	if err != nil {
-		return fmt.Errorf("直す前のコミットを読めない: %w", err)
+		return message.Errorf("直す前のコミットを読めない: %w", "Cannot read the commit before the fix: %w", err)
 	}
 	replies := map[string]result.FindingReply{}
 	for _, r := range im.Replies {
@@ -48,36 +48,39 @@ func (w *work) guardFixes(ctx context.Context, im *result.Implement) error {
 	}
 	for _, id := range high {
 		for _, why := range w.guardOne(ctx, replies[id], before, after) {
-			im.GuardRefused = append(im.GuardRefused, id+": "+why)
+			im.GuardRefused = append(im.GuardRefused, id+": "+why.In(w.d.Language))
 		}
 	}
 	return nil
 }
 
-func (w *work) guardOne(ctx context.Context, r result.FindingReply, before, after string) []string {
+func (w *work) guardOne(ctx context.Context, r result.FindingReply, before, after string) []message.Text {
 	switch {
 	case r.Action == guardRebutted:
 		return nil
 	case r.Action != guardFixed:
-		return []string{"直したか退けたかの返答が無い"}
+		return []message.Text{message.New("直したか退けたかの返答が無い", "There is no reply saying it was fixed or rebutted")}
 	case r.Guard == nil && r.Lint == nil:
-		return []string{"直しを守る試験（guard）も lint の規則（lint）も無い"}
+		return []message.Text{message.New("直しを守る試験（guard）も lint の規則（lint）も無い", "There is neither a test that protects the fix (guard) nor a lint rule (lint)")}
 	}
-	var whys []string
+	var whys []message.Text
 	if r.Guard != nil {
 		whys = append(whys, guardPair(before, after, func(c string) (bool, error) { return w.d.Checks.Guard(ctx, c, after, *r.Guard) }))
 	}
 	if r.Lint != nil {
-		if why := guardPair(before, after, func(c string) (bool, error) { return w.d.Checks.Lint(ctx, c, after, *r.Lint) }); why != "" {
-			whys = append(whys, "lint の規則 "+r.Lint.Rule+": "+why)
+		if why := guardPair(before, after, func(c string) (bool, error) { return w.d.Checks.Lint(ctx, c, after, *r.Lint) }); why != (noReason) {
+			whys = append(whys, message.New("lint の規則 %s: %s", "lint rule %s: %s", r.Lint.Rule, why))
 		}
 	}
-	return slices.DeleteFunc(whys, func(why string) bool { return why == "" })
+	return slices.DeleteFunc(whys, func(why message.Text) bool { return why == noReason })
 }
 
-func guardPair(before, after string, run func(commit string) (bool, error)) string {
+// WHY: 落ちた理由が無いことを表す値。domain の外で構造体の字面から作ると lint が止める
+var noReason = message.New("", "")
+
+func guardPair(before, after string, run func(commit string) (bool, error)) message.Text {
 	afterRuns := guardRuns(after, run)
-	if why := guardVerdict(afterRuns, nil); why != "" {
+	if why := guardVerdict(afterRuns, nil); why != (noReason) {
 		return why
 	}
 	return guardVerdict(afterRuns, guardRuns(before, run))
@@ -91,38 +94,38 @@ func guardRuns(commit string, run func(commit string) (bool, error)) []guardTria
 	return runs
 }
 
-func guardVerdict(after, before []guardTrial) string {
-	if why := guardSettled(after, "直した後"); why != "" {
+func guardVerdict(after, before []guardTrial) message.Text {
+	if why := guardSettled(after, message.New("直した後", "after the fix")); why != (noReason) {
 		return why
 	}
 	if !after[0].passed {
-		return "直した後の中身で通らない"
+		return message.New("直した後の中身で通らない", "Does not pass on the contents after the fix")
 	}
 	if before == nil {
-		return ""
+		return noReason
 	}
-	if why := guardSettled(before, "直す前"); why != "" {
+	if why := guardSettled(before, message.New("直す前", "before the fix")); why != (noReason) {
 		return why
 	}
 	if before[0].passed {
-		return "直す前の中身でも通る（直しを守っていない）"
+		return message.New("直す前の中身でも通る（直しを守っていない）", "Also passes on the contents before the fix (it does not protect the fix)")
 	}
-	return ""
+	return noReason
 }
 
-func guardSettled(runs []guardTrial, when string) string {
+func guardSettled(runs []guardTrial, when message.Text) message.Text {
 	if len(runs) == 0 {
-		return when + "の中身で回していない"
+		return message.New("%sの中身で回していない", "Not run on the contents %s", when)
 	}
 	for _, r := range runs {
 		if r.err != nil {
-			return when + "の中身で回せない（" + r.err.Error() + "）"
+			return message.New("%sの中身で回せない（%s）", "Cannot run on the contents %s (%s)", when, r.err)
 		}
 	}
 	if slices.ContainsFunc(runs, func(r guardTrial) bool { return r.passed != runs[0].passed }) {
-		return when + "の中身で、同じ試験の結果が回すたびに違う（決定論的でない）"
+		return message.New("%sの中身で、同じ試験の結果が回すたびに違う（決定論的でない）", "On the contents %s, the same test gives a different result on each run (not deterministic)", when)
 	}
-	return ""
+	return noReason
 }
 
 func pendingHigh(entries []domain.Entry, lane string) []string {
@@ -155,11 +158,12 @@ func highOf(r *result.Step) []string {
 	return ids
 }
 
-func guardNote(entries []domain.Entry, lane string) string {
+func guardNote(l message.Language, entries []domain.Entry, lane string) string {
 	for _, e := range entries {
 		r, ok := result.Decode(e.StepResult())
 		if ok && e.Lane() == lane && e.Kind() == domain.RunEnded && e.Run().Step() == domain.StepReview && len(highOf(r)) > 0 {
-			return "深刻度が高い指摘の直しを守る試験は、このループの設定に試験のコマンドが無いため、確かめていません。"
+			return message.New("深刻度が高い指摘の直しを守る試験は、このループの設定に試験のコマンドが無いため、確かめていません。",
+				"The tests that protect the fixes of high-severity findings were not checked, because the settings of this loop have no test command.").In(l)
 		}
 	}
 	return ""

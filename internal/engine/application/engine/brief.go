@@ -14,6 +14,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -24,6 +25,12 @@ type Briefs struct {
 	templates brief.TemplateSource
 	requests  string
 	project   Project
+	language  message.Language
+}
+
+func (b Briefs) WithLanguage(l message.Language) Briefs {
+	b.language = l
+	return b
 }
 
 func (b Briefs) WithProject(p Project) Briefs {
@@ -38,7 +45,7 @@ func NewBriefs(templates brief.TemplateSource, requests string) Briefs {
 func (b Briefs) Render(id domain.StepID, in wrap.BriefInputs) (string, error) {
 	o := in.Order
 	if id == domain.StepPublish {
-		return pullBody(in), nil
+		return pullBody(b.language, in), nil
 	}
 	given := GivenTo(id, o, in.Entries)
 	var heard []result.Answer
@@ -47,7 +54,7 @@ func (b Briefs) Render(id domain.StepID, in wrap.BriefInputs) (string, error) {
 	}
 	inputs := brief.Inputs{Templates: b.templates, Round: o.Round, Theme: o.Theme, Slice: o.Slice, Attempt: o.Attempt,
 		Documents: b.documents(id, in) + b.project.section(id), Answers: heard, Handoff: handoff(given.Handoff), Redo: redo(laneEnds(in.Entries, o.Lane)), Refused: refusedReply(in.Refused), ReplyPath: replyPlace, Quota: b.project.Quota,
-		Decisions: decided(given.Decided)}
+		Decisions: decided(given.Decided), Language: b.language}
 	if progress.IsMainID(o.Slice) {
 		inputs.Slice = ""
 	}
@@ -68,7 +75,7 @@ func (b Briefs) Render(id domain.StepID, in wrap.BriefInputs) (string, error) {
 	}
 	if id == domain.StepAccept {
 		left := wrap.LeftFindings(in.Entries, progress.ThemeLane(o.Round, o.Theme))
-		inputs.Documents += "\n- PR の本文を書く場所: " + PullBodyDocument(o) + leftList(left)
+		inputs.Documents += "\n- PR の本文を書く場所: " + PullBodyDocument(o) + leftList(left, b.language)
 	}
 	if b.project.Decisions != "" && (id == domain.StepDesign || id == domain.StepImplement) {
 		inputs.Documents += symbolTurn(in.Entries, o.Round, o.Theme)
@@ -87,11 +94,15 @@ func loopDocument(o shape.Order, name string) string {
 	return filepath.Join(o.Loop, fmt.Sprintf("r%d-%s-%s.md", o.Round, wrap.LaneName(progress.ThemeLane(o.Round, o.Theme)), name))
 }
 
-func leftList(left []string) string {
+func leftList(left []string, l message.Language) string {
 	if len(left) == 0 {
 		return "\n- 残した指摘: 無い"
 	}
-	return fmt.Sprintf("\n- 残した指摘（%d 件。本文の「残した指摘」に、人の言葉で1件ずつ箇条で書く）:\n  - %s", len(left), strings.Join(left, "\n  - "))
+	heading := "残した指摘"
+	if l == message.English {
+		heading = "Findings left open"
+	}
+	return fmt.Sprintf("\n- 残した指摘（%d 件。本文の「%s」に、人の言葉で1件ずつ箇条で書く）:\n  - %s", len(left), heading, strings.Join(left, "\n  - "))
 }
 
 const conflictTask = "衝突を解く。"

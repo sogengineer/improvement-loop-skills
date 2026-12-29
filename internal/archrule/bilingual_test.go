@@ -19,6 +19,13 @@ var bilingualPlaces = []string{
 	"cmd/loopctl/main.go",
 	"internal/board/",
 	"internal/distribution/",
+	"internal/engine/application/wrap/precheck.go",
+	"internal/engine/application/wrap/space.go",
+	"internal/engine/domain/step/judge.go",
+	"internal/engine/domain/step/reason.go",
+	"internal/engine/infrastructure/orderfile/",
+	"internal/engine/infrastructure/outcomefile/",
+	"internal/engine/infrastructure/stepfile/",
 	"internal/i18n/",
 }
 
@@ -40,6 +47,11 @@ var bilingualFixed = map[string][]string{
 		"... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}",
 		"}} fragment f on PullRequest{",
 	},
+
+	// WHY: 仕事の名と戻る理由はコードが比べる字で、引用の理由は変異の表が字で探す
+	"internal/engine/domain/step/judge.go": {"候補の洗い出し", "市場の調べ", "成長施策の要求票", "PR の前の検査が落ちた", "CI が落ちた", "引用のずれた前提がある"},
+	// WHY: 記録の行をこの頭の字で読み分ける
+	"internal/engine/application/wrap/precheck.go": {"PR の前の検査が落ちた:"},
 }
 
 var (

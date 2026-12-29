@@ -15,6 +15,11 @@ var (
 	plainCamelPattern  = regexp.MustCompile(`[a-z][A-Z]`)
 	plainLetterPattern = regexp.MustCompile(`[A-Za-z]`)
 	plainDigitPattern  = regexp.MustCompile(`[0-9]`)
+	// WHY: 英語は記号の検査を通さないので、大文字のハッシュと日本語で挙げない拡張子もここで止める
+	plainEnglishHashPattern = regexp.MustCompile(`(?i)\b[0-9a-f]{7,64}\b`)
+	plainEnglishFilePattern = regexp.MustCompile(`(?i)[A-Za-z0-9_-]+\.(go|md|py|ts|tsx|js|jsx|mjs|cjs|json|yaml|yml|toml|txt|sh|tla|lean|css|scss|html|sql|rs|java|kt|rb|php|swift|cpp|vue|xml|ini|env|mod|sum|lock|csv|log|proto|cfg|conf)\b`)
+	// WHY: Next.js や Chart.js は製品の名で、ファイルの名と数えると普通の英語の問いが届かない
+	plainProductPattern = regexp.MustCompile(`\A[A-Z][A-Za-z0-9]*\.js\z`)
 )
 
 var plainCommonWords = map[string]bool{
@@ -47,6 +52,42 @@ func plainIsHash(token string) bool {
 
 //declscope:shared
 func plainProblems(label, sentence string) []string {
+	return plainFindings(label, sentence, plainLookup{plainPathPattern.FindString, plainFilePattern.FindString, plainHashPattern}, true)
+}
+
+// WHY: 英語は true/false・v2・Read-only が普通の語で、日本語の見方だと問いが人に届かない
+//
+//declscope:shared
+func plainEnglishProblems(label, sentence string) []string {
+	return plainFindings(label, sentence, plainLookup{plainEnglishPath, plainEnglishFile, plainEnglishHashPattern}, false)
+}
+
+func plainEnglishFile(sentence string) string {
+	for _, name := range plainEnglishFilePattern.FindAllString(sentence, -1) {
+		if !plainCommonWords[name] && !plainProductPattern.MatchString(name) {
+			return name
+		}
+	}
+	return ""
+}
+
+// WHY: パス・ファイルの名・ハッシュの見分け方は言語で違うので、組にして渡す
+type plainLookup struct {
+	path, file func(string) string
+	hash       *regexp.Regexp
+}
+
+func plainEnglishPath(sentence string) string {
+	for _, word := range strings.Fields(sentence) {
+		bare := strings.TrimLeft(word, "([{<\"'*“‘（「『")
+		if (len(bare) > 1 && bare[0] == '/') || strings.Count(bare, "/") > 1 {
+			return bare
+		}
+	}
+	return ""
+}
+
+func plainFindings(label, sentence string, look plainLookup, symbols bool) []string {
 	plain := plainHalfWidth(sentence)
 	var problems []string
 	add := func(what, found string) {
@@ -55,12 +96,12 @@ func plainProblems(label, sentence string) []string {
 	if strings.Contains(plain, "`") {
 		add("コードの囲み", "`")
 	}
-	if found := plainPathPattern.FindString(plain); found != "" {
+	if found := look.path(plain); found != "" {
 		add("パス", strings.TrimSpace(found))
-	} else if found := plainFilePattern.FindString(plain); found != "" {
+	} else if found := look.file(plain); found != "" {
 		add("ファイルの名前", found)
 	}
-	for _, hit := range plainHashPattern.FindAllString(plain, -1) {
+	for _, hit := range look.hash.FindAllString(plain, -1) {
 		if plainIsHash(hit) {
 			add("ハッシュ", hit)
 			break
@@ -68,6 +109,9 @@ func plainProblems(label, sentence string) []string {
 	}
 	if found := plainNumberPattern.FindString(plain); found != "" {
 		add("番号の記号", found)
+	}
+	if !symbols {
+		return problems
 	}
 	for _, token := range plainTokenPattern.FindAllString(plain, -1) {
 		if plainIsSymbolToken(token) && (!plainHashPattern.MatchString(token) || !plainIsHash(token)) {

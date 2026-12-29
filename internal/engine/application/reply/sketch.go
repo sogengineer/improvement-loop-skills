@@ -4,12 +4,24 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
 const sketchIndentUnit = "  "
 
 func Sketch(id domain.StepID) (string, bool) {
+	return sketchReply(id, questionsNode())
+}
+
+func SketchIn(id domain.StepID, language message.Language) (string, bool) {
+	if language != message.English {
+		return Sketch(id)
+	}
+	return sketchReply(id, questionStretched(questionsNode()))
+}
+
+func sketchReply(id domain.StepID, questions node) (string, bool) {
 	known, ok := shapeOf(id)
 	if !ok {
 		return "", false
@@ -17,7 +29,7 @@ func Sketch(id domain.StepID) (string, bool) {
 	lines := []string{
 		"{",
 		sketchIndentUnit + `"` + string(id) + `": ` + sketchNode(known.body, 1) + ",",
-		sketchIndentUnit + `"questions"?: ` + sketchNode(questionsNode(), 1),
+		sketchIndentUnit + `"questions"?: ` + sketchNode(questions, 1),
 		"}",
 	}
 	return strings.Join(lines, "\n"), true

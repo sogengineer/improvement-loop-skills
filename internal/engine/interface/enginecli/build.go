@@ -62,7 +62,7 @@ const second = domain.Minute / 60
 
 func Build(s settings.Settings) *engine.Engine {
 	opts := engine.Options{Loop: s.Loop, Project: s.Project, Worktrees: s.Worktrees, Prefix: s.Prefix, AdoptCap: s.ThemesPerRound,
-		Models: models(s.Roles), Fallback: s.Fallback}
+		Models: models(s.Roles), Fallback: s.Fallback, Language: s.Language}
 	pulls := publish.NewPublisher("gh", "", s.Project, s.MainBranch, nil)
 	pull := func(ctx context.Context, branch string) (string, error) {
 		ctx, cancel := context.WithTimeout(ctx, pullLimit)
