@@ -1,8 +1,9 @@
 # 改善ループの設定の見本。
-# このファイルを config.yaml に写して値を埋める。ここに無いキーを書いても、エンジンは何も言わずに読み飛ばす。
+# ふつうは、対象のリポジトリで loopctl init を流せば config.yaml ができる。手で書くときは、このファイルを写して値を埋める。
+# ここに無いキーを書いても、エンジンは何も言わずに読み飛ばす。
 # 各スキルの SKILL.md と references/、ガードのフックの <名前> は、この値で読み替える。
 # <N>（周の番号）・<theme>・<branch>・<area> など、雛形を使うたびに埋める値はここに置かない。
-# エンジンとランナーは、loopctl start のときに取った写しを読む。途中で書き換えても効かない。
+# エンジンとランナーは、ループを始めたときに取った写しを読む。途中で書き換えても効かない。
 # 秘密情報（API キー・トークン）はここに書かない。
 
 # --- 対象のリポジトリ ---
@@ -37,7 +38,7 @@ pre-pr-check-command: null            # pre-pr-check-command（任意。使わ�
 publish-command: null                 # publish-command（任意。使わないなら null か、キーごと消す。false や 0 を書くと、その文字がスクリプトのパスになる）PR を出す出し口のシェルのスクリプト。書かなければ、付属のスクリプトが draft の PR を出す。自分のスクリプトで出すときは、エンジンが bash <publish-command> <worktree> <base> <題名> <本文のファイル> の形で呼ぶので、シェルのスクリプトのパスを1つだけ書く（コマンドと引数の並びは書けない）。終了コード: 0=出した、3=前提が成り立たず拒否、ほかは失敗。開いている PR にだけ出すときは、環境変数 PUBLISH_EXISTING_ONLY=1 が付く
 
 # --- ループの設定 ---
-rounds: 3                              # <rounds>          何周で止めて報告するか。1以上でないと loopctl start が断る
+rounds: 3                              # <rounds>          何周で止めて報告するか。1以上でないと、ループを始めるときに断る
 themes-per-round: 2                    # <themes-per-round> 採用枠。1周のテーマ数の上限（テーマごとに PR を分ける。要求でなくテーマの数で数え、同じテーマにまとめた要求は1つと数える）。吟味を通った要求が足りなければ、満たない数のまま進む
 refactor-quota: {window: 10, max: 1, min: 1}   # <refactor-quota> リファクタリング系（利用者から見た挙動が変わらない変更）の上限と下限。直近 window 本の PR のうち max 本まで。min 本未満なら、その周のテーマの1つをリファクタリングにする。要求の採否の依頼文に渡す。window が 0 以下か書かなければ渡さない
 auto-merge: false                      # <auto-merge>      true のときだけ、ガードのフックが gh pr merge の確認を省く。エンジンはマージしない
@@ -114,7 +115,7 @@ comment-policy-file: /path/to/checkout/.claude/comment-policy.md        # <comme
 # --- エンジンとランナーの設定 ---
 harness:
   runner:
-    command: 'claude -p'               # ランナーがエージェントを起こすコマンド。空なら claude -p。空白で分けて起こす
+    command: 'claude -p'               # ランナーがエージェントを起こすコマンド。空なら claude -p。空白で分けて起こす。何も許していない Claude Code は、claude -p では編集もコマンドも断るので、claude -p --permission-mode auto と書く（loopctl init はこう書く）か、利用者の設定で許す
     by-role: {}                        # 読むキーは second-opinion-fallback だけ（独立レビューの代わりの席を起こすコマンド）。command が claude 互換なら書かなくてよい（エンジンが --model を足す。effort は足さないので、決めたいなら {second-opinion-fallback: 'claude -p --effort medium'} のように書く）。互換でないラッパーならモデルと effort を書く（例: {second-opinion-fallback: '/path/to/wrapper --effort medium --model fable'}）
     claude-compatible: []              # claude と同じ引数を受ける実行ファイルの名前の並び（例 [claude-headless]）。claude で始まる名前は書かなくても互換。起動の文の名前（env・nice などの前置きと場所は剥がす）がここにあるときは、経過の出力（stream-json と --verbose）と役割のモデルを足す。起動の文に stream-json 以外の --output-format を書かない（断るのは、command と second-opinion-command に claude で始まる名前を書いたときだけ。ここに書いたほかの名前と、by-role のコマンドでは断らない）
   baseline-check: true                 # 要求の採否とスライスの実装の前に、<main-branch> の中身で <check-command> を回す。落ちたら人に問う

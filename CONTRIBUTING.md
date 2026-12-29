@@ -13,11 +13,12 @@ skills/improvement-loop/board/   Loop Board の画面（TypeScript）
 plugins/improvement-loop-guards/ ガードのフック（hooks/hooks.json・bin/ の包みと入れる口。判定は loopctl hook）
 apps/desktop/                    Loop Board の Mac アプリ（別の Go のモジュール。土台は Wails 3・CGO なし）
 cmd/loopctl/                     実行ファイルの入口（サブコマンドの表）
-packaging/                       Homebrew で配る物の組み立て（build）・入れた後の仕上げ（loopctl-setup）・版を出す手順（release）
+packaging/                       npm で配る物の組み立て（build）・入口と npm のページ（npm/）・入れた後の仕上げ（loopctl-setup）・版を出す手順（release）
 internal/engine/                 エンジン（domain・application・infrastructure・interface の4層）
 internal/record/                 追記だけの記録
 internal/runner/                 ランナーと、状態の移りの仕様（spec/Runner.tla）
 internal/board/                  Loop Board の画面のデータと、画面を組み立てて配る側（loopctl board）
+internal/distribution/           導入のコマンド（init・request・setup）と、省いた --config の補い
 internal/hooks/                  ガードのフックの判定（propertyguard・prpermission・commentpolicy・uiprinciples）
 internal/devtools/               開発の道具（checkplan・tlacheck・lintrun・ledger・budget・gen）。各 README に場所と入口
 internal/archrule/               層の向きと依存の検査
@@ -35,7 +36,7 @@ tools/                           検査の表（check-plan.json）・不安定�
 - 新しい構造物（型・API・設定・テーブル）を足すときは、先に同じ形の既存の物を探す。新設を選ぶなら、その理由を「新設:」などの札を付けず理由の文として新設側のコメントに書く。
 - 層の決まり: domain は外と通信しない。application は手順だけで、外には口を介して触る。向きと依存は `go test ./internal/archrule` と gorules の層の規則が止める。
 - Go は 1.21 で書く（`go.mod`）。外のライブラリは `.golangci.yml` の depguard が許す一覧の物だけで、数は予算（`loopctl dev budget`）に上限がある。
-- 配布では、変えたほうのプラグインの `version` を上げる（スキル集は `.claude-plugin/plugin.json`、フックは `plugins/improvement-loop-guards/.claude-plugin/plugin.json`）。上げないと利用者に更新が届かない。Homebrew のパッケージの版はスキル集の版と同じなので、`loopctl`・アプリ・`packaging/` だけを変えたときも、スキル集の版を上げる。
+- 配布では、変えたほうのプラグインの `version` を上げる（スキル集は `.claude-plugin/plugin.json`、フックは `plugins/improvement-loop-guards/.claude-plugin/plugin.json`）。上げないと利用者に更新が届かない。npm のパッケージの版はスキル集の版と同じなので、`loopctl`・アプリ・`packaging/` だけを変えたときも、スキル集の版を上げる。
 
 ## 版を上げる PR の決まり
 
@@ -47,7 +48,7 @@ tools/                           検査の表（check-plan.json）・不安定�
   - 互換（古い記録・設定）
   - 詳しく（手順書へのリンク）
 - 作る側の手順・古い記録との互換の細目は、リリースノートではなく手順書に書く（導入と更新の互換は [`setup.md`](skills/improvement-loop/references/setup.md) の「スキル集を更新するとき」）。
-- マージの後は、続けて main の先頭で `packaging/release` を流す。組み立てた物を付けた Release と、Homebrew のフォーミュラが出る。Mac・動いている Docker・`gh` の認証が要る。ガードの版を上げたときは、流すまでの間、新しく入れる人の `loopctl-setup` が版の違いで止まる。
+- マージの後は、続けて main の先頭で `packaging/release` を流す。npm に5つの版（本体と、OS ごとの4つ）を公開し、GitHub の Release を作る。Mac・動いている Docker・`gh` の認証・npm のログインが要る。npm の本人確認が出るので、人が自分の端末で流す。途中で止まったら、流し直せば続きから進む。ガードの版を上げたときは、流すまでの間、新しく入れる人の `loopctl init` が版の違いで止まる。
 
 ## テスト
 

@@ -4,7 +4,7 @@
 
 | 入れ方 | すること |
 |---|---|
-| Homebrew（ふつうはこちら） | `brew install sogengineer/tap/improvement-loop` の後に `loopctl-setup`。組み立て済みの `loopctl` を写す |
+| npm（ふつうはこちら） | `npm install -g improvement-loop` の後に、対象のリポジトリで `loopctl init`。ループをまだ作らないなら `loopctl setup`。どちらも、組み立て済みの `loopctl` を写す |
 | ソースから組む | 下の手順。Go の toolchain が要る |
 
 置く場所は、どちらも `${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}/<ガードの版>/loopctl` です。版ごとに分かれているので、新しい版を入れても、動いている前の版は壊れません。
@@ -13,7 +13,7 @@
 
 ## ソースから組む
 
-Homebrew を使わないときの手順です。Claude Code の設定が、既定の `~/.claude` にある前提で書きます。
+npm を使わないときの手順です。Claude Code の設定が、既定の `~/.claude` にある前提で書きます。
 
 ```bash
 claude plugin marketplace add sogengineer/improvement-loop-skills

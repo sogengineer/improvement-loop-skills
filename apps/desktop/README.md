@@ -7,9 +7,11 @@
 macOS 13 以上で、次の2行を流します。組み立て済みのアプリが `~/Applications/Loop Board.app` に入ります。
 
 ```sh
-brew install sogengineer/tap/improvement-loop
-loopctl-setup
+npm install -g improvement-loop
+loopctl setup
 ```
+
+対象のリポジトリで `loopctl init` を流したときは、そこで入っているので要りません。
 
 初めて窓を出したときに、ループのフォルダを選ぶ窓（指定がまだ無いとき）と、通知の許可の求めが出ます。
 
@@ -18,7 +20,7 @@ loopctl-setup
 動いているランナーを止めてから、次の1行を流します。アプリが開いたままなら、終了してから開き直します。
 
 ```sh
-brew upgrade improvement-loop && loopctl-setup
+npm install -g improvement-loop@latest && loopctl setup
 ```
 
 ## 外し方
@@ -50,8 +52,8 @@ brew upgrade improvement-loop && loopctl-setup
 
 ```sh
 packaging/build
-tar -xzf dist/improvement-loop-*.arm64_ventura.bottle.tar.gz -C dist
-open dist/improvement-loop/*/"Loop Board.app"
+tar -xzf dist/improvement-loop-*-darwin-arm64.tgz -C dist
+open dist/package/"Loop Board.app"
 ```
 
-Intel の Mac では、`arm64_ventura` を `ventura` に読み替えます。入っているアプリが開いていると、そちらが前に出るので、先に終了します。`~/Applications` に置くときは、最後の行の代わりに、同じフォルダの `bin/loopctl-setup` を流します。
+Intel の Mac では、`arm64` を `x64` に読み替えます。入っているアプリが開いていると、そちらが前に出るので、先に終了します。`~/Applications` に置くときは、最後の行の代わりに `dist/package/bin/loopctl setup` を流します。

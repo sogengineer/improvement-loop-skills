@@ -9,7 +9,7 @@
 
 **困りごとを置いておけば、AI が「選ぶ、確かめる、作る、PR を出す」まで無人で進めるスキル集です。**
 
-![版 1.28.0](https://img.shields.io/badge/版-1.28.0-3e481d?style=flat-square)
+![版 1.29.0](https://img.shields.io/badge/版-1.29.0-3e481d?style=flat-square)
 ![Claude Code のプラグイン](https://img.shields.io/badge/Claude_Code-プラグイン-74834a?style=flat-square)
 ![ライセンス MIT](https://img.shields.io/badge/ライセンス-MIT-74834a?style=flat-square)
 ![無人で回す](https://img.shields.io/badge/動かし方-無人で定時実行-f0ad0a?style=flat-square)
@@ -73,150 +73,62 @@
 
 ## 導入手順
 
-使い方は2通りあり、入れるものが違います。
+要るのは、[Node.js](https://nodejs.org/)（18 以上）・Claude Code・[GitHub CLI](https://cli.github.com/)（`gh`）と、書き込める GitHub のリポジトリです。Mac と Linux で動きます。
 
-| やりたいこと | 入れるもの | 次に読むもの |
-|---|---|---|
-| 1つの工程だけ使う（例: 設計書をレビューさせる） | スキルを1つだけ | そのスキルの `SKILL.md` |
-| ループを丸ごと無人で回す | スキルをまとめて | 下の「要るもの」から順に |
-
-スキルを1つだけ入れるなら、次の1行で足ります。`skills/<name>/` のフォルダを、プロジェクトの `.claude/skills/` へ写しても動きます。
+### 1. 入れる
 
 ```bash
-npx skills add sogengineer/improvement-loop-skills --skill design-review
+npm install -g improvement-loop
 ```
 
-ここからは、ループを丸ごと回すための手順です。設定の値の意味や、進まないときの見方は [setup.md](skills/improvement-loop/references/setup.md) にあります。
-
-### 要るもの
-
-| 要るもの | 用途 |
-|---|---|
-| [Homebrew](https://brew.sh/ja/)（Mac か Linux） | ループを動かす `loopctl` と、画面を見る Mac のアプリを入れる |
-| Claude Code | スキルとガードのフックを入れ、各ステップのエージェントを起こす。エージェントを起こす CLI だけは、設定でほかの物に替えられる |
-| `gh`（GitHub CLI）の認証と、PR を作る権限 | push・PR・証拠のコメント。`gh` は Homebrew が一緒に入れるので、`gh auth login` だけ済ませる |
-| 対象のリポジトリの検査のコマンド（`check-command`・`build-command`）か検査の表 | 完了の条件。エンジンが回す |
-| Docker（画面をブラウザで見るときだけ） | 画面を組み立てる。Mac のアプリには要らない |
-| 別系統のレビュー用 CLI（任意。例: codex） | 独立レビュー。無ければ別のセッションで代える |
-
-細かい条件は [setup.md の「導入に要るもの」](skills/improvement-loop/references/setup.md#導入に要るもの)にあります。
-
-### 入れ方
-
-**1. 2行を流す**
+### 2. 対象のリポジトリで準備する
 
 ```bash
-brew install sogengineer/tap/improvement-loop
-loopctl-setup
+cd my-app
+loopctl init
 ```
 
-| コマンド | すること |
-|---|---|
-| `brew install` | 組み立て済みの `loopctl` と Mac のアプリを取ってくる。Go も Docker も要らない |
-| `loopctl-setup` | Claude Code にスキルを入れ、フックが使う `loopctl` と `~/Applications/Loop Board.app` を置く |
+リポジトリを読んで、設定の案を見せます。確かめるのは、検査のコマンドが合っているかだけです。違えば `n` で書き直せます。
 
-スキルの呼び名は `/improvement-loop-skills:<name>` です。
+```text
+対象: you/my-app（main）  ~/my-app
+準備: npm ci（package-lock.json から）
+検査: npm run check（package.json から）
+ビルド: npm run build（package.json から）
+独立レビュー: codex exec --sandbox read-only
+エージェント: claude -p --permission-mode auto（編集とコマンドは、Claude Code の自動の確認を通る）
+回す量: 3周（1周に2件まで）
+場所: ~/agent-reports/my-app-1
+入れる物: Claude Code のスキルとフック・Loop Board（~/Applications）
 
-新しい版にするときは、動いているランナーを止めてから、次の1行を流します。
-
-```bash
-brew upgrade improvement-loop && loopctl-setup
+この内容で作りますか？ [Y/n]
 ```
 
-ガードの版も変わったときは、対象のリポジトリごとに流す1行を `loopctl-setup` が出すので、それも流します。
-
-Homebrew を使わないときは、[ソースから組む手順](plugins/improvement-loop-guards/bin/README.md#ソースから組む)を見てください。
-
-### 設定を書く
-
-**2. ループのフォルダに `config.yaml` を作る**
-
-手順の中の場所は、Claude Code の設定が既定の `~/.claude` にある前提です。
+### 3. 困りごとを置いて、回す
 
 ```bash
-mkdir -p ~/agent-reports/my-app-1
-cp ~/.claude/plugins/marketplaces/improvement-loop-skills/skills/improvement-loop/references/config.example.yaml ~/agent-reports/my-app-1/config.yaml
+loopctl request "読み取りに失敗したとき、理由が分からない"
+loopctl runner
 ```
 
-次の8つは必ず書き換えます。場所は `~` を使わず、絶対パスで書きます。
+何も置かなければ、AI が直す所を自分で探します。3周（1周に PR 2本まで）を終えるか、Ctrl+C で止めるまで動き続けます。
 
-| キー | 書くもの |
-|---|---|
-| `repo` | 対象のリポジトリ（`owner/name`） |
-| `project-dir` | 対象のリポジトリの、作業用ではない本体のチェックアウト |
-| `reports-dir` | ループのフォルダ。上で作った `my-app-1` |
-| `worktrees-dir` | 作業用の worktree を作る親のフォルダ |
-| `check-command` | lint・型・テストを1回で通すコマンド |
-| `test-command` | テストを1件だけ回すコマンドの形 |
-| `build-command` | 本番と同じ構成のビルドのコマンド |
-| `verify` | アプリを動かして確かめるスキルの場所。動かせるものが無ければ `none` |
-
-ほかの値は、例が対象に合わないときだけ直します。どの値も [setup.md の「一度だけ決める値」](skills/improvement-loop/references/setup.md#一度だけ決める値configyaml)に説明があります。
-
-**3. 書き方の決まりを対象のリポジトリに置く**
+### 4. PR を見て決める
 
 ```bash
-mkdir -p /path/to/my-app/.claude
-cd ~/.claude/plugins/marketplaces/improvement-loop-skills/skills
-cp implement-with-evidence/references/comment-policy.md /path/to/my-app/.claude/
-cp ui-audit/references/ui-design-principles.md /path/to/my-app/.claude/
-```
-
-写した場所を、`config.yaml` の `comment-policy-file` と `ui-principles-file` に書きます。画面の原則は、末尾の「プロジェクトの例外」の節も埋めます。画面の無いプロジェクトなら原則は写さず、`ui-principles-file` と `ui-paths-regex` を空にします。
-
-### 1周目を回す
-
-**4. ループを始めて、回す**
-
-```bash
-cd /path/to/my-app
-loopctl start --config ~/agent-reports/my-app-1/config.yaml    # 始める。1つのループに1回だけ
-loopctl runner --config ~/agent-reports/my-app-1/config.yaml   # 回す。終わるか止めるまで動き続ける
-```
-
-- ガードのフック（`improvement-loop-guards`）は、手で入れません。ランナーが起動のたびに、対象のリポジトリの本体の根の `.claude/settings.local.json`（コミットしないファイル）へ、プラグインと環境変数・deny を足します。ほかのプロジェクトには効きません。
-- ループは、始めたときの設定の写しで回ります。後から `config.yaml` を書き換えても、そのループには効きません。
-
-**5. 様子を見る**
-
-別の端末から見ます。どれか1つで足ります。
-
-```bash
-# 端末だけで見る
-loopctl status --config ~/agent-reports/my-app-1/config.yaml
-
-# Mac のアプリで見る（macOS 13 以上）
 open ~/Applications/"Loop Board.app"
-
-# ブラウザで見る（出てきた URL を開く。Docker が要り、初めてのときは画面の組み立てに数分かかる）
-loopctl board --loops ~/agent-reports
 ```
 
-### 無人で回し続ける
+進み具合が見え、問いが来たら答えます。PR ができたら、見てマージするかを決めます。Linux では `loopctl status` か、[ブラウザの画面](skills/improvement-loop/references/setup.md#loop-board-を起こす任意)で見ます。
 
-1周目の結果を確かめたら、端末を閉じても動く形で起こします。
-
-```bash
-nohup loopctl runner --config ~/agent-reports/my-app-1/config.yaml > ~/agent-reports/my-app-1/runner.out 2>&1 &
-```
-
-| 場面 | すること |
+| したいこと | すること |
 |---|---|
-| ランナーや PC が落ちた | 同じコマンドで起こし直す。止まったステップから続く |
-| 落ちたら自動で起こし直す（Mac） | 上のコマンドの代わりに、`loopctl runner service install --config <設定>` で Mac に登録する。外すときは `uninstall` |
-| 止める・再開する | `loopctl runner instruct --config <設定> halt`・`loopctl runner resume --config <設定>` |
-| Mac で夜通し回す | スリープの間は進まないので、`caffeinate -i -s` を起こしておく |
-| 決まった時刻に起こす | [setup.md の「定時実行に載せる」](skills/improvement-loop/references/setup.md#5-定時実行に載せる)を見る |
-
-### 回し始めたらすること
-
-人がすることは主に3つです。
-
-1. 困っていることを、1要求1ファイルの自由な文で、要求の受け箱（`<reports-dir>/requests/`）に置く。
-2. AI から問いが来たら答える。
-3. 出てきた PR と証拠を見て、マージするかどうかを決める。
-
-ほかの作業と止め方は [setup.md の「回し始めた後に人がすること」](skills/improvement-loop/references/setup.md#回し始めた後に人がすること)にあります。
+| 端末を閉じても、夜の間も回し続ける | [無人で回し続ける](skills/improvement-loop/references/setup.md#5-無人で回し続ける) |
+| 全部の周が終わった後に、続きを回す | もう一度 `loopctl init` を流す。前の設定を引き継ぐ |
+| 新しい版にする | ランナーを止めて、`npm install -g improvement-loop@latest && loopctl setup`（[気をつけること](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換)） |
+| 設定を細かく決める | [作った設定を見直す](skills/improvement-loop/references/setup.md#作った設定を見直す) |
+| スキルを1つだけ使う・ソースから入れる | [ほかの入れ方](skills/improvement-loop/references/setup.md#ほかの入れ方) |
+| うまく進まない | [1周目の後に確かめること](skills/improvement-loop/references/setup.md#1周目の後に確かめること) |
 
 ## あなたはいつ呼ばれる？
 
@@ -245,12 +157,15 @@ flowchart LR
 
 | 場面 | すること |
 |---|---|
-| 始める | `loopctl start --config <設定>` でループを始め、`loopctl runner --config <設定>` で回す |
-| 問いに答える | `loopctl answer --config <設定> --lane <レーン> --question <問い> --choice <選択肢>` |
-| 進行中の要求に、追加の指定を送る | `loopctl steer --config <設定> --lane <レーン> --text <文>` |
-| 指示を選ぶ | `loopctl runner instruct --config <設定> --lane <レーン> retry`（もう一度）か `abandon`（やめる）。もう一度のときに決めたことは、`--text '<決めたこと>'` を足すと、後のエージェントの依頼文に必ず載る。ループごと止めるのは `halt` |
-| あなたの対応待ちを見る | `loopctl board --config <設定>` の画面か、`loopctl status --config <設定>`。問いと指示は画面からも送れる |
+| 始める | `loopctl runner` |
+| 次の周への要求を足す | `loopctl request "<困りごと>"` |
+| 問いに答える | `loopctl answer --lane <レーン> --question <問い> --choice <選択肢>` |
+| 進行中の要求に、追加の指定を送る | `loopctl steer --lane <レーン> --text <文>` |
+| 指示を選ぶ | `loopctl runner instruct --lane <レーン> retry`（もう一度）か `abandon`（やめる）。もう一度のときに決めたことは、`--text '<決めたこと>'` を足すと、後のエージェントの依頼文に必ず載る。ループごと止めるのは `loopctl runner instruct halt` |
+| あなたの対応待ちを見る | Loop Board か、`loopctl status`。問いと指示は画面からも送れる |
 | マージ | Mac のアプリの「マージと完了」か、GitHub で。ループは既定ではマージしない |
+
+どれも、対象のリポジトリの中で打ちます。ほかの場所から打つときは、`--config <設定>` を付けます。
 
 PR はループの知らせを通らず、GitHub の通知で分かります。答えは、そのステップが通るまで、毎回の依頼文に入ります。知らせのコマンドの書き方は [setup.md の「問いと予期せぬ停止の通知」](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意)にあります。
 

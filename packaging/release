@@ -1,5 +1,5 @@
 #!/bin/sh
-# 版を GitHub の Release と Homebrew の tap に出す。版を上げた PR を main に入れた後に、オーナーが手で流す。
+# 版を npm と GitHub の Release に出す。版を上げた PR を main に入れた後に、オーナーが手で流す。
 # 使い方: packaging/release（引数なし）
 set -eu
 
@@ -30,8 +30,11 @@ tar -xf "$work/src.tar" -C "$src" || fail "$head の中身を開けない"
 version=$(pick "$src/.claude-plugin/plugin.json")
 [ -n "$version" ] || fail ".claude-plugin/plugin.json から版を読めない"
 # WHY: Release を消しても tag は残る。そこへ出し直すと、tag の指すソースと配る物が食い違う
-tag=$(git ls-remote origin "refs/tags/v$version") || fail "origin の tag を調べられない"
-[ -z "$tag" ] || fail "v$version の tag がもうある。版を上げてから流す"
+tag=$(git ls-remote origin "refs/tags/v$version" "refs/tags/v$version^{}") || fail "origin の tag を調べられない"
+case $tag in
+'' | *"$head"*) ;;
+*) fail "v$version の tag が別のコミットにもうある。版を上げてから流す" ;;
+esac
 
 awk -v want="## $version" '
 	$0 == want { found = 1; next }
@@ -40,26 +43,32 @@ awk -v want="## $version" '
 ' "$src/CHANGELOG.md" >"$work/notes.md"
 grep -q '[^[:space:]]' "$work/notes.md" || fail "CHANGELOG.md に ## $version の節が無い"
 
-sh "$src/packaging/build" "$work/dist" || fail "組み立てられない"
+npm whoami >/dev/null </dev/null || fail "npm に本人確認できない。npm login でつないでから、もう一度流す"
 
-# WHY: Release を出してから tap の手元の用意で落ちると、直すのに手作業が要る
-gh repo clone sogengineer/homebrew-tap "$work/tap" || fail "tap を取れない"
-mkdir -p "$work/tap/Formula"
-cp "$work/dist/improvement-loop.rb" "$work/tap/Formula/improvement-loop.rb"
-git -C "$work/tap" add Formula/improvement-loop.rb
-# WHY: このリポジトリだけに決めた作者を引き継がないと、全体の設定のメールアドレスが公開の履歴に残る
-git -C "$work/tap" -c "user.name=$(git config user.name)" -c "user.email=$(git config user.email)" \
-	commit --quiet -m "improvement-loop $version" || fail "tap にコミットできない"
+sh "$src/packaging/build" "$work/dist" "$head" || fail "組み立てられない"
 
-bottle=$work/dist/improvement-loop-$version
-gh release create "v$version" -R "$slug" --target "$head" --title "$version" --notes-file "$work/notes.md" --latest \
-	"$bottle.arm64_ventura.bottle.tar.gz" "$bottle.ventura.bottle.tar.gz" \
-	"$bottle.arm64_linux.bottle.tar.gz" "$bottle.x86_64_linux.bottle.tar.gz" ||
-	fail "gh release create が失敗した。tap は送っていない。GitHub の Releases を確かめてから流し直す"
+# WHY: 本体を先に出すと、OS ごとの版がまだ無い間に入れた人には実行ファイルが入らない
+for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64 latest; do
+	case $target in
+	latest) npm_version=$version ;;
+	*) npm_version=$version-$target ;;
+	esac
+	published=$(npm view "improvement-loop@$npm_version" gitHead 2>/dev/null </dev/null) || published=
+	case $published in
+	"$head") printf 'release: %s は公開済み\n' "$npm_version" ;;
+	'')
+		# WHY: 出力や入力をつなぎ替えると端末でなくなり、npm の本人確認が動かない
+		npm publish "$work/dist/improvement-loop-$npm_version.tgz" --tag "$target" --access public ||
+			fail "$npm_version を公開できない。もう一度流すと、続きから進む（公開した直後は、npm が新しい版を返すまで数分かかる）"
+		;;
+	*) fail "$npm_version は別のコミットから公開されている。版を上げる" ;;
+	esac
+done
 
-if ! git -C "$work/tap" push origin HEAD; then
-	trap - EXIT
-	printf 'release: Release は出たが、tap を送れなかった。原因を直して、次を流す\n  git -C "%s" push origin HEAD\n' "$work/tap" >&2
-	exit 1
+if gh release view "v$version" -R "$slug" >/dev/null 2>&1; then
+	printf 'release: GitHub の Release v%s は作成済み\n' "$version"
+else
+	gh release create "v$version" -R "$slug" --target "$head" --title "$version" --notes-file "$work/notes.md" --latest ||
+		fail "gh release create が失敗した。npm への公開は済んでいる。もう一度流すと、続きから進む"
 fi
 printf 'release: v%s を出した\n' "$version"

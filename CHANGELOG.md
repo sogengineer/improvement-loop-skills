@@ -2,6 +2,41 @@
 
 版ごとの要点。GitHub の Release（タグ `v<版>`）の本文も、ここから作る。
 
+## 1.29.0
+
+### この版で変わること
+
+- 入れ方が npm になった。`npm install -g improvement-loop` の1行で、その機械用に組み立て済みの `loopctl` と、Mac なら Loop Board のアプリが入る。Go も Homebrew も要らない。Homebrew での配布はやめた。
+- 設定を自分で書かなくてよくなった。対象のリポジトリで `loopctl init` を1回流すと、リポジトリの名・場所・検査のコマンドなどを読み取って案を見せ、確かめてから、設定・要求の受け箱・決まりのファイルを作る。前は、見本を写して10項目ほどを手で書いていた。
+- 始めるのは `loopctl runner` だけになった。まだ始めていないループなら、始めてから回す。
+- 対象のリポジトリの中で打つときは、`--config` を省ける（`answer`・`metrics`・`request`・`runner`・`start`・`status`・`steer`）。
+- `loopctl request "<困りごと>"` で、端末から要求の受け箱に置ける。
+- 入れた後の仕上げは、`loopctl init` が要るときだけ一緒に行う。これだけを流すときは `loopctl setup`。
+
+### 上げるときにすること
+
+- 動いているランナーを止める。
+- 前に入れた `loopctl` を外す。残すと、`loopctl` と打ったときに前の版が動くことがある。
+  - Homebrew で入れた人: `brew uninstall improvement-loop && brew untap sogengineer/tap`
+  - ソースから入れた人: `rm ~/.local/bin/loopctl`
+- `npm install -g improvement-loop && loopctl setup` を流す。ガードの版が 0.9.1 に変わるので、対象のリポジトリごとに流す1行が出る。
+- `loopctl runner service install` で Mac に登録したランナーは、新しい `loopctl` で登録し直す。
+- 前から使っている設定で `--config` を省きたいときは、対象のリポジトリで `loopctl init --from <config.yaml>` を流す。前の設定の値を引き継いだ、次のループができる。
+- 次からは `npm install -g improvement-loop@latest && loopctl setup` で上げる。
+
+### 互換（古い記録・設定）
+
+- 記録と設定の形は変わらない。前の版で始めたループは、そのまま続けられる。
+- `--config` を付けた打ち方と、`loopctl start` は、これまでどおり使える。
+- `loopctl runner` の後ろに、知らない語や余った語があると、使い方を出して止まる。前は、打ち間違えても（例: `loopctl runner stauts`）ランナーが回り始めた。
+- ソースから `loopctl` を組む `bin/install` は、これまでどおり使える。
+
+### 詳しく（手順書へのリンク）
+
+- 導入手順（`README.md` の「導入手順」）
+- `loopctl init` がすることと、旗（`skills/improvement-loop/references/setup.md` の「入れて、設定を作る」）
+- 更新の手順（同じファイルの「スキル集を更新するとき」）
+
 ## 1.28.0
 
 ### この版で変わること

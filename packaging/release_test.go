@@ -5,13 +5,18 @@ package packaging
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
 
+var npmVersions = []string{skillsVersion + "-darwin-arm64", skillsVersion + "-darwin-x64",
+	skillsVersion + "-linux-arm64", skillsVersion + "-linux-x64", skillsVersion}
+
 type published struct {
 	repository
-	tap, state string
+	state string
 }
 
 func (p published) git(t *testing.T, dir string, args ...string) string {
@@ -23,24 +28,15 @@ func (p published) git(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(got.out)
 }
 
-// WHY: tap の既定のブランチを main にすると、ブランチ名を決め打ちした push を見逃す
 func newPublished(t *testing.T) published {
 	t.Helper()
 	r := newRepository(t)
-	p := published{repository: r, tap: filepath.Join(r.dir, "tap.git"), state: filepath.Join(r.dir, "state")}
-	origin, seed := filepath.Join(r.dir, "origin.git"), filepath.Join(r.dir, "seed")
-	for _, dir := range []string{p.state, seed} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	p := published{repository: r, state: filepath.Join(r.dir, "state")}
+	origin := filepath.Join(r.dir, "origin.git")
+	if err := os.MkdirAll(filepath.Join(p.state, "registry"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	p.git(t, r.dir, "init", "--quiet", "--bare", "--initial-branch=main", origin)
-	p.git(t, r.dir, "init", "--quiet", "--bare", "--initial-branch=trunk", p.tap)
-	p.git(t, seed, "init", "--quiet", "--initial-branch=trunk")
-	write(t, filepath.Join(seed, "Formula", "improvement-loop.rb"), "古いフォーミュラ\n", 0o644)
-	p.git(t, seed, "add", ".")
-	p.git(t, seed, "commit", "--quiet", "-m", "seed")
-	p.git(t, seed, "push", "--quiet", p.tap, "trunk")
 	write(t, filepath.Join(r.root, ".gitignore"), "/dist/\n", 0o644)
 	p.git(t, r.root, "init", "--quiet", "--initial-branch=main")
 	p.git(t, r.root, "add", ".")
@@ -48,30 +44,42 @@ func newPublished(t *testing.T) published {
 	p.git(t, r.root, "remote", "add", "origin", origin)
 	p.git(t, r.root, "push", "--quiet", "origin", "main")
 
-	p.env["FAKE_TAP"], p.env["FAKE_STATE"] = p.tap, p.state
-	p.fake(t, "gh", `echo "gh $*" >>"$FAKE_LOG"
-case "$1 $2" in
-"repo clone")
-	echo "$4" >"$FAKE_STATE/clone"
-	git clone --quiet "$FAKE_TAP" "$4"
+	p.env["FAKE_STATE"] = p.state
+	p.fake(t, "npm", `echo "npm $*" >>"$FAKE_LOG"
+case "$1" in
+whoami)
+	[ -z "${FAKE_LOGGED_OUT:-}" ] || exit 1
+	echo publisher
 	;;
-"release create")
-	version=${3#v}
-	git -C "$(cat "$FAKE_STATE/clone")" log -1 --format=%s >"$FAKE_STATE/tap-commit"
-	git -C "$FAKE_TAP" log -1 --format=%s trunk >"$FAKE_STATE/tap-pushed"
-	while [ $# -gt 0 ]; do
-		case "$1" in
-		--notes-file) cp "$2" "$FAKE_STATE/notes" ;;
-		*.tar.gz)
-			basename "$1" >>"$FAKE_STATE/assets"
-			bsdtar -xzOf "$1" "improvement-loop/$version/LICENSE" >>"$FAKE_STATE/licenses"
-			;;
-		esac
-		shift
-	done
-	[ -z "${FAKE_CREATE_FAIL:-}" ]
+view)
+	if [ -f "$FAKE_STATE/registry/$2" ]; then cat "$FAKE_STATE/registry/$2"; exit 0; fi
+	[ -n "$(ls "$FAKE_STATE/registry")" ] || { echo "npm error code E404" >&2; exit 1; }
+	;;
+publish)
+	name=$(basename "$2" .tgz)
+	version=${name#improvement-loop-}
+	if [ -p /dev/fd/0 ] || [ -p /dev/fd/1 ]; then echo "入出力がパイプにつながっている $version" >&2; fi
+	if read -r line; then echo "標準入力を読めた: $line"; fi
+	echo "本人確認の案内 $version" >&2
+	[ "$version" != "${FAKE_PUBLISH_FAIL:-}" ] || exit 1
+	bsdtar -xzOf "$2" package/package.json | sed -n 's/.*"gitHead": "\([^"]*\)".*/\1/p' >"$FAKE_STATE/registry/improvement-loop@$version"
+	bsdtar -xzOf "$2" package/LICENSE >>"$FAKE_STATE/licenses"
 	;;
 esac`)
+	p.env["FAKE_ORIGIN"] = origin
+	p.fake(t, "gh", `echo "gh $*" >>"$FAKE_LOG"
+[ "$2" != view ] || exec test -f "$FAKE_STATE/release-$3"
+[ "${FAKE_CREATE_FAIL:-}" != 作る前 ] || exit 1
+name=$3
+while [ $# -gt 0 ]; do
+	case $1 in
+	--notes-file) cp "$2" "$FAKE_STATE/notes" ;;
+	--target) git -C "$FAKE_ORIGIN" tag "$name" "$2" ;;
+	esac
+	shift
+done
+touch "$FAKE_STATE/release-$name"
+[ -z "${FAKE_CREATE_FAIL:-}" ]`)
 	return p
 }
 
@@ -80,43 +88,81 @@ func (p published) release(t *testing.T) result {
 	return p.run(t, p.dir, filepath.Join(p.root, "packaging", "release"))
 }
 
-func (p published) pushed(t *testing.T) string {
+// WHY: go の呼び方は組み立ての試験が見るので、外へ出る命令だけを順に比べる
+func (p published) takeCalls(t *testing.T) []string {
 	t.Helper()
-	return p.git(t, p.tap, "show", "trunk:Formula/improvement-loop.rb")
+	var out []string
+	for _, line := range p.logged() {
+		if strings.HasPrefix(line, "npm ") || strings.HasPrefix(line, "gh ") {
+			out = append(out, line)
+		}
+	}
+	if err := os.RemoveAll(p.log); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
-func TestReleasePublishesTheChangelogSectionTheArchivesAndTheTap(t *testing.T) {
+const whoami = `npm whoami`
+
+func view(npmVersion string) string { return "npm view improvement-loop@" + npmVersion + " gitHead" }
+
+func publish(npmVersion string) string {
+	tag := strings.TrimPrefix(npmVersion, skillsVersion+"-")
+	if npmVersion == skillsVersion {
+		tag = "latest"
+	}
+	return "npm publish <dist>/improvement-loop-" + npmVersion + ".tgz --tag " + tag + " --access public"
+}
+
+func expectCalls(t *testing.T, got []string, head string, want []string) {
+	t.Helper()
+	dist := regexp.MustCompile(`\S+/loop-release\.\w+/dist/`)
+	notes := regexp.MustCompile(`\S+/loop-release\.\w+/notes\.md`)
+	for i, line := range got {
+		got[i] = notes.ReplaceAllString(dist.ReplaceAllString(line, "<dist>/"), "<notes>")
+		got[i] = strings.ReplaceAll(got[i], head, "<head>")
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("呼び方が違う:\n%s\n期待:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+const (
+	viewRelease   = "gh release view v" + skillsVersion + " -R sogengineer/improvement-loop-skills"
+	createRelease = "gh release create v" + skillsVersion + " -R sogengineer/improvement-loop-skills --target <head> --title " +
+		skillsVersion + " --notes-file <notes> --latest"
+)
+
+func everything() []string {
+	want := []string{whoami}
+	for _, v := range npmVersions {
+		want = append(want, view(v), publish(v))
+	}
+	return append(want, viewRelease, createRelease)
+}
+
+func TestReleasePublishesThePlatformsThenTheEntryThenTheGitHubRelease(t *testing.T) {
 	t.Parallel()
 	p := newPublished(t)
 	head := p.git(t, p.root, "rev-parse", "HEAD")
-	if got := p.release(t); got.code != 0 {
+	got := p.release(t)
+	if got.code != 0 {
 		t.Fatalf("版を出せない: %+v", got)
 	}
-	if got := read(t, filepath.Join(p.state, "notes")); strings.TrimSpace(got) != "## この版で変わること\n\n- 新しい事" {
-		t.Errorf("本文が変更の記録の節でない: %q", got)
+	expectCalls(t, p.takeCalls(t), head, everything())
+	// WHY: npm の本人確認は端末が要るので、入力と出力がそのまま渡ることを見る
+	if !strings.Contains(got.out, "標準入力を読めた: 標準入力の行\n") || !strings.Contains(got.errOut, "本人確認の案内 "+skillsVersion+"\n") ||
+		strings.Contains(got.errOut, "パイプにつながっている") {
+		t.Errorf("npm publish の入出力がつなぎ替わっている: %+v", got)
 	}
-	assets := read(t, filepath.Join(p.state, "assets"))
-	for tag := range bottles {
-		if !strings.Contains(assets, filepath.Base(p.archive(tag))+"\n") {
-			t.Errorf("%s が付いていない: %q", tag, assets)
+	for _, v := range npmVersions {
+		if registered := read(t, filepath.Join(p.state, "registry", "improvement-loop@"+v)); registered != head+"\n" {
+			t.Errorf("%s の gitHead が HEAD でない: %q", v, registered)
 		}
 	}
-	calls := strings.Join(p.logged(), "\n")
-	for _, want := range []string{"gh release create v" + skillsVersion + " -R sogengineer/improvement-loop-skills --target " + head +
-		" --title " + skillsVersion + " ", " --latest ", "gh repo clone sogengineer/homebrew-tap "} {
-		if !strings.Contains(calls, want) {
-			t.Errorf("gh の呼び方に %q が無い:\n%s", want, calls)
-		}
-	}
-	message := "improvement-loop " + skillsVersion
-	if got := read(t, filepath.Join(p.state, "tap-commit")); strings.TrimSpace(got) != message {
-		t.Errorf("Release より前に tap のコミットが無い: %q", got)
-	}
-	if got := read(t, filepath.Join(p.state, "tap-pushed")); strings.TrimSpace(got) != "seed" {
-		t.Errorf("Release より前に tap を送った: %q", got)
-	}
-	if got := p.pushed(t); !strings.Contains(got, "class ImprovementLoop < Formula") {
-		t.Errorf("tap のフォーミュラが新しくない: %q", got)
+	if notes := read(t, filepath.Join(p.state, "notes")); strings.TrimSpace(notes) != "## この版で変わること\n\n- 新しい事" {
+		t.Errorf("本文が変更の記録の節でない: %q", notes)
 	}
 	if left, err := os.ReadDir(p.tmp); err != nil || len(left) != 0 {
 		t.Errorf("一時のフォルダが残った: %v %v", left, err)
@@ -130,53 +176,103 @@ func TestReleaseShipsOnlyWhatTheTaggedCommitHolds(t *testing.T) {
 	if got := p.release(t); got.code != 0 {
 		t.Fatalf("版を出せない: %+v", got)
 	}
-	if got := read(t, filepath.Join(p.state, "licenses")); got != strings.Repeat("自分のライセンス\n", len(bottles)) {
+	if got := read(t, filepath.Join(p.state, "licenses")); got != strings.Repeat("自分のライセンス\n", len(npmVersions)) {
 		t.Errorf("組んでいる間に書き換えた物が、配る物に入った: %q", got)
 	}
 }
 
-func TestReleaseSignsTheTapCommitAsTheRepositoryDoes(t *testing.T) {
+func TestReleaseResumesAfterAStopAndSkipsWhatIsAlreadyPublished(t *testing.T) {
 	t.Parallel()
 	p := newPublished(t)
-	p.git(t, p.root, "config", "user.name", "public")
-	p.git(t, p.root, "config", "user.email", "public@example.com")
-	for _, name := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"} {
-		delete(p.env, name)
+	head := p.git(t, p.root, "rev-parse", "HEAD")
+	p.env["FAKE_PUBLISH_FAIL"] = npmVersions[2]
+	got := p.release(t)
+	if got.code != 1 || !strings.Contains(got.errOut, "もう一度流すと、続きから進む") || !strings.Contains(got.errOut, "数分") {
+		t.Fatalf("1 と流し直しの案内を期待する: %+v", got)
 	}
-	global := filepath.Join(p.dir, "gitconfig")
-	write(t, global, "[user]\n\tname = private\n\temail = private@example.com\n", 0o644)
-	p.env["GIT_CONFIG_GLOBAL"] = global
+	expectCalls(t, p.takeCalls(t), head, []string{whoami, view(npmVersions[0]), publish(npmVersions[0]),
+		view(npmVersions[1]), publish(npmVersions[1]), view(npmVersions[2]), publish(npmVersions[2])})
+
+	delete(p.env, "FAKE_PUBLISH_FAIL")
+	p.env["FAKE_CREATE_FAIL"] = "作る前"
+	got = p.release(t)
+	if got.code != 1 || !strings.Contains(got.errOut, "gh release create が失敗した") {
+		t.Fatalf("1 と Release の失敗を期待する: %+v", got)
+	}
+	if !strings.Contains(got.out, npmVersions[0]+" は公開済み") {
+		t.Errorf("飛ばしたことを知らせていない: %q", got.out)
+	}
+	expectCalls(t, p.takeCalls(t), head, []string{whoami, view(npmVersions[0]), view(npmVersions[1]),
+		view(npmVersions[2]), publish(npmVersions[2]), view(npmVersions[3]), publish(npmVersions[3]),
+		view(npmVersions[4]), publish(npmVersions[4]), viewRelease, createRelease})
+
+	seen := make([]string, 0, len(npmVersions)+3)
+	seen = append(seen, whoami)
+	for _, v := range npmVersions {
+		seen = append(seen, view(v))
+	}
+	seen = append(seen, viewRelease)
+	// WHY: GitHub の側では Release と tag ができた後に、返事が届かないことがある
+	p.env["FAKE_CREATE_FAIL"] = "作った後"
+	if got := p.release(t); got.code != 1 {
+		t.Fatalf("1 を期待する: %+v", got)
+	}
+	expectCalls(t, p.takeCalls(t), head, append(slices.Clone(seen), createRelease))
+
+	delete(p.env, "FAKE_CREATE_FAIL")
+	if got := p.release(t); got.code != 0 || !strings.Contains(got.out, "Release v"+skillsVersion+" は作成済み") {
+		t.Fatalf("流し直せないか、作成済みと知らせていない: %+v", got)
+	}
+	expectCalls(t, p.takeCalls(t), head, seen)
+}
+
+func TestReleaseAcceptsAnAnnotatedTagOnTheSameCommit(t *testing.T) {
+	t.Parallel()
+	p := newPublished(t)
+	p.git(t, p.root, "tag", "-a", "-m", "先に付けた tag", "v"+skillsVersion)
+	p.git(t, p.root, "push", "--quiet", "origin", "v"+skillsVersion)
 	if got := p.release(t); got.code != 0 {
-		t.Fatalf("版を出せない: %+v", got)
-	}
-	if got := p.git(t, p.tap, "log", "-1", "--format=%an %ae %cn %ce", "trunk"); got != "public public@example.com public public@example.com" {
-		t.Errorf("tap のコミットの作者が、このリポジトリの設定と違う: %q", got)
+		t.Fatalf("同じコミットの tag を、別のコミットの物と読んだ: %+v", got)
 	}
 }
 
-func TestReleaseRefusesBeforeCreatingAnything(t *testing.T) {
+func TestReleaseStopsAtAVersionPublishedFromAnotherCommit(t *testing.T) {
+	t.Parallel()
+	p := newPublished(t)
+	head := p.git(t, p.root, "rev-parse", "HEAD")
+	write(t, filepath.Join(p.state, "registry", "improvement-loop@"+npmVersions[1]), commit+"\n", 0o644)
+	got := p.release(t)
+	if got.code != 1 || !strings.Contains(got.errOut, npmVersions[1]+" は別のコミットから公開されている。版を上げる") {
+		t.Fatalf("1 と版を上げる案内を期待する: %+v", got)
+	}
+	expectCalls(t, p.takeCalls(t), head, []string{whoami, view(npmVersions[0]), publish(npmVersions[0]), view(npmVersions[1])})
+}
+
+func TestReleaseRefusesBeforePublishingAnything(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {
 		arrange func(*testing.T, published)
 		message string
+		calls   []string
 	}{
 		"コミットしていない変更がある": {func(t *testing.T, p published) {
 			write(t, filepath.Join(p.root, "新しいファイル"), "x", 0o644)
-		}, "コミットしていない変更"},
+		}, "コミットしていない変更", nil},
 		"HEAD が origin の main でない": {func(t *testing.T, p published) {
 			p.git(t, p.root, "commit", "--quiet", "--allow-empty", "-m", "local")
-		}, "origin/main と違う"},
+		}, "origin/main と違う", nil},
 		"前に出した tag が別のコミットに残っている": {func(t *testing.T, p published) {
 			p.git(t, p.root, "commit", "--quiet", "--allow-empty", "-m", "前の Release")
 			p.git(t, p.root, "push", "--quiet", "origin", "HEAD:refs/tags/v"+skillsVersion)
 			p.git(t, p.root, "checkout", "--quiet", "-B", "main", "origin/main")
-		}, "tag がもうある"},
+		}, "tag が別のコミットにもうある", nil},
 		"変更の記録に節が無い": {func(t *testing.T, p published) {
 			write(t, filepath.Join(p.root, "CHANGELOG.md"), "# 変更の記録\n\n## 1.0.0\n\n- 古い事\n", 0o644)
 			p.git(t, p.root, "commit", "--quiet", "-am", "no section")
 			p.git(t, p.root, "push", "--quiet", "origin", "main")
-		}, "の節が無い"},
-		"gh release create が失敗する": {func(_ *testing.T, p published) { p.env["FAKE_CREATE_FAIL"] = "yes" }, "tap は送っていない"},
+		}, "の節が無い", nil},
+		"npm の本人確認が通らない": {func(_ *testing.T, p published) { p.env["FAKE_LOGGED_OUT"] = "yes" },
+			"npm login でつないでから、もう一度流す", []string{whoami}},
 	}
 	for name, c := range cases {
 		name, c := name, c
@@ -188,27 +284,9 @@ func TestReleaseRefusesBeforeCreatingAnything(t *testing.T) {
 			if got.code != 1 || !strings.Contains(got.errOut, c.message) {
 				t.Errorf("1 と %q を期待する: %+v", c.message, got)
 			}
-			created := strings.Contains(strings.Join(p.logged(), "\n"), "release create")
-			if created != (name == "gh release create が失敗する") {
-				t.Errorf("gh release create の呼び方が違う: %q", p.logged())
-			}
-			if got := p.pushed(t); got != "古いフォーミュラ" {
-				t.Errorf("tap を送った: %q", got)
+			if calls := p.takeCalls(t); !slices.Equal(calls, c.calls) {
+				t.Errorf("外へ出る命令の呼び方が違う: %q", calls)
 			}
 		})
-	}
-}
-
-func TestReleaseKeepsTheTapCloneAndSaysHowToResendWhenThePushFails(t *testing.T) {
-	t.Parallel()
-	p := newPublished(t)
-	write(t, filepath.Join(p.tap, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n", 0o755)
-	got := p.release(t)
-	clone := strings.TrimSpace(read(t, filepath.Join(p.state, "clone")))
-	if got.code != 1 || !strings.Contains(got.errOut, `git -C "`+clone+`" push origin HEAD`) {
-		t.Fatalf("1 と送り直す命令を期待する: %+v", got)
-	}
-	if message := p.git(t, clone, "log", "-1", "--format=%s"); message != "improvement-loop "+skillsVersion {
-		t.Errorf("送り直す元が残っていない: %q", message)
 	}
 }

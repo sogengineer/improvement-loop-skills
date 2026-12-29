@@ -184,8 +184,8 @@ func (s site) run(t *testing.T, stdin string, name string, args ...string) (stri
 func TestAnUninstalledWrapperSaysSoAndDoesNotJudge(t *testing.T) {
 	s := newSite(t)
 	_, msg, code := s.run(t, "{}", "loopctl-hook", "comment-policy")
-	if code != 1 || !strings.Contains(msg, "loopctl-setup") || !strings.Contains(msg, "bin/install") {
-		t.Errorf("入れる前の包み: 終わり番号 %d、文 %q。1 と、brew とソースの両方の入れ方を指す文を期待する", code, msg)
+	if code != 1 || !strings.Contains(msg, "npm install -g improvement-loop@latest") || !strings.Contains(msg, "loopctl setup") || !strings.Contains(msg, "bin/install") {
+		t.Errorf("入れる前の包み: 終わり番号 %d、文 %q。1 と、npm とソースの両方の入れ方を指す文を期待する", code, msg)
 	}
 	s.env = append(s.env, "LOOP_HOOK_STRICT=1")
 	if _, _, code := s.run(t, "{}", "loopctl-hook", "comment-policy"); code != 2 {
