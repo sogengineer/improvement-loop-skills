@@ -30,7 +30,7 @@ tools/                           検査の表（check-plan.json）・不安定�
 ## 直すときの決まり
 
 - 新しく書く文書・依頼文・PR の本文は、[GLOSSARY.md](GLOSSARY.md) の言葉で書く。言葉を足す・変えるときは、先に GLOSSARY.md を直す。古い言い方は [AGENTS.md](AGENTS.md) の表にあり、コードの識別子と JSON のキーは lint（`tools/gorules`）が止める。
-- README は英語の版（`README.md`・`packaging/npm/README.md`）と日本語の版（`README.ja.md`）を同じ PR で直す。節・コマンド・表・リンク・数のずれは `internal/devtools/gen` のテストが止め、意味だけのずれはレビューで見る。
+- README は英語の版（`README.md`・`packaging/npm/README.md`）と日本語の版（`README.ja.md`）を同じ PR で直す。`internal/devtools/gen` のテストは、4つの README の中身が控え（`internal/devtools/gen/testdata/readme_pair.sha256`）と違うと落ちる。両方の版を合わせてから `go test ./internal/devtools/gen -run TestReadmeVersionsStayInStep -update` で控えを書き直す（版のバッジの番号だけの変更では落ちない）。訳が合っているかはテストで分からないので、レビューで見る。
 - 各スキルが単体で動くよう、共有する文はスキルごとに写して持つ。文を直すときは正本を直し、写しを正本と同じ文にそろえる（一覧は下の「写しと正本」）。
 - ほかのリポジトリから写した文は、写しのファイルの `---` より上に、元の著作権の表示と許諾の文全文・出どころ（版と元の場所）・元から変えた点を置く。下の「写しと正本」の表（内の正本どうし）には載せない。例: `skills/requirement-definition/references/term-selection.md`
 - コメントは、まず消す。残すのは知らずに直すと壊れる理由だけで、Go は `// WHY: <こうしないと何が起きるか>` の1行・100字まで。言い直しと文書の番号（決定・契約・設計書・指摘・PR・段階）は書かない（lint の comment-why と comment-no-refs が止める）。lint の抑制（`//nolint`）は書かない（数は予算で0）。

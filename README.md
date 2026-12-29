@@ -463,7 +463,7 @@ The runner side is assembled in [`internal/runner/interface/runnercli/run.go`](i
 
 ### How is quality protected?
 
-To make something deterministic, first stop it with lint. When we find a hole, we move it to the earliest machine that can stop it.
+Making something deterministic starts with enforcing it through lint. When we find a gap, we hand it to the earliest automated check that can catch it.
 
 ```mermaid
 flowchart LR
@@ -483,7 +483,7 @@ flowchart LR
 
 | Guard | What it does | Details |
 |---|---|---|
-| lint | Own rules (`tools/gorules`), golangci-lint, and declscope, which keeps declarations private to their file. Run on the 3 of darwin, linux, and windows | [CONTRIBUTING.md, "Go lint"](CONTRIBUTING.md#go-の-lint) |
+| lint | Own rules (`tools/gorules`), golangci-lint, and declscope, which keeps declarations private to their file. Runs on all 3 platforms: darwin, linux, and windows | [CONTRIBUTING.md, "Go lint"](CONTRIBUTING.md#go-の-lint) |
 | lint rule ledger | For each rule, records the commit with the original bug and the commit that fixed it, and a test verifies the rule fires there | ["lint rule ledger"](CONTRIBUTING.md#lint-の規則の台帳) |
 | property ledger and mutation | A fixed bug is held by a randomized test with a fixed seed. If breaking the protected code does not fail a test, it is rejected | ["property ledger"](CONTRIBUTING.md#性質の台帳) |
 | spec (TLA+) | Verifies the runner's state transitions over every state of a chosen size | ["spec (TLA+)"](CONTRIBUTING.md#仕様tla) |
