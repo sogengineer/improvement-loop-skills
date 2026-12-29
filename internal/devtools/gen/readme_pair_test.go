@@ -304,15 +304,17 @@ func readmePairUnread(path, text string) []string {
 	var out []string
 	prev, fenced, opened := "", false, 0
 	for i, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+		switch {
+		case strings.HasPrefix(strings.TrimSpace(line), "```"):
 			fenced, opened = !fenced, i+1
-		} else if !fenced && strings.Contains(readmePairCode.ReplaceAllString(line, ""), "<!--") {
+		case fenced:
+		case strings.Contains(readmePairCode.ReplaceAllString(line, ""), "<!--"):
 			out = append(out, fmt.Sprintf("%s:%d: HTML のコメントは使わない。要らない文は消す", path, i+1))
-		} else if !fenced && readmePairTilde.MatchString(line) {
+		case readmePairTilde.MatchString(line):
 			out = append(out, fmt.Sprintf("%s:%d: ~~~ の囲みは使わない。``` で囲む", path, i+1))
-		} else if !fenced && strings.TrimSpace(prev) == "" && readmePairIndent.MatchString(line) {
+		case strings.TrimSpace(prev) == "" && readmePairIndent.MatchString(line):
 			out = append(out, fmt.Sprintf("%s:%d: 字下げの囲みは使わない。``` で囲む", path, i+1))
-		} else if !fenced && readmePairSetext.MatchString(line) && strings.Trim(prev, " \t\r>") != "" {
+		case readmePairSetext.MatchString(line) && strings.Trim(prev, " \t\r>") != "":
 			out = append(out, fmt.Sprintf("%s:%d: 下線の見出しは使わない。# の見出しにし、区切り線なら前に空行を置く", path, i+1))
 		}
 		prev = line
