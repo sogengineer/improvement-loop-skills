@@ -13,5 +13,5 @@ loopctl init
 loopctl runner
 ```
 
-- Requirements: Claude Code, GitHub CLI (gh), and Mac or Linux (arm64 and x64)
+- Requirements: Node.js 18 or later, a GitHub repository you can write to, Claude Code, GitHub CLI (gh), and Mac or Linux (arm64 and x64)
 - Usage: https://github.com/sogengineer/improvement-loop-skills#readme

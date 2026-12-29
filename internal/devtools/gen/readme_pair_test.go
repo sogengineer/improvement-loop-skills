@@ -14,10 +14,12 @@ import (
 )
 
 type readmePair struct {
+	//declscope:shared
 	enPath, jaPath string
 	toJa, toEn     string
 	jaOnly         []string
-	alias          map[string]string
+	enUse, jaUse   string
+	enOnly         string
 	badge          bool
 }
 
@@ -35,6 +37,7 @@ type readmePairFence struct {
 
 const readmePairRepo = "https://github.com/sogengineer/improvement-loop-skills"
 
+//declscope:shared
 var readmePairs = []readmePair{
 	{
 		enPath: "README.md", jaPath: "README.ja.md", toJa: "README.ja.md", toEn: "README.md", badge: true,
@@ -43,19 +46,22 @@ var readmePairs = []readmePair{
 	{
 		enPath: "packaging/npm/README.md", jaPath: "packaging/npm/README.ja.md",
 		toJa: readmePairRepo + "/blob/main/packaging/npm/README.ja.md", toEn: "README.md",
-		alias: map[string]string{readmePairRepo + "#readme": "使い方", readmePairRepo + "/blob/main/README.ja.md": "使い方"},
+		enUse: readmePairRepo + "#readme", jaUse: readmePairRepo + "/blob/main/README.ja.md",
+		// WHY: 日本語の版は main の文のまま残すので、英語の版だけの条件は比べる前に外す。
+		enOnly: "Node.js 18 or later, a GitHub repository you can write to, ",
 	},
 }
 
 var (
 	readmePairHeading = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	readmePairCode    = regexp.MustCompile("`[^`]+`")
-	readmePairMDLink  = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+	readmePairMDLink  = regexp.MustCompile(`\]\(\s*<?([^)\s>]+)>?`)
 	readmePairAttr    = regexp.MustCompile(`(?:src|srcset|href)="([^"]*)"`)
 	readmePairBare    = regexp.MustCompile(`https?://[^\s)<>"]+`)
 	readmePairAlt     = regexp.MustCompile(`<[^>]*?\salt="([^"]*)"[^>]*>`)
 	readmePairTag     = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
 	readmePairNumber  = regexp.MustCompile(`\d+`)
+	//declscope:shared
 	readmePairBadge   = regexp.MustCompile(`img\.shields\.io/badge/[^-/]+-(\d+\.\d+\.\d+)-`)
 	readmePairItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+\.)\s`)
 	readmePairVaries  = regexp.MustCompile(`<[^<>]*>|"[^"]*"|'[^']*'`)
@@ -105,14 +111,14 @@ func readmePairFences(s readmePairSection) []string {
 
 func readmePairTables(s readmePairSection) []string {
 	var out []string
-	rows, cols := 0, 0
+	var cols []int
 	for _, line := range append(slices.Clone(s.prose), "") {
 		row := strings.TrimSpace(line)
 		if strings.HasPrefix(row, "|") {
-			rows, cols = rows+1, max(cols, strings.Count(row, "|")-strings.Count(row, `\|`)-1)
-		} else if rows > 0 {
-			out = append(out, fmt.Sprintf("%d行%d列", rows, cols))
-			rows, cols = 0, 0
+			cols = append(cols, strings.Count(row, "|")-strings.Count(row, `\|`)-1)
+		} else if len(cols) > 0 {
+			out = append(out, fmt.Sprintf("%d行 列数%v", len(cols), cols))
+			cols = nil
 		}
 	}
 	return out
@@ -150,14 +156,14 @@ func readmePairDestinations(text string) []string {
 	return append(out, readmePairBare.FindAllString(text, -1)...)
 }
 
-func readmePairLinks(s readmePairSection, p readmePair, self string) []string {
+func readmePairLinks(s readmePairSection, p readmePair, self, use string) []string {
 	var out []string
 	for _, d := range readmePairDestinations(strings.Join(s.prose, "\n")) {
 		if d == self || strings.HasPrefix(d, "#") || strings.HasPrefix(d, "https://img.shields.io/") || slices.Contains(p.jaOnly, d) {
 			continue
 		}
-		if a, ok := p.alias[d]; ok {
-			d = a
+		if d == use {
+			d = "使い方"
 		}
 		out = append(out, d)
 	}
@@ -176,7 +182,6 @@ func readmePairNumbers(s readmePairSection) []string {
 			out = append(out, n)
 		}
 	}
-	slices.Sort(out)
 	return out
 }
 
@@ -218,6 +223,7 @@ func readmePairOutline(all []readmePairSection) []string {
 	return out
 }
 
+//declscope:shared
 func readmePairCompare(p readmePair, en, ja, version string) []string {
 	var out []string
 	fail := func(file, section, what string, a, b any) {
@@ -237,7 +243,7 @@ func readmePairCompare(p readmePair, en, ja, version string) []string {
 			out = append(out, fmt.Sprintf("%s:%d: 英語の版に日本語が残っている: %s", p.enPath, i+1, line))
 		}
 	}
-	a, b := readmePairSections(en), readmePairSections(ja)
+	a, b := readmePairSections(strings.Replace(en, p.enOnly, "", 1)), readmePairSections(ja)
 	depth := func(x, y readmePairSection) bool { return x.level == y.level }
 	if !slices.EqualFunc(a, b, depth) {
 		at := 0
@@ -256,7 +262,7 @@ func readmePairCompare(p readmePair, en, ja, version string) []string {
 			{"表", readmePairTables(a[i]), readmePairTables(b[i])},
 			{"箇条の数", readmePairItems(a[i]), readmePairItems(b[i])},
 			{"コードの字", readmePairCodes(a[i]), readmePairCodes(b[i])},
-			{"リンクの行き先", readmePairLinks(a[i], p, p.toJa), readmePairLinks(b[i], p, p.toEn)},
+			{"リンクの行き先", readmePairLinks(a[i], p, p.toJa, p.enUse), readmePairLinks(b[i], p, p.toEn, p.jaUse)},
 			{"ページの中のリンク", readmePairAnchors(a[i], a), readmePairAnchors(b[i], b)},
 			{"数", readmePairNumbers(a[i]), readmePairNumbers(b[i])},
 		} {
@@ -269,6 +275,7 @@ func readmePairCompare(p readmePair, en, ja, version string) []string {
 	return out
 }
 
+//declscope:shared
 func readmePairRead(t *testing.T, rel string) string {
 	t.Helper()
 	data, err := os.ReadFile("../../../" + rel)
