@@ -296,17 +296,37 @@ func TestALoopStartedWhileWaitingKeepsItsConfig(t *testing.T) {
 }
 
 func TestAConfigChangedWhileWaitingIsNotOverwritten(t *testing.T) {
+	for from, to := range map[string]string{"make check": "make all", "user-persona: 家族": "user-persona: 友人"} {
+		f, home, project := newFolder(t)
+		config, body := previousConfig(home, project)
+		write(t, config, body)
+		draft, err := f.Draft(unstarted(t, f, config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := strings.Replace(body, from, to, 1)
+		write(t, config, changed)
+		if err := f.Write(draft); !errors.Is(err, errChanged) || read(t, config) != changed {
+			t.Errorf("見せた後に %q へ直された設定を上書きした %v", to, err)
+		}
+	}
+}
+
+func TestTheNextLoopIsWrittenAsShownEvenIfThePreviousConfigChangesMeanwhile(t *testing.T) {
 	f, home, project := newFolder(t)
 	config, body := previousConfig(home, project)
 	write(t, config, body)
-	draft, err := f.Draft(unstarted(t, f, config))
+	begin(t, filepath.Dir(config))
+	prev, _, err := f.Previous(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := strings.Replace(body, "make check", "make all", 1)
-	write(t, config, changed)
-	if err := f.Write(draft); !errors.Is(err, errChanged) || read(t, config) != changed {
-		t.Fatalf("見せた後に直された設定を上書きした %v", err)
+	p := newPlan(t, f, project)
+	p.Previous, p.Check, p.Language = &prev, domain.NewCommand("make check", ""), prev.Language
+	write(t, config, strings.Replace(body, "make check", "make all", 1)+"language: en\n")
+	create(t, f, p)
+	if s, err := settings.Read(p.Config); err != nil || s.CheckCommand != "make check" || s.Language != message.Japanese {
+		t.Fatalf("見せた内容と違う設定を書いた %q %q %v", s.CheckCommand, s.Language, err)
 	}
 }
 

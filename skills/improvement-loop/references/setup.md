@@ -251,7 +251,7 @@ loopctl board --loops /path/to/agent-reports
 
 | キー | 意味 | 書かないとき |
 |---|---|---|
-| `language` | このループが人に見せる文の言語（`ja` か `en`）。いま英語で出るのは `loopctl` の `init`・`request`・`setup` だけで、ほかは日本語のまま | `ja` |
+| `language` | このループが人に見せる文の言語（`ja` か `en`）。いま英語で出るのは `loopctl` の `init`・`request` と、`runner` が始めるときの知らせだけで、ほかは日本語のまま。`setup` は、この値でなく機械の言語で話す | `ja` |
 | `prepare-command` | テーマ・スライスの作業の場所を用意するたびに（取り込みの後、エージェントと検査の前に）、その場所で回す準備のコマンド。エンジンが作る作業の場所には依存（`node_modules` など）が無く、取り込んだ `<main-branch>` で依存が変わることもあるので、依存を入れるコマンドを書く。毎回回すので、済んでいれば何もしないコマンドにする（例: `bun install --frozen-lockfile`）。落ちたら、そのステップは進まない | 回さない（依存の要らない対象） |
 | `harness.follow.fetch-seconds` | GitHub から `<main-branch>` を取る間の下限（秒）。手元の `<main-branch>` の ref は進めない | 300 秒（0 以下も既定） |
 | `harness.follow.pull-seconds` | ループが出した開いている PR の状態を聞き直す間（秒）。全周の後も、PR がどれもマージか閉じるまで（最後の周から7日まで）聞き直す | 900 秒（0 以下も既定） |

@@ -151,9 +151,10 @@ func withoutExceptions(text string) string {
 	return before + heading + strings.Join(out, "\n")
 }
 
+// WHY: 返事を待つ間に前の設定が直されることがあり、ここで読み直すと、見せた内容と違う設定を書く
 func inherited(p application.Plan) (string, error) {
 	prev := p.Previous
-	text, values, err := readValues(prev.Config)
+	values, err := valuesOf(prev.Config, prev.Text)
 	if err != nil {
 		return "", err
 	}
@@ -183,7 +184,7 @@ func inherited(p application.Plan) (string, error) {
 			changes = append(changes, [2]string{c[0], c[2]})
 		}
 	}
-	return rewritten(text, values, changes)
+	return rewritten(prev.Text, values, changes)
 }
 
 // WHY: 組み直して書くと、人が書いたコメントと init の知らないキーが消える

@@ -8,7 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	record "github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
 
 var japanese = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}、。（）・]`)
@@ -100,9 +104,15 @@ func TestRefusalsAreSaidInTheLanguageOfTheMachine(t *testing.T) {
 	}
 }
 
-func TestARunningLoopIsNamedInEnglishWithTheCommandThatStopsIt(t *testing.T) {
+func TestRefusingANextLoopIsSaidInTheLanguageOfThePreviousOne(t *testing.T) {
 	w := newMachine(t)
 	w.run("", "init", "--yes", "--lang", "en")
+	w.setup("exit 9")
+	code, out, errOut := w.run("", "init", "--yes")
+	onlyEnglish(t, out+errOut, "Cannot tell whether setup is needed.")
+	if code != 1 {
+		t.Fatal(code)
+	}
 	lock := oslock.RunnerLock(filepath.Join(filepath.Dir(w.config(1)), "harness"))
 	put(t, lock, "", 0o600)
 	held, err := oslock.Hold(lock)
@@ -110,9 +120,35 @@ func TestARunningLoopIsNamedInEnglishWithTheCommandThatStopsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = held.Close() }() // WHY: 試験の終わりに外せなくても、プロセスの終わりで外れる
-	code, out, errOut := w.run("", "init", "--yes", "--lang", "en")
+	code, out, errOut = w.run("", "init", "--yes")
 	onlyEnglish(t, out+errOut, "The runner of the previous loop is still running. Stop it with loopctl runner instruct --config "+w.config(1)+" halt")
 	if code != 1 {
 		t.Fatal(code)
 	}
+	_, _, errOut = w.run("", "init", "--yes", "--lang", "ja")
+	contains(t, errOut, "前のループのランナーが動いている")
+}
+
+func finishLoop(t *testing.T, config string) {
+	t.Helper()
+	store := recordfile.NewRecordFile(settings.Record(filepath.Join(filepath.Dir(config), "harness")), func() record.Instant { return 1 }, nil)
+	if _, err := store.Append(record.NewEscalatedEntry(record.NewStamp(1, 0, "", 0), record.RunTimeLimit, "", 0).WithNote(engine.FollowEndNote)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAStartedLoopKeepsTheLanguageItStartedWith(t *testing.T) {
+	w := newMachine(t)
+	w.run("", "init", "--yes")
+	w.run("", "start")
+	put(t, w.config(1), strings.Replace(get(t, w.config(1)), "\nlanguage: ja\n", "\nlanguage: en\n", 1), 0o600)
+	code, out, errOut := w.run("", "request", "読めない")
+	contains(t, out, "受け箱に置いた: 読めない")
+	if code != 0 {
+		t.Fatalf("%d %s", code, errOut)
+	}
+	finishLoop(t, w.config(1))
+	t.Setenv("HOME", w.home)
+	_, _, said := w.complete("runner")
+	contains(t, said, "このループは終わっている")
 }

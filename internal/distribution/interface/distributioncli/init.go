@@ -68,6 +68,7 @@ func Init(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	in := application.NewInitializer(here.repo(), here.folder(), here.finisher(stdin, stdout, stderr), machine)
 	plan, err := in.Survey(*from, asked)
+	term = term.In(plan.Language)
 	if err != nil {
 		return fail(term, err)
 	}
@@ -76,7 +77,6 @@ func Init(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			setCommand(&plan, f.Name, strings.TrimSpace(*value))
 		}
 	})
-	term = term.In(plan.Language)
 	d := dialog{in: bufio.NewReader(stdin), term: term, home: here.home}
 	if err := d.confirm(&plan, *yes); err != nil {
 		term.Fail(err)

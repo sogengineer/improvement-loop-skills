@@ -57,11 +57,16 @@ func readValues(config string) (string, map[string]any, error) {
 	if err != nil {
 		return "", nil, message.Errorf("設定を読めない: %w", "Cannot read the settings: %w", err)
 	}
+	values, err := valuesOf(config, string(raw))
+	return string(raw), values, err
+}
+
+func valuesOf(config, text string) (map[string]any, error) {
 	var values map[string]any
-	if err := yaml.Unmarshal(raw, &values); err != nil {
-		return "", nil, message.Errorf("設定を YAML として読めない（%s）: %w", "The settings are not valid YAML (%s): %w", config, err)
+	if err := yaml.Unmarshal([]byte(text), &values); err != nil {
+		return nil, message.Errorf("設定を YAML として読めない（%s）: %w", "The settings are not valid YAML (%s): %w", config, err)
 	}
-	return string(raw), values, nil
+	return values, nil
 }
 
 func valueText(values map[string]any, key string) string {
@@ -78,7 +83,7 @@ func (f folder) Previous(config string) (application.Previous, bool, error) {
 		return application.Previous{}, false, message.Errorf("前の設定 %s を読めない。直してから、もう一度 loopctl init を流す: %w",
 			"Cannot read the previous settings %s. Fix them, then run loopctl init again: %w", config, err)
 	}
-	_, values, err := readValues(config)
+	text, values, err := readValues(config)
 	if err != nil {
 		return application.Previous{}, false, err
 	}
@@ -87,7 +92,7 @@ func (f folder) Previous(config string) (application.Previous, bool, error) {
 		MainBranch: s.MainBranch, Prepare: s.PrepareCommand, Check: s.CheckCommand, Build: s.BuildCommand,
 		Review: valueText(values, "second-opinion-command"), Agent: s.Agent, Rounds: s.Rounds, Themes: s.ThemesPerRound,
 		Started: err != nil || len(entries) > 0, Finished: err == nil && engine.Finished(entries),
-		Running: oslock.Held(oslock.RunnerLock(s.Loop)), Language: s.Language}, true, nil
+		Running: oslock.Held(oslock.RunnerLock(s.Loop)), Language: s.Language, Text: text}, true, nil
 }
 
 func repoName(repo string) string {

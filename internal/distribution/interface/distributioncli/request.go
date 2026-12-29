@@ -50,7 +50,7 @@ func Request(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(term, err)
 	}
-	term = term.In(s.Language)
+	term = loopTerminal(stdout, stderr, s)
 	started, err := placeRequest(s, request)
 	if err != nil {
 		return fail(term, err)

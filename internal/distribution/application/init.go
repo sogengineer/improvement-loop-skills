@@ -69,6 +69,7 @@ type Previous struct {
 	Rounds, Themes                             int
 	Started, Finished, Running                 bool
 	Language                                   message.Language
+	Text                                       string
 }
 
 type Plan struct {
@@ -100,28 +101,29 @@ func NewInitializer(repo Repository, folder LoopFolder, finisher Finisher, machi
 	return Initializer{repo: repo, folder: folder, finisher: finisher, machine: machine}
 }
 
+// WHY: 断るときも言語を返さないと、呼ぶ側が、続けているループと違う言語で理由を出す
 func (in Initializer) Survey(from string, asked message.Language) (Plan, error) {
-	root, ok := in.repo.Root()
-	if !ok {
-		return Plan{}, ErrNotRepository
-	}
-	hosted, err := in.hosted(root)
-	if err != nil {
-		return Plan{}, err
-	}
-	if !in.repo.Installed("claude") {
-		return Plan{}, ErrNoClaude
-	}
-	p := Plan{Repo: hosted.Repo, Project: root, MainBranch: hosted.Branch, Summary: hosted.Summary,
-		Agent: newAgent, Rounds: newRounds, Themes: newThemes, Language: in.machine}
-	if err := in.inherit(&p, from); err != nil {
-		return Plan{}, err
-	}
+	p := Plan{Agent: newAgent, Rounds: newRounds, Themes: newThemes, Language: in.machine}
 	if asked != "" {
 		p.Language = asked
 	}
+	root, ok := in.repo.Root()
+	if !ok {
+		return p, ErrNotRepository
+	}
+	hosted, err := in.hosted(root)
+	if err != nil {
+		return p, err
+	}
+	if !in.repo.Installed("claude") {
+		return p, ErrNoClaude
+	}
+	p.Repo, p.Project, p.MainBranch, p.Summary = hosted.Repo, root, hosted.Branch, hosted.Summary
+	if err := in.inherit(&p, from, asked); err != nil {
+		return p, err
+	}
 	if p.Finishing, err = in.finisher.Needed(p.Language); err != nil {
-		return Plan{}, err
+		return p, err
 	}
 	p.Table = in.repo.CheckTable(p.Project)
 	if p.Previous == nil {
@@ -158,7 +160,7 @@ func (in Initializer) hosted(root string) (Hosted, error) {
 	return h, nil
 }
 
-func (in Initializer) inherit(p *Plan, from string) error {
+func (in Initializer) inherit(p *Plan, from string, asked message.Language) error {
 	if from == "" {
 		from = in.repo.Remembered()
 	}
@@ -178,16 +180,19 @@ func (in Initializer) inherit(p *Plan, from string) error {
 		p.Reports, p.Config, err = in.folder.Place(p.Repo)
 		return err
 	}
-	switch {
-	case !strings.EqualFold(prev.Repo, p.Repo):
+	if !strings.EqualFold(prev.Repo, p.Repo) {
 		return message.Errorf("前の設定 %s は%w（%s）の物。--from で今のリポジトリの設定を指して、もう一度 loopctl init を流す",
 			"The previous settings %s belong to %w (%s). Point --from at the settings of this repository, then run loopctl init again.",
 			prev.Config, ErrOtherRepository, prev.Repo)
-	case prev.Running:
+	}
+	if asked == "" {
+		p.Language = prev.Language
+	}
+	if prev.Running {
 		return message.Errorf("%w。loopctl runner instruct --config %s halt で止めてから、もう一度 loopctl init を流す",
 			"%w. Stop it with loopctl runner instruct --config %s halt, then run loopctl init again.", ErrRunnerRunning, prev.Config)
 	}
-	p.Previous, p.MainBranch, p.Language = &prev, prev.MainBranch, prev.Language
+	p.Previous, p.MainBranch = &prev, prev.MainBranch
 	// WHY: 別の clone や動かす前の場所を引き継ぐと、今いる所でないチェックアウトを読み書きする
 	if in.repo.Owns(p.Project, prev.Project) {
 		p.Project = prev.Project

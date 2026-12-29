@@ -12,6 +12,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/infrastructure/loopfolder"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/infrastructure/repository"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/agentsettings"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/infrastructure/locale"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/interface/terminal"
@@ -58,6 +59,14 @@ func (p place) finisher(in io.Reader, out, errOut io.Writer) application.Finishe
 
 func machineTerminal(out, errOut io.Writer) terminal.Terminal {
 	return terminal.New(out, errOut, locale.Detect())
+}
+
+// WHY: 始めたループは始めたときの写しで回る。今の設定で選ぶと、同じループの文が途中から別の言語になる
+func loopTerminal(out, errOut io.Writer, s settings.Settings) terminal.Terminal {
+	if pinned, err := settings.Read(settings.Pinned(s.Loop)); err == nil {
+		s = pinned
+	}
+	return terminal.New(out, errOut, s.Language)
 }
 
 func fail(term terminal.Terminal, err error) int {

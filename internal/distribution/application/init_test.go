@@ -243,8 +243,8 @@ func TestEverySurveyRefusalIsToldApart(t *testing.T) {
 	for want, arrange := range cases {
 		w := newWorld()
 		arrange(w)
-		if _, err := w.initializer().Survey("/r/old/config.yaml", ""); !errors.Is(err, want) {
-			t.Errorf("%v で断らない: %v", want, err)
+		if p, err := w.initializer().Survey("/r/old/config.yaml", ""); !errors.Is(err, want) || p.Language == "" {
+			t.Errorf("%v で断らないか、理由を出す言語を返さない: %q %v", want, p.Language, err)
 		}
 	}
 }
