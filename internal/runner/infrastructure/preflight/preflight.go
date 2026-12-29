@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
@@ -26,12 +27,16 @@ const (
 // WHY: hooks.json の Bash の組と揃えないと、エージェントでは断られる操作が空打ちで通る
 var preflightBashHooks = []string{"pr-permission", "property-guard"}
 
+// WHY: git の失敗の文は引数を並べるので、コミットの文も言語の組にしないと英語の文に日本語が混じる
+var preflightCommitMessage = message.New("事前点検の空打ち", "preflight dry run")
+
 type Facts struct {
 	ProjectDir   string
 	WorktreesDir string
 	PushBranch   string
 	Env          map[string]string
 	Deny         []string
+	Language     message.Language
 }
 
 type preflight struct {
@@ -105,7 +110,7 @@ func (p *preflight) commit(ctx context.Context, facts Facts) error {
 	if err := p.run(ctx, dir, "git", "read-tree", "HEAD"); err != nil {
 		return err
 	}
-	return p.run(ctx, dir, "git", "commit", "--allow-empty", "--no-verify", "-q", "-m", "事前点検の空打ち")
+	return p.run(ctx, dir, "git", "commit", "--allow-empty", "--no-verify", "-q", "-m", preflightCommitMessage.In(message.Japanese))
 }
 
 // WHY: 前に断られた操作（rm など）が渡るので、コマンドそのものは走らせない
@@ -144,7 +149,7 @@ func (p *preflight) hook(ctx context.Context, dir string, env []string, hook str
 	var exit *exec.ExitError
 	switch {
 	case errors.As(err, &exit) && exit.ExitCode() == preflightBlocked:
-		return message.Errorf("フック %s が止めた: %s", "Hook %s stopped it: %s", hook, preflightHead(stderr.String()))
+		return p.refused(message.Errorf("フック %s が止めた: %s", "Hook %s stopped it: %s", hook, preflightHead(stderr.String())), hook, stderr.String())
 	case err != nil && !errors.As(err, &exit):
 		return message.Errorf("フック %s を起こせない: %w", "Cannot run hook %s: %w", hook, err)
 	}
@@ -155,9 +160,19 @@ func (p *preflight) hook(ctx context.Context, dir string, env []string, hook str
 		} `json:"hookSpecificOutput"`
 	}
 	if json.Unmarshal(stdout.Bytes(), &out) == nil && out.Hook.Decision == "deny" {
-		return message.Errorf("フック %s が断った: %s", "Hook %s refused it: %s", hook, preflightHead(out.Hook.Reason))
+		return p.refused(message.Errorf("フック %s が断った: %s", "Hook %s refused it: %s", hook, preflightHead(out.Hook.Reason)), hook, out.Hook.Reason)
 	}
 	return nil
+}
+
+// WHY: フックの理由はエージェント向けの日本語で返るので、英語のループではそのまま差し込めない
+func (p *preflight) refused(whole error, hook, reason string) error {
+	japanese := func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) }
+	if p.facts.Language != message.English || !strings.ContainsFunc(preflightHead(reason), japanese) {
+		return whole
+	}
+	return message.Errorf("フック %s が断った（理由はエージェント向けの日本語）",
+		"Hook %s refused it. It words the reason for agents in Japanese only; try the operation in an agent session to read it", hook)
 }
 
 func (p *preflight) run(ctx context.Context, dir, name string, args ...string) error {
@@ -168,11 +183,19 @@ func (p *preflight) run(ctx context.Context, dir, name string, args ...string) e
 	switch {
 	case errors.As(err, &exit):
 		return message.Errorf("%s %s が終了コード %d で終わった: %s", "%s %s exited with code %d: %s",
-			name, strings.Join(args, " "), exit.ExitCode(), preflightHead(string(out)))
+			name, preflightArgs(args), exit.ExitCode(), preflightHead(string(out)))
 	case err != nil:
 		return message.Errorf("%s を起こせない: %w", "Cannot run %s: %w", name, err)
 	}
 	return nil
+}
+
+func preflightArgs(args []string) message.Text {
+	line := strings.Join(args, " ")
+	if before, found := strings.CutSuffix(line, preflightCommitMessage.In(message.Japanese)); found {
+		return message.New("%s%s", "%s%s", before, preflightCommitMessage)
+	}
+	return message.New("%s", "%s", line)
 }
 
 func preflightHead(text string) string {

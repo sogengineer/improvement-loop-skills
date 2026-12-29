@@ -209,7 +209,7 @@ func runLimits(o options, g GoEngine) domain.Limits {
 
 func runPorts(l loop, self string) (application.RunnerPorts, error) {
 	env := os.Environ()
-	facts := preflight.Facts{ProjectDir: l.engine.Project, WorktreesDir: l.engine.Worktrees, PushBranch: runPreflightBranch}
+	facts := preflight.Facts{ProjectDir: l.engine.Project, WorktreesDir: l.engine.Worktrees, PushBranch: runPreflightBranch, Language: l.engine.Language}
 	words, err := shlex.Split(l.engine.Notice)
 	if err != nil {
 		return application.RunnerPorts{}, message.Errorf("harness.question-notify.command を語に分けられない: %w",

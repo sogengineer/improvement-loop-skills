@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 	runnerdomain "github.com/sogengineer/improvement-loop-skills/internal/runner/domain"
@@ -103,10 +105,20 @@ func TestAnEnglishLoopPrintsNoJapaneseFromStartToFinish(t *testing.T) {
 	}
 	englishAppend(t, l, englishJudged(t, "r1", domain.StepIntake, "", domain.GatePass,
 		`{"intake":{"requests":[{"id":"q1","source":"human","verdict":"adopt","theme":"t"}]}}`)...)
-	englishAppend(t, l, englishJudged(t, "r1/t", domain.StepDesign, "t", domain.GateAsk, "{}")...)
-	englishExpect(t, 0, "Your turn", "status", "--config", l.config)
+	englishAppend(t, l, englishJudged(t, "r1/t", domain.StepDesign, "t", domain.GateAsk,
+		`{"questions":[{"id":"q","title":"Which store","choices":[{"id":"a"},{"id":"b"}]}]}`)...)
+	// WHY: ランナーのロックが無いと、ループ全体の再開待ちも対応待ちに数えて2件になる
+	lock, err := oslock.TryLock(oslock.RunnerLock(l.dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	englishExpect(t, 0, "Your turn: 1\n- r1/t\tquestion q \"Which store\" choices a, b", "status", "--config", l.config)
 	englishExpect(t, 0, "Recorded the steering", "steer", "--config", l.config, "--lane", "r1/t", "--text", "keep it small")
+	englishExpect(t, 1, "Choice z of question q is not among", "answer", "--config", l.config, "--lane", "r1/t", "--question", "q", "--choice", "z")
 	englishExpect(t, 0, "Recorded the answer", "answer", "--config", l.config, "--lane", "r1/t", "--question", "q", "--choice", "a")
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
 	englishExpect(t, 0, "## Figures for round 1", "metrics", "--config", l.config)
 	englishExpect(t, 0, "", "runner", "instruct", "--config", l.config, "halt")
 	englishAppend(t, l, domain.NewEscalatedEntry(domain.NewStamp(20, 1, "", 0), domain.RunTimeLimit, "", 0).WithNote(engine.FollowEndNote))
@@ -132,7 +144,7 @@ func TestARunningEnglishLoopWritesLogsAndNotifiesWithoutJapanese(t *testing.T) {
 	now, dir := clock.NewClock(), t.TempDir()
 	sent := filepath.Join(dir, "sent")
 	// WHY: PATH に gh を置かないので、事前点検の空打ちは外のサービスに届かずに断られる
-	facts := preflight.Facts{ProjectDir: g.Project, WorktreesDir: g.Worktrees, PushBranch: "loop-preflight"}
+	facts := preflight.Facts{ProjectDir: g.Project, WorktreesDir: g.Worktrees, PushBranch: "loop-preflight", Language: g.Language}
 	r := application.NewRunner(application.RunnerPorts{
 		Record: recordfile.NewRecordFile(settings.Record(l.dir), now.Now, nil), Engine: g.Engine, Language: g.Language,
 		Processes: process.NewProcesses(dir, self, os.Environ(), now, g.Language), Occupancy: occupancy.NewOccupancy(),
@@ -178,4 +190,67 @@ func TestALoopNotStartedYetSpeaksTheLanguageOfItsConfig(t *testing.T) {
 	t.Setenv("LC_ALL", "ja_JP.UTF-8")
 	l := englishConfig(t, "en")
 	englishExpect(t, 1, "The loop has not started yet", "runner", "status", "--config", l.config)
+	// WHY: 開始の記録の追記に失敗した後は、日本語の写しだけが残る
+	if err := os.MkdirAll(l.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.Pinned(l.dir), []byte("check-command: \"true\"\nlanguage: ja\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	englishExpect(t, 1, "The loop has not started yet", "runner", "status", "--config", l.config)
+	englishExpect(t, 0, "The loop has not started yet", "status", "--config", l.config)
+}
+
+// WHY: 手元の git の設定に左右されないようにし、git の文も英語に固定する
+func englishGitEnv(extra ...string) []string {
+	return append(append(os.Environ(), "LC_ALL=C", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_EMAIL=t@example.com"), extra...)
+}
+
+func englishFailure(t *testing.T, facts preflight.Facts, self string, env []string, op runnerdomain.PreflightOperation) (string, string) {
+	t.Helper()
+	err := preflight.NewPreflight(facts, self, env).Try(context.Background(), op)
+	if err == nil {
+		t.Fatal("事前点検は断られるはず")
+	}
+	why := message.FromError(err)
+	return why.In(message.Japanese), why.In(message.English)
+}
+
+func TestAFailedPreflightCommitIsWordedInEnglish(t *testing.T) {
+	dir := t.TempDir()
+	project := filepath.Join(dir, "project")
+	for _, args := range [][]string{{"init", "-q", project}, {"-C", project, "commit", "-q", "--allow-empty", "-m", "first"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Env = englishGitEnv("GIT_COMMITTER_NAME=t")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	// WHY: コミッターの名を空にすると、一時の worktree までは作れて、コミットだけが失敗する
+	ja, en := englishFailure(t, preflight.Facts{ProjectDir: project, WorktreesDir: filepath.Join(dir, "wt"), Language: message.English}, "",
+		englishGitEnv("GIT_COMMITTER_NAME="), runnerdomain.NewPreflightOperation(runnerdomain.PreflightCommit))
+	if !strings.Contains(en, "-m preflight dry run exited") || englishJapanese.MatchString(en) || !strings.Contains(ja, "-m 事前点検の空打ち が") {
+		t.Errorf("コミットの失敗の文が言語に合わない: %q・%q", ja, en)
+	}
+}
+
+func TestAHookRefusalInPreflightHasNoJapaneseInAnEnglishLoop(t *testing.T) {
+	dir := t.TempDir()
+	self := filepath.Join(dir, "hook")
+	script := "#!/bin/sh\necho '{\"hookSpecificOutput\":{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"断る理由\"}}'\n"
+	if err := os.WriteFile(self, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	op := runnerdomain.NewPreflightDenied("Bash(claude -p)")
+	for _, c := range []struct {
+		language message.Language
+		japanese bool
+	}{{message.English, false}, {message.Japanese, true}} {
+		ja, en := englishFailure(t, preflight.Facts{ProjectDir: dir, Language: c.language}, self, os.Environ(), op)
+		shown := map[bool]string{true: ja, false: en}[c.japanese]
+		if !strings.Contains(shown, "pr-permission") || englishJapanese.MatchString(shown) != c.japanese || strings.HasSuffix(ja, ": 断る理由") != c.japanese {
+			t.Errorf("%s: フックの断りの文が言語に合わない: %q・%q", c.language, ja, en)
+		}
+	}
 }
