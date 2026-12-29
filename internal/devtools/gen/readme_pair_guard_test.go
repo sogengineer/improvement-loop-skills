@@ -32,9 +32,8 @@ func readmePairGuardDrift(t *testing.T, shift func(en string) string, want strin
 }
 
 func TestReadmeLanguageLinkInHTMLBlockIsReported(t *testing.T) {
-	head := readmePairs[0].enHead
 	readmePairGuardDrift(t, func(en string) string {
-		return strings.Replace(en, head, strings.TrimSuffix(head, "\n"), 1)
+		return strings.Replace(en, "<div align=\"center\">\n\n", "<div align=\"center\">\n", 1)
 	}, "もう一方の版へのリンク")
 }
 
@@ -46,6 +45,6 @@ func TestReadmeQuotedCommandIsReported(t *testing.T) {
 
 func TestReadmeStaleBadgeIsReported(t *testing.T) {
 	readmePairGuardDrift(t, func(en string) string {
-		return readmePairBadge.ReplaceAllString(en, "${1}0.0.1${3}0.0.1-")
+		return strings.ReplaceAll(en, readmePairGuardVersion(t), "0.0.1")
 	}, "版のバッジ")
 }
