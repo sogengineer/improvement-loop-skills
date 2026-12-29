@@ -13,6 +13,7 @@ import {
   fakeAnswerSink,
   fakeChangeSink,
   fakeClock,
+  fakeLanguage,
   fakeLocation,
   fakeNotifier,
   fakePrefs,
@@ -361,6 +362,7 @@ describe("ぶつかった所を読む手順", () => {
       changes: fakeChangeSink(),
       steers: fakeSteerSink(),
       talks: fakeTalkSink(),
+      language: fakeLanguage(),
     });
   }
   const readWith = async (conflicts: () => Promise<ConflictsFetch>): Promise<ScreenAction[]> => {

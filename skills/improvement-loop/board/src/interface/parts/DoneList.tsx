@@ -7,8 +7,8 @@ import type { Change } from "@/domain/changes";
 import type { Item } from "@/domain/route";
 import type { DoneGroup, DoneLook, DoneSection, DoneView } from "@/domain/views/done.view";
 import type { MergeAskRow } from "@/domain/views/merge.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { FOLDED_ICON, OFFLINE_ICON } from "@/interface/copy/ui-icons";
-import { DONE_GROUPS, everyText, UI, unfoldText, unknownReposText } from "@/interface/copy/ui-labels";
 import { DoneRow } from "@/interface/parts/DoneRow";
 import { MergeNote } from "@/interface/parts/MergeNote";
 import { PickBar } from "@/interface/parts/PickBar";
@@ -27,12 +27,7 @@ export type DoneMoves = {
   readonly onNoteClosed: (id: number) => void;
 };
 
-const FILTERS: readonly { readonly id: DoneLook["filter"]; readonly label: string }[] = [
-  { id: "all", label: UI.filterAll },
-  { id: "awaiting", label: DONE_GROUPS.awaiting },
-  { id: "merged", label: DONE_GROUPS.merged },
-  { id: "abandoned", label: DONE_GROUPS.abandoned },
-];
+const FILTERS: readonly DoneLook["filter"][] = ["all", "awaiting", "merged", "abandoned"];
 
 /** 同じ要素のまま字を替え、押した後も焦点を残す */
 function Every({
@@ -40,6 +35,7 @@ function Every({
   onPick,
   onUnpick,
 }: Pick<DoneMoves, "onPick" | "onUnpick"> & { readonly every: NonNullable<DoneSection["every"]> }): ReactNode {
+  const { everyText, UI } = useCopy();
   return (
     <Button
       className="lb-done-every"
@@ -58,6 +54,7 @@ function Every({
 }
 
 function Section({ section, moves }: { readonly section: DoneSection; readonly moves: DoneMoves }): ReactNode {
+  const { DONE_GROUPS, unfoldText } = useCopy();
   const { id, count, rows, hidden, every } = section;
   return (
     <section>
@@ -90,6 +87,7 @@ function Section({ section, moves }: { readonly section: DoneSection; readonly m
 }
 
 function Unknown({ names }: { readonly names: readonly string[] }): ReactNode {
+  const { unknownReposText } = useCopy();
   return (
     <div className="lb-done-unknown" role="status">
       {names.length > 0 && (
@@ -113,6 +111,7 @@ export function DoneList({
   readonly filter: DoneLook["filter"];
   readonly moves: DoneMoves;
 }): ReactNode {
+  const { UI, DONE_GROUPS } = useCopy();
   const field = useRef<HTMLInputElement>(null);
   const { sections, empty, unknown, picks, note } = view;
   return (
@@ -136,11 +135,11 @@ export function DoneList({
             label={UI.filter}
             value={filter}
             onChange={(value) => {
-              moves.onFilter(FILTERS.find((one) => one.id === value)?.id ?? "all");
+              moves.onFilter(FILTERS.find((one) => one === value) ?? "all");
             }}
           >
-            {FILTERS.map(({ id, label }) => (
-              <SegmentedControlItem key={id} value={id} label={label} />
+            {FILTERS.map((id) => (
+              <SegmentedControlItem key={id} value={id} label={id === "all" ? UI.filterAll : DONE_GROUPS[id]} />
             ))}
           </SegmentedControl>
         </div>

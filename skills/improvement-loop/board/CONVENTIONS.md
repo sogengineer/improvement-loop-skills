@@ -106,7 +106,7 @@ flowchart TB
 | `src/interface/screens/` | `*Screen.tsx` | 画面1つ（`LoopScreen`）。開く物は引き出し1つ |
 | `src/interface/parts/` | `*.tsx` | 左の一覧・頭の行・対応待ちの行・カンバン・引き出し・路線図・受け渡し・光・状態の印・自由文など |
 | `src/interface/theme/` | `*.tsx`・`*.css` | Astryx と React Flow の CSS の読み込みと、自前の CSS（図の見た目は `route-map.css`、引き出しの列と受け渡しは `drawer.css`） |
-| `src/interface/copy/` | `ui-labels.ts`・`ui-icons.ts` | 画面の枠の言葉・id からアイコンの形を引く表（日本語を持たない） |
+| `src/interface/copy/` | `ui-labels.ts`・`ui-labels-en.ts`・`ui-copy.ts`・`ui-icons.ts` | 画面の枠の言葉の日本語の表と英語の表・言語から表を引く口・id からアイコンの形を引く表（日本語を持つのは `ui-labels.ts` だけ）。英語の表は日本語の表の形の型に合わせ、キーの過不足は tsc で落ちる |
 | `src/composition/` | `*.ts` | 口を結ぶ |
 
 ## 2. 依存の向き（DP）
@@ -144,10 +144,10 @@ flowchart TB
 
 | 記号 | 決まり（何を・なぜ） | 止める仕組み |
 |---|---|---|
-| ST1 | 画面の状態は1つの純粋な reducer（`application/screen-state.ts`）に置く。状態は、URL の位置（見る範囲・進捗と「マージと完了」と追加の指定のどれを見ているか `&view=`・開いている要求・選んだ駅の番号 `&at=`）・`board.json` のデータと読めた様子（読み込み中・読めた・版の違い・形の違い・届かない）・開いている要求の中身（`theme.json` と、「マージと完了」の画面では `pull.json` も。読めた様子つき。別の要求を開くか閉じると捨て、読み直せない間は前の中身を残し、GitHub まで届いていない答えも読み直せない回と同じにする。ただし PR の様子は、残した中身でなく `pulls.json` の値で決める）・`pulls.json` のデータと読めた様子（まだ届いていない・読めた・読めない。届かない回は前の物を残し、開いている PR の「コンフリクトなし」は `unknown` に替える）・「マージと完了」の一覧の探す字と絞り込み・最後に取れた時刻・左の一覧で閉じたプロジェクトと、狭い幅で一覧を開いているか・全部を出した列と「マージと完了」の一覧のまとまり・出している確認の窓・最後に開いた要求（閉じた後に焦点を戻す先）・ブラウザの通知の許可の状態・画面から送れるか（配った画面に合言葉があるか）・送る様子と書きかけの答え（ループと要求の組ごと。答えだけをそのタブに残す。ST4）・「マージと完了」の一覧で選んだ要求（選べなくなれば外し、見る範囲が替われば空にする）・まとめてマージの確かめの窓の行（開いた時の値のまま持つ）・PR への書く操作の様子（要求ごと・まとめてマージは全体で1つ・Approve の要否はリポジトリごと）・閉じた知らせの番号・Approve の要否の窓を開いているか・コンフリクトの解消の窓（どの要求の窓か・任せた後の様子・ぶつかった所の読み）・結果を待っている1本だけのマージ（送る前の組の番号と要求）・追加の指定の下書きと送る様子（宛先ごと。下書きだけをそのタブに残す。ST4）・宛先ごとの会話（文・書きかけの文・1つ前の下書き・直した欄。そのタブに残す。ST4）と、返りを待っているか通らなかったか（残さない）・追加の指定の画面を開く前にいた所・次の周へ回す要求の取り消しの確かめの窓（開いた時の値のまま持つ）。範囲が無い・記録を読めないことは、データと範囲から毎回計算し、状態に置かない。通知のために前に読めた番の集まりは描かない値なので reducer に置かず、手順（`application/use-cases/turn-alerts.use-case.ts`）が持つ。`useState`・`useReducer`・`useEffect`・`createContext` を使えるのは `interface/app/` だけ | Biome（`lint/state-hooks-only-in-app.grit`） |
+| ST1 | 画面の状態は1つの純粋な reducer（`application/screen-state.ts`）に置く。状態は、URL の位置（見る範囲・進捗と「マージと完了」と追加の指定のどれを見ているか `&view=`・開いている要求・選んだ駅の番号 `&at=`）・`board.json` のデータと読めた様子（読み込み中・読めた・版の違い・形の違い・届かない）・開いている要求の中身（`theme.json` と、「マージと完了」の画面では `pull.json` も。読めた様子つき。別の要求を開くか閉じると捨て、読み直せない間は前の中身を残し、GitHub まで届いていない答えも読み直せない回と同じにする。ただし PR の様子は、残した中身でなく `pulls.json` の値で決める）・`pulls.json` のデータと読めた様子（まだ届いていない・読めた・読めない。届かない回は前の物を残し、開いている PR の「コンフリクトなし」は `unknown` に替える）・「マージと完了」の一覧の探す字と絞り込み・最後に取れた時刻・画面の言語・左の一覧で閉じたプロジェクトと、狭い幅で一覧を開いているか・全部を出した列と「マージと完了」の一覧のまとまり・出している確認の窓・最後に開いた要求（閉じた後に焦点を戻す先）・ブラウザの通知の許可の状態・画面から送れるか（配った画面に合言葉があるか）・送る様子と書きかけの答え（ループと要求の組ごと。答えだけをそのタブに残す。ST4）・「マージと完了」の一覧で選んだ要求（選べなくなれば外し、見る範囲が替われば空にする）・まとめてマージの確かめの窓の行（開いた時の値のまま持つ）・PR への書く操作の様子（要求ごと・まとめてマージは全体で1つ・Approve の要否はリポジトリごと）・閉じた知らせの番号・Approve の要否の窓を開いているか・コンフリクトの解消の窓（どの要求の窓か・任せた後の様子・ぶつかった所の読み）・結果を待っている1本だけのマージ（送る前の組の番号と要求）・追加の指定の下書きと送る様子（宛先ごと。下書きだけをそのタブに残す。ST4）・宛先ごとの会話（文・書きかけの文・1つ前の下書き・直した欄。そのタブに残す。ST4）と、返りを待っているか通らなかったか（残さない）・追加の指定の画面を開く前にいた所・次の周へ回す要求の取り消しの確かめの窓（開いた時の値のまま持つ）。範囲が無い・記録を読めないことは、データと範囲から毎回計算し、状態に置かない。通知のために前に読めた番の集まりは描かない値なので reducer に置かず、手順（`application/use-cases/turn-alerts.use-case.ts`）が持つ。`useState`・`useReducer`・`useEffect`・`createContext` を使えるのは `interface/app/` だけ | Biome（`lint/state-hooks-only-in-app.grit`） |
 | ST2 | 部品は props から描くだけ。見せる形は `domain/views/*.view.ts` の純粋な関数が作る | Biome（CX2 の上限 8） |
 | ST3 | 回る光は画面に1つまで。範囲の中で1つでもランナーが `working` で、更新が止まっていないとき、`RunnerPill` に1つだけ出す。それ以外は0。光の印（`data-light`）を出せるのは `parts/SpinLight.tsx` だけ。最後に取れてから10秒を過ぎたら「更新が止まっています・09:12 の時点」を頭の行と引き出しの題の下に出し、光を止める | Biome（`lint/light-attr-only-in-spin-light.grit`）・Vitest（TS3） |
-| ST4 | ブラウザの口（`localStorage`・`sessionStorage`・`setTimeout`・`document`・`window`・`location`・`Notification`）を読むのは `infrastructure/` だけ。`setInterval` はどこでも使わない。ブラウザの保存は5つで、知らせた番の控えと閉じたプロジェクトは `localStorage`、書きかけの答えと追加の指定の下書きと会話は `sessionStorage`（そのタブだけ・タブを閉じれば消える）。どれも口は `Prefs` で、読んだ値の形を確かめ、使えなくても画面は描く | Biome（`lint/browser-io-only-in-infrastructure.grit`・`noRestrictedGlobals`） |
+| ST4 | ブラウザの口（`localStorage`・`sessionStorage`・`setTimeout`・`document`・`window`・`location`・`Notification`）を読むのは `infrastructure/` だけ。`setInterval` はどこでも使わない。ブラウザの保存は6つで、知らせた番の控えと閉じたプロジェクトと選んだ画面の言語は `localStorage`、書きかけの答えと追加の指定の下書きと会話は `sessionStorage`（そのタブだけ・タブを閉じれば消える）。どれも口は `Prefs` で、読んだ値の形を確かめ、使えなくても画面は描く | Biome（`lint/browser-io-only-in-infrastructure.grit`・`noRestrictedGlobals`） |
 | ST5 | 生の HTML を差し込まない | Biome（`noDangerouslySetInnerHtml`） |
 | ST6 | 並びの key は id にする。添字を使わない | Biome（`noArrayIndexKey`） |
 
@@ -172,7 +172,7 @@ npm の `astryx`（スコープなし）は Meta の Astryx と別物（ISC・0.
 | 記号 | 決まり（何を・なぜ） | 止める仕組み |
 |---|---|---|
 | VC1 | 値の名前（工程・テーマの状態など）の表は配る側が持つ。画面は `board.json` の字をそのまま出し、名前が無ければ「名前の無い状態」と出す。推し量って名前を作らない。状態の印は `state` から `domain/marks.ts` が決める | Vitest（`marks.test.ts`） |
-| VC2 | `src` に日本語の字（ひらがな・カタカナ・漢字）を直書きしない。CSS の文字列（`content` など）にも書かない。画面の枠の言葉（ボタン・見出し・「入力」「出力」など）は `interface/copy/ui-labels.ts` の表に置く | Biome（`lint/no-japanese-literal.grit`）・自前の検査（`check-styles.ts` の CSS の文字列） |
+| VC2 | `src` に日本語の字（ひらがな・カタカナ・漢字）を直書きしない。CSS の文字列（`content` など）にも書かない。画面の枠の言葉（ボタン・見出し・「入力」「出力」など）は `interface/copy/ui-labels.ts` の表に置き、同じ名前の英語を `ui-labels-en.ts` に置く。部品は表を直に読まず、`interface/app/CopyContext.tsx` の `useCopy()` で画面の言語の表を引く。画面の言語は、保存した選択・アプリの窓の指定・ブラウザの言語の順で決まり、どれにも日本語と英語が無ければ英語 | Biome（`lint/no-japanese-literal.grit`）・自前の検査（`check-styles.ts` の CSS の文字列） |
 | VC3 | `ui-labels.ts` にデータの値の名前を写さない。印のアイコンと色の組は状態で決め、言葉では決めない | Vitest（`words.test.tsx`・`marks.test.ts`） |
 
 ## 6. 型（TY）
@@ -270,7 +270,7 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | AC2 | 開閉（畳んだ一覧・引き出し）は `aria-expanded` を持つか、ダイアログとして開く。Tab で届き、Enter・Space で開閉できる。開閉した後も光の数は TS3 のとおり | Vitest（`@testing-library/user-event` でキーボードだけで操作する） |
 | AC3 | 状態は色だけで伝えない。`StatusMark` はアイコン（`interface/copy/ui-icons.ts` が id から引く lucide-react の形）と言葉を組で出す。カードの上のバッジ（Astryx の `Badge`）はアイコンを持たず、色と言葉で出す。アイコンは id で決め、言葉では決めない。状態の色の変数を使えるのは `status-mark.css` だけ | tsc（必須の props）・自前の検査（`check-styles.ts`） |
 | AC4 | 動きを減らす設定では、光を回さず縁だけ残す。`@keyframes`・`animation`・`transition` を書けるのは `spin-light.css` だけで、そこに `prefers-reduced-motion` の節を置く。`spin-light.css` の選択子は回る光の物に限り、`animation` は光の縁（`.lb-light[data-light]::before`）の規則の中だけ。CSS だけで2つめの光を足せない | 自前の検査（`check-styles.ts`） |
-| AC5 | `index.html` は `lang="ja"` にする | 自前の検査（`check-policy.ts`） |
+| AC5 | `index.html` は `lang="en"` にし、開いたら画面の言語（`ja`・`en`）に書き替える | 自前の検査（`check-policy.ts`） |
 | AC6 | 900px 以下の幅で横に溢れず、読む順が崩れないこと。字と背景の組み合わせが読めること。目で確かめる（配色は20章の表の値だけを使う） | レビューだけ |
 
 画面の設計原則（ui-audit の `ui-design-principles.md`）は、画面のファイルを直すときにフックが文脈として渡す。この章は、その中で機械で止められるものだけを決まりにした。
@@ -319,7 +319,7 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 
 | 所 | 案 | 変えた形 | 理由 |
 |---|---|---|---|
-| テーマ | Astryx の `theme-neutral`（灰の無彩色） | 公開のテーマ `@astryxdesign/theme-matcha`（抹茶）を読み、地と字の配色は20章の表の値（白とグレー）で `theme-overrides.css` に上書きする。読み込みは `BoardTheme.tsx` の1か所（AX5） | オーナーの指定。テーマは CSS 変数の差し替えだけで、部品と自前の CSS は変数の名前しか知らない |
+| テーマ | Astryx の `theme-neutral`（灰の無彩色） | 公開のテーマ `@astryxdesign/theme-matcha`（抹茶）を読み、地と字の配色は20章の表の値（白とグレー）で `theme-overrides.css` に上書きする。読み込みは `BoardTheme.tsx` の1か所で、部品の言葉は `BoardLocale.tsx` が画面の言語に合わせる（AX5） | オーナーの指定。テーマは CSS 変数の差し替えだけで、部品と自前の CSS は変数の名前しか知らない |
 | 置き場 | リポジトリに入れるときの置き場を書いていた | `skills/improvement-loop/board/` に置いた | エンジン（`cmd/loopctl`・`internal`）とは別のフォルダに置き、配る側から `../board/dist` で引けるようにする |
 | DE5 | `onlyBuiltDependencies: []` | `allowBuilds` に入れる物を並べて全部 `false` | pnpm 12 は空の一覧を「決めていない」と読み、入れるのを止める。止めた物の後処理は `astryx init` を促すだけと、esbuild の任意の本体なので、走らせなくてよい |
 | 依存の版 | `oxlint-tsgolint`・`@testing-library/user-event` の版 | `7.0.2008`・`14.6.13` | 公開から7日（DE4）を満たし、oxlint の peer の下限を満たす版にした |

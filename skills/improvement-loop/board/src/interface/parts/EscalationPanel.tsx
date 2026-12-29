@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import type { EscalationAsk } from "@/domain/views/drawer.view";
-import { UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { PrLink } from "@/interface/parts/PrLink";
 
 /** エスカレーションの中身。何が起きたかと、もう一度試すときの注意 */
@@ -11,6 +11,7 @@ export function EscalationPanel({
   readonly ask: EscalationAsk;
   readonly headRef: Ref<HTMLHeadingElement>;
 }): ReactNode {
+  const { UI } = useCopy();
   const { escalation, url, number } = ask;
   return (
     <>

@@ -1,14 +1,6 @@
 import type { ReactNode } from "react";
 import type { PullFacts, PullView } from "@/domain/views/pull.view";
-import {
-  approveFactText,
-  FACT_NAMES,
-  FOOT_JOIN,
-  momentText,
-  pullChangesText,
-  pullChecksText,
-  UI,
-} from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 
 function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }): ReactNode {
@@ -21,6 +13,7 @@ function Fact({ name, children }: { readonly name: string; readonly children: Re
 }
 
 function Checks({ checks }: { readonly checks: PullFacts["checks"] }): ReactNode {
+  const { FOOT_JOIN, pullChecksText } = useCopy();
   const names = checks.kind === "failed" ? checks.names : [];
   return (
     <>
@@ -38,6 +31,7 @@ function Checks({ checks }: { readonly checks: PullFacts["checks"] }): ReactNode
 }
 
 function PullRows({ facts }: { readonly facts: PullFacts }): ReactNode {
+  const { FACT_NAMES, momentText, pullChangesText } = useCopy();
   return (
     <>
       <Fact name={FACT_NAMES.checks}>
@@ -56,6 +50,7 @@ function EndedRows({
   readonly ended: NonNullable<PullView["ended"]>;
   readonly merged: boolean;
 }): ReactNode {
+  const { FACT_NAMES, momentText } = useCopy();
   return (
     <>
       {ended.at !== null && (
@@ -72,6 +67,7 @@ function EndedRows({
 
 /** 事実の表。まだ読めていない値の行は出さない */
 export function PullFactList({ view }: { readonly view: PullView }): ReactNode {
+  const { approveFactText, FACT_NAMES, UI } = useCopy();
   const facts = view.pulls.kind === "ok" ? view.pulls.facts : null;
   return (
     <dl className="lb-pull-facts">

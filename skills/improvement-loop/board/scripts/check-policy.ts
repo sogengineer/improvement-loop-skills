@@ -32,7 +32,7 @@ export const PLACEMENTS: readonly Placement[] = [
   { dir: "src/interface/theme", files: /^(?:[A-Z][A-Za-z0-9]*\.tsx|[a-z][a-z0-9-]*\.css)$/, why: "テーマと CSS" },
   {
     dir: "src/interface/copy",
-    files: /^ui-(?:labels|icons)\.ts$/,
+    files: /^ui-(?:labels|labels-en|copy|icons)\.ts$/,
     why: "画面の枠の言葉と、id からアイコンの形を引く表",
   },
   { dir: "src/composition", files: /^[a-z][a-z0-9-]*\.ts$/, why: "口を結ぶ" },
@@ -155,7 +155,7 @@ export function requiredTestProblems(exists: (path: string) => boolean, read: (p
 }
 
 export function htmlProblems(indexHtml: string): string[] {
-  return /<html[^>]*\blang="ja"/.test(indexHtml) ? [] : ['index.html の <html> に lang="ja" を付ける（AC5）'];
+  return /<html[^>]*\blang="en"/.test(indexHtml) ? [] : ['index.html の <html> に lang="en" を付ける（AC5）'];
 }
 
 /** 画面は手元で完結させるため、組み立てた後のファイルが外の URL を読まないことを確かめる（DE6） */

@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 import type { Item } from "@/domain/route";
 import type { Addition, SteerDraft } from "@/domain/steering";
 import type { SteerView } from "@/domain/views/steer.view";
+import { useCopy } from "@/interface/app/CopyContext";
+import type { Copy } from "@/interface/copy/ui-copy";
 import { FAILED_ICON, SENT_ICONS } from "@/interface/copy/ui-icons";
-import { drawerCrumb, lackText, STEER, STEER_WORDS, steerFailureText, TALK, UI } from "@/interface/copy/ui-labels";
 import { Prose } from "@/interface/parts/Prose";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
@@ -26,10 +27,11 @@ type FormProps = {
 
 const HEAD_ID = "lb-steer-form-title";
 
-const kindOf = ({ target }: SteerView): keyof typeof STEER_WORDS =>
+const kindOf = ({ target }: SteerView): keyof Copy["STEER_WORDS"] =>
   target !== null && target.title === null ? "round" : "theme";
 
 function TargetTitle({ target }: Pick<SteerView, "target">): ReactNode {
+  const { STEER } = useCopy();
   return target === null ? null : (
     <h3 className="lb-steer-title">{target.title === null ? STEER.roundRequest : <Prose text={target.title} />}</h3>
   );
@@ -37,6 +39,7 @@ function TargetTitle({ target }: Pick<SteerView, "target">): ReactNode {
 
 /** 読み上げられるように、箱は訳が無い間も置いておく */
 function Refused({ view, moves }: FormProps): ReactNode {
+  const { STEER, steerFailureText } = useCopy();
   const { refused, round } = view;
   return (
     <div className="lb-steer-refused" role="status">
@@ -62,6 +65,7 @@ function Refused({ view, moves }: FormProps): ReactNode {
 
 /** 字数は止めない。長い字を貼ったときに黙って切れるため */
 function Fields({ view, moves }: FormProps): ReactNode {
+  const { STEER, TALK } = useCopy();
   const { key, draft, frozen } = view;
   const edit = (over: Partial<SteerDraft>): void => {
     moves.onDraft(key, { ...draft, ...over });
@@ -107,6 +111,7 @@ function Fields({ view, moves }: FormProps): ReactNode {
 }
 
 function Done({ view }: Pick<FormProps, "view">): ReactNode {
+  const { STEER_WORDS, UI } = useCopy();
   return (
     <>
       <StatusMark tone="done" icon={SENT_ICONS.closed}>
@@ -123,6 +128,7 @@ function Done({ view }: Pick<FormProps, "view">): ReactNode {
 
 /** 宛先が1つも無いときと、送れない訳が出ているときは、書いても押せないので足りない物を言わない */
 function Note({ view }: Pick<FormProps, "view">): ReactNode {
+  const { lackText, TALK, UI } = useCopy();
   const { adding, lack, refused, groups, talk } = view;
   if (talk?.waiting) {
     return TALK.held;
@@ -137,6 +143,7 @@ function Note({ view }: Pick<FormProps, "view">): ReactNode {
 }
 
 function Foot({ view, moves }: FormProps): ReactNode {
+  const { STEER_WORDS, steerFailureText } = useCopy();
   const { addition, adding } = view;
   return (
     <footer className="lb-steer-foot">
@@ -169,6 +176,7 @@ function Foot({ view, moves }: FormProps): ReactNode {
 
 /** 会話の形では、どのループの物かは「いま」の行に出る */
 function FormHead({ view, moves }: FormProps): ReactNode {
+  const { drawerCrumb, STEER, TALK } = useCopy();
   const { place, talk } = view;
   const under = place === null ? null : drawerCrumb(place);
   const note = talk === null ? under : TALK.rewrites;
@@ -197,6 +205,7 @@ function FormHead({ view, moves }: FormProps): ReactNode {
 
 /** 追加の指定の下書き。押すまで何も届かないので、送れない宛先でも欄は書けるままにする */
 export function SteerForm({ view, moves }: FormProps): ReactNode {
+  const { STEER, STEER_WORDS } = useCopy();
   const { target } = view;
   return (
     <section className="lb-steer-form" aria-labelledby={HEAD_ID}>

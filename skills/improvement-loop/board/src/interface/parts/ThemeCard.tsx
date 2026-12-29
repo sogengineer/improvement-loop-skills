@@ -3,18 +3,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { type ReactNode, useId } from "react";
 import type { QueuedRequest } from "@/domain/steering";
 import type { Card, IntakeCard, MergeCard, QueuedCard, WorkCard } from "@/domain/views/kanban.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { GO_ICON } from "@/interface/copy/ui-icons";
-import {
-  afterText,
-  cardStateText,
-  FOOT_JOIN,
-  footText,
-  placeParts,
-  queuedAtText,
-  requestPlaceParts,
-  STEER,
-  UI,
-} from "@/interface/copy/ui-labels";
 import { PrLink } from "@/interface/parts/PrLink";
 import { Prose } from "@/interface/parts/Prose";
 import { PullChip, StateChip } from "@/interface/parts/StateChip";
@@ -27,6 +17,7 @@ export type OnCancel = ((queued: QueuedRequest) => void) | null;
 
 /** 項目の途中で折れないよう、1つずつ包む。リポジトリとループは同じ名になりうるので、字を key にしない */
 function PartsLine({ className, parts }: { readonly className: string; readonly parts: readonly string[] }): ReactNode {
+  const { FOOT_JOIN } = useCopy();
   const items = parts.map((part, n) => ({
     id: `part-${String(n)}`,
     part,
@@ -48,6 +39,7 @@ function PlaceLine({ parts }: { readonly parts: readonly string[] }): ReactNode 
 }
 
 function WorkBody({ card }: { readonly card: WorkCard }): ReactNode {
+  const { cardStateText, footText, requestPlaceParts } = useCopy();
   return (
     <li className="lb-card" data-mine={card.mine}>
       <div className="lb-chips">
@@ -66,6 +58,7 @@ function WorkBody({ card }: { readonly card: WorkCard }): ReactNode {
 }
 
 function MergeBody({ card }: { readonly card: MergeCard }): ReactNode {
+  const { afterText, requestPlaceParts, UI } = useCopy();
   return (
     <li className="lb-card">
       <div className="lb-chips">
@@ -88,6 +81,7 @@ function MergeBody({ card }: { readonly card: MergeCard }): ReactNode {
 }
 
 function IntakeBody({ card }: { readonly card: IntakeCard }): ReactNode {
+  const { placeParts, UI } = useCopy();
   return (
     <li className="lb-card">
       <div className="lb-chips">
@@ -101,6 +95,7 @@ function IntakeBody({ card }: { readonly card: IntakeCard }): ReactNode {
 
 /** 同じ名のボタンが並ぶので、どの要求の物かを題で説明する */
 function QueuedBody({ card, onCancel }: { readonly card: QueuedCard; readonly onCancel: OnCancel }): ReactNode {
+  const { placeParts, queuedAtText, STEER } = useCopy();
   const id = useId();
   return (
     <li className="lb-card">

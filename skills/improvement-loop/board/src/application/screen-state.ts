@@ -10,6 +10,7 @@ import {
   mergeForgotten,
   modesForgotten,
 } from "@/domain/changes";
+import type { Language } from "@/domain/language";
 import { mergeables, picksKept } from "@/domain/merging";
 import { type OpenDetail, openDetail, reopened, withDetail } from "@/domain/open-detail";
 import type { BoardFetch, ConflictsFetch, ItemDetail, LoadKind, PollOutcome, PullsFetch } from "@/domain/poll-plan";
@@ -95,6 +96,7 @@ export type ScreenState = {
   readonly steerFrom: Route | null;
   readonly canceling: QueuedRequest | null;
   readonly talk: TalkState;
+  readonly language: Language;
 };
 
 /** 新設: 追加の指定の操作だけ。reducer の分岐を分けるため（流用しない） */
@@ -117,6 +119,7 @@ type TalkAction =
 export type ScreenAction =
   | { readonly type: "routeChanged"; readonly route: Route }
   | { readonly type: "alertsChanged"; readonly permission: AlertPermission }
+  | { readonly type: "languageChosen"; readonly language: Language }
   | { readonly type: "polled"; readonly outcome: PollOutcome; readonly at: number }
   | { readonly type: "detailed"; readonly detail: ItemDetail }
   | { readonly type: "pulled"; readonly fetched: PullsFetch }
@@ -152,6 +155,7 @@ export function initialState(
   route: Route = EMPTY_ROUTE,
   alerts: AlertPermission = "unsupported",
   answering = false,
+  language: Language = "ja",
 ): ScreenState {
   return {
     route,
@@ -182,6 +186,7 @@ export function initialState(
     steerFrom: null,
     canceling: null,
     talk: NOTHING_SAID,
+    language,
   };
 }
 
@@ -406,6 +411,8 @@ function applied(state: ScreenState, action: ScreenAction): ScreenState {
       return routed(state, action.route);
     case "alertsChanged":
       return { ...state, alerts: action.permission };
+    case "languageChosen":
+      return { ...state, language: action.language };
     case "polled":
       return detailed(fetched(state, action.outcome.fetched, action.at), action.outcome.detail);
     case "detailed":

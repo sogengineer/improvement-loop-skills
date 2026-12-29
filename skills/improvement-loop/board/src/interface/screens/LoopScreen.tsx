@@ -18,13 +18,14 @@ import { type ColumnId, foldsView, kanbanView } from "@/domain/views/kanban.view
 import { navView } from "@/domain/views/nav.view";
 import { type SolveView, solveView } from "@/domain/views/solve.view";
 import { type SteerView, steerView } from "@/domain/views/steer.view";
-import { headTitleText, UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { ApproveModes } from "@/interface/parts/ApproveModes";
 import { AttentionBar } from "@/interface/parts/AttentionBar";
 import { CancelDialog } from "@/interface/parts/CancelDialog";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { Folds } from "@/interface/parts/Folds";
 import { Kanban } from "@/interface/parts/Kanban";
+import { LanguageSwitch } from "@/interface/parts/LanguageSwitch";
 import { LoadNotice } from "@/interface/parts/LoadNotice";
 import { MergeDialog } from "@/interface/parts/MergeDialog";
 import { PageHead } from "@/interface/parts/PageHead";
@@ -241,13 +242,15 @@ const steeringOf = (
   board: Board,
   { route, detail, steering, steerFrom, talk }: ScreenState,
   offset: number,
+  heading: string,
 ): SteerView | null =>
   route.view === "steer"
-    ? steerView(board, { route, detail, steering, from: steerFrom, offset, heading: UI.criteria, talk, freeText })
+    ? steerView(board, { route, detail, steering, from: steerFrom, offset, heading, talk, freeText })
     : null;
 
 /** 左の一覧と頭の行はいつも出し、範囲に出せるループが無いときは本文だけを知らせに替える */
 function Loaded({ board, ...props }: ScreenProps & { readonly board: Board }): ReactNode {
+  const { headTitleText, UI } = useCopy();
   const { state, now, offset, nav, drawer, done, steer } = props;
   const { route, lastOkAt } = state;
   const { scope } = route;
@@ -255,7 +258,7 @@ function Loaded({ board, ...props }: ScreenProps & { readonly board: Board }): R
   const chosen = scope.kind === "loop" ? (loops[0] ?? null) : null;
   const frame: Frame = { ...props, loops, chosen };
   const head = headView(board, scope, offset, route.view);
-  const steering = steeringOf(board, state, offset);
+  const steering = steeringOf(board, state, offset, UI.criteria);
   const stale = lastOkAt !== null && isOffline(lastOkAt, now) ? formatClock(lastOkAt, offset) : null;
   return (
     <>
@@ -265,6 +268,7 @@ function Loaded({ board, ...props }: ScreenProps & { readonly board: Board }): R
           open={state.navOpen}
           title={headTitleText(head.title)}
           turns={loops.reduce((sum, loop) => sum + loop.turns, 0)}
+          language={state.language}
           moves={nav}
         />
         <main className="lb-main" data-view={route.view ?? "progress"}>
@@ -298,12 +302,16 @@ function Loaded({ board, ...props }: ScreenProps & { readonly board: Board }): R
 
 /** 画面は1つ。データがあれば一覧と本文と引き出し、描けないときは知らせだけ */
 export function LoopScreen({ onReload, ...props }: ScreenProps & { readonly onReload: () => void }): ReactNode {
+  const { UI } = useCopy();
   const { board, load, sending, pulls, detail } = props.state;
   return (
     <div className="lb-screen">
       {board === null ? (
         <main className="lb-notice">
-          <h1 className="lb-brand">{UI.brand}</h1>
+          <div className="lb-notice-head">
+            <h1 className="lb-brand">{UI.brand}</h1>
+            <LanguageSwitch language={props.state.language} onChoose={props.nav.onLanguage} />
+          </div>
           <LoadNotice kind={load} onReload={onReload} />
         </main>
       ) : (

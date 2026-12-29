@@ -6,21 +6,8 @@ import type { LucideIcon } from "lucide-react";
 import { type ReactNode, type Ref, useRef } from "react";
 import type { DrawerView } from "@/domain/views/drawer.view";
 import type { DidView, GroupView, HandoffView, Source } from "@/domain/views/handoff.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { FLOW_ICON, NEXT_ICON, PREV_ICON } from "@/interface/copy/ui-icons";
-import {
-  againTexts,
-  changesText,
-  checksText,
-  didText,
-  END_NAMES,
-  fromText,
-  groupName,
-  receivedName,
-  stopText,
-  toText,
-  UI,
-  whoText,
-} from "@/interface/copy/ui-labels";
 import { PrLink } from "@/interface/parts/PrLink";
 import { TextList } from "@/interface/parts/TextList";
 
@@ -49,6 +36,7 @@ function CountLine({ children }: { readonly children: string }): ReactNode {
 }
 
 function GroupItems({ group, merge }: { readonly group: GroupView; readonly merge: Merge }): ReactNode {
+  const { changesText, checksText, UI } = useCopy();
   switch (group.kind) {
     case "changes":
       return <CountLine>{changesText(group.count)}</CountLine>;
@@ -78,6 +66,7 @@ function Group({
   readonly merge: Merge;
   readonly nameOf: NameOf;
 }): ReactNode {
+  const { fromText } = useCopy();
   const { kind, from } = group;
   const words = from === null ? null : fromText(from);
   return (
@@ -117,6 +106,7 @@ function Arrow(): ReactNode {
 }
 
 function Did({ did }: { readonly did: DidView }): ReactNode {
+  const { againTexts, didText, UI } = useCopy();
   const listed = did.phase === "done" && did.end !== "ask" && did.end !== "abandon" && did.commits.length > 0;
   return (
     <section className="lb-did">
@@ -130,6 +120,7 @@ function Did({ did }: { readonly did: DidView }): ReactNode {
 }
 
 function SentBox({ view, merge }: { readonly view: HandoffView; readonly merge: Merge }): ReactNode {
+  const { END_NAMES, groupName, toText, UI } = useCopy();
   const { to, end, sent, did } = view;
   return (
     <section className="lb-io">
@@ -195,6 +186,7 @@ export function HandoffPanel({
   readonly asking: boolean;
   readonly headRef: Ref<HTMLHeadingElement>;
 }): ReactNode {
+  const { receivedName, stopText, UI, whoText } = useCopy();
   const shown = useRef(place);
   const follow = (panel: HTMLElement | null): void => {
     if (panel !== null && shown.current !== place) {

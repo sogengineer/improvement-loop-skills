@@ -4,8 +4,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { ReactNode } from "react";
 import type { ApproveProject } from "@/domain/views/approve-modes.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { CLOSE_ICON, FAILED_ICON } from "@/interface/copy/ui-icons";
-import { APPROVE_MODE_NAMES, APPROVE_MODE_NOTES, changeFailureText, UI } from "@/interface/copy/ui-labels";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
@@ -16,6 +16,7 @@ function Repo({
   readonly repo: ApproveProject["repos"][number];
   readonly onChange: DoneMoves["onChange"];
 }): ReactNode {
+  const { APPROVE_MODE_NAMES, APPROVE_MODE_NOTES, changeFailureText } = useCopy();
   return (
     <li>
       <div className="lb-mode-line">
@@ -58,6 +59,7 @@ export function ApproveModes({
   readonly onOpen: (open: boolean) => void;
   readonly onChange: DoneMoves["onChange"];
 }): ReactNode {
+  const { UI } = useCopy();
   return (
     <>
       <Button

@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import type { Change, PullAct } from "@/domain/changes";
 import type { PullView } from "@/domain/views/pull.view";
 import type { PullActs } from "@/domain/views/pull-acts.view";
+import { useCopy } from "@/interface/app/CopyContext";
+import type { Copy } from "@/interface/copy/ui-copy";
 import { APPROVE_ICON, FAILED_ICON, MERGE_ICON } from "@/interface/copy/ui-icons";
-import { ACT_WHYS, changeFailureText, mergeActText, SOLVE, UI } from "@/interface/copy/ui-labels";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
@@ -40,11 +41,11 @@ function faceOf({ main, enabled, loading, why }: Face) {
   } as const;
 }
 
-const approveText = ({ act, undrafts }: PullActs["approve"]): string => {
+const approveText = ({ act, undrafts }: PullActs["approve"], Ui: Copy["UI"]): string => {
   if (act === "withdraw") {
-    return UI.withdraw;
+    return Ui.withdraw;
   }
-  return undrafts ? UI.approveUndraft : UI.approve;
+  return undrafts ? Ui.approveUndraft : Ui.approve;
 };
 
 /** 新設: 押す部品が受ける、操作の値と理由の id（流用しない） */
@@ -64,6 +65,7 @@ function Acts({
   onChange,
   onAsk,
 }: Pressed & Pick<PullActionsProps, "picking" | "onAsk">): ReactNode {
+  const { mergeActText, UI } = useCopy();
   const { approve, merge, sending } = acts;
   const send = sendOf({ acts, onChange });
   return (
@@ -75,7 +77,7 @@ function Acts({
           loading: sending === "approve" || sending === "withdraw",
           why,
         })}
-        label={approveText(approve)}
+        label={approveText(approve, UI)}
         icon={<Icon icon={APPROVE_ICON} size="sm" />}
         onClick={() => {
           send(approve.act);
@@ -94,6 +96,7 @@ function Acts({
 }
 
 function Draft({ acts, why, onChange }: Pressed): ReactNode {
+  const { UI } = useCopy();
   const { draft, sending } = acts;
   const send = sendOf({ acts, onChange });
   return (
@@ -107,7 +110,7 @@ function Draft({ acts, why, onChange }: Pressed): ReactNode {
   );
 }
 
-function reasonOf(acts: PullView["acts"]): { readonly id: keyof typeof ACT_WHYS } | null {
+function reasonOf(acts: PullView["acts"]): { readonly id: keyof Copy["ACT_WHYS"] } | null {
   if (acts === "appOnly") {
     return { id: acts };
   }
@@ -124,6 +127,7 @@ function Conflicted({
   readonly solve: NonNullable<PullView["solve"]>;
   readonly why: string | undefined;
 }): ReactNode {
+  const { ACT_WHYS, SOLVE } = useCopy();
   return (
     <div className="lb-pull-why" data-why="conflict">
       <span id={why}>{solve.soon ? `${ACT_WHYS.conflict}${SOLVE.soonNote}` : ACT_WHYS.conflict}</span>
@@ -146,6 +150,7 @@ export function PullTools({
   onChange,
   children,
 }: Pick<PullActionsProps, "acts" | "why" | "onChange"> & { readonly children: ReactNode }): ReactNode {
+  const { ACT_WHYS } = useCopy();
   const reason = reasonOf(acts);
   const held = acts === "appOnly" ? null : acts;
   return (
@@ -170,6 +175,7 @@ function Reasons({
   solve,
   onSolve,
 }: Pick<PullActionsProps, "acts" | "why" | "solve" | "onSolve">): ReactNode {
+  const { ACT_WHYS } = useCopy();
   const reason = reasonOf(acts);
   const inSolve = solve !== null && reason?.id === "conflict";
   return (
@@ -185,6 +191,7 @@ function Reasons({
 }
 
 function Failed({ failed }: Pick<PullActs, "failed">): ReactNode {
+  const { changeFailureText } = useCopy();
   return (
     failed !== null && (
       <div role="alert">

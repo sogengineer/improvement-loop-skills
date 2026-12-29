@@ -1,6 +1,6 @@
 import type { ApproveMode, Handoff, HandoffGroup, StepId, TalkLost } from "@/contract/loop-board.types";
 import type { ChangeFailure } from "@/domain/changes";
-import type { Moment, Span } from "@/domain/durations";
+import { type Day, type Moment, type Span, tenThousands } from "@/domain/durations";
 import type { MarkKind } from "@/domain/marks";
 import type { LoadKind } from "@/domain/poll-plan";
 import type { ScopeState } from "@/domain/scope";
@@ -20,8 +20,11 @@ import { type SolveView, warnsReapprove } from "@/domain/views/solve.view";
 import type { SteerTarget } from "@/domain/views/steer.view";
 import type { TalkView } from "@/domain/views/talk.view";
 
+export const LANGUAGE_NAMES = { ja: "日本語", en: "English" } as const;
+
 export const UI = {
   brand: "Loop Board",
+  language: "表示する言語",
   loading: "読み込んでいます",
   reload: "読み込み直す",
   unreadableTitle: "記録を読めません",
@@ -261,12 +264,14 @@ export const SCOPE_NOTES: Readonly<Record<Exclude<ScopeState, "ok">, string>> = 
   unreadable: "このループの記録を読めません。端末で Loop Board の出力を確かめてください。",
 };
 
+const dayText = ({ month, day }: Day): string => `${String(month)}/${String(day)}`;
+
 export function loopTitleText(title: LoopTitle): string {
   switch (title.kind) {
     case "named":
       return title.name;
     case "started":
-      return `${title.day} ${title.clock} に始めたループ`;
+      return `${dayText(title.day)} ${title.clock} に始めたループ`;
     case "notStarted":
       return "まだ始まっていないループ";
     case "untitled":
@@ -293,6 +298,8 @@ const spanText = (span: Span, tail: "plain" | "ago" | "missing" = "plain"): stri
   const unit = SPAN_UNITS[span.unit];
   return `${unit.head}${String(span.count)}${unit[tail]}`;
 };
+
+export const LIST_JOIN = "・";
 
 export const countText = (count: number): string => `${String(count)}件`;
 
@@ -540,7 +547,7 @@ export const pipsLabel = (untouched: number, adopted: number): string =>
 
 export const durationText = (span: Span): string => spanText(span);
 
-export const tokenText = (tokens: ModelTokens): string => `${String(tokens.tenThousands)}万`;
+export const tokenText = ({ tokens }: ModelTokens): string => `${String(tenThousands(tokens))}万`;
 
 export const tokensLine = (tokens: readonly ModelTokens[]): string =>
   tokens.map((t) => `${t.model} ${tokenText(t)}`).join("・");
@@ -580,8 +587,9 @@ export function momentText(at: Moment): string {
     case "yesterday":
       return `昨日\u00a0${at.clock}`;
     case "date":
+      return `${dayText(at.day)}\u00a0${at.clock}`;
     case "older":
-      return `${at.date}\u00a0${at.clock}`;
+      return `${String(at.day.year)}/${dayText(at.day)}\u00a0${at.clock}`;
   }
 }
 
@@ -890,6 +898,9 @@ export function mergeNoteText(note: MergeNote): string {
   }
 }
 
+/** 要求の名と様子の間。番号の無い名は「この要求」なので詰める */
+export const leftGap = (numbered: boolean): string => (numbered ? " " : "");
+
 export const MERGE_LEFTS: Readonly<Record<MergeLeft["result"], string>> = {
   conflict: "はコンフリクトがあったので、マージしていません。",
   moved: "は開いた後に中身が変わったので、マージしていません。",
@@ -1122,4 +1133,120 @@ export const overText = (over: number, renews: boolean): string =>
 export const targetStateText = ({ stop, mark }: Pick<SteerTarget, "stop" | "mark">): string =>
   [...(stop === null ? [] : [stopText(stop)]), ...(mark === null ? [] : [plainState(mark.kind)])].join("・");
 
-export const queuedAtText = ({ day, clock }: Pick<QueuedCard, "day" | "clock">): string => `${day} ${clock} に追加`;
+export const queuedAtText = ({ day, clock }: Pick<QueuedCard, "day" | "clock">): string =>
+  `${dayText(day)} ${clock} に追加`;
+
+export const JA = {
+  UI,
+  VIEW_NAMES,
+  FIGURE_GROUPS,
+  DONE_GROUPS,
+  QUIT_WORDS,
+  SENT_OUTCOMES,
+  UNRECORDED,
+  sendFailure,
+  nextText,
+  haltRunning,
+  lapText,
+  stationNote,
+  stationSay,
+  aheadText,
+  returnText,
+  backText,
+  loadMessage,
+  SCOPE_NOTES,
+  loopTitleText,
+  roundLabel,
+  staleLabel,
+  prName,
+  alertBodyOf,
+  LIST_JOIN,
+  countText,
+  timesText,
+  attentionText,
+  turnsBadge,
+  pastText,
+  foldLabel,
+  navToggleLabel,
+  crumbText,
+  headTitleText,
+  drawerCrumb,
+  navLineText,
+  roundLineText,
+  pillText,
+  stateText,
+  cardStateText,
+  footText,
+  FOOT_JOIN,
+  placeParts,
+  requestPlaceParts,
+  COLUMN_NAMES,
+  PULL_STATES,
+  readyText,
+  afterText,
+  moreText,
+  fullPrName,
+  untouchedText,
+  percentText,
+  pipsLabel,
+  durationText,
+  tokenText,
+  tokensLine,
+  stopText,
+  fromText,
+  toText,
+  momentText,
+  repoPrText,
+  requestName,
+  doneNoteText,
+  unknownReposText,
+  pullsName,
+  pullPlaceText,
+  gitHubText,
+  FACT_NAMES,
+  pullChecksText,
+  pullChangesText,
+  groupName,
+  receivedName,
+  changesText,
+  checksText,
+  unfoldText,
+  moreLines,
+  END_NAMES,
+  whoText,
+  didText,
+  againTexts,
+  ACT_WHYS,
+  changeFailureText,
+  approveFactText,
+  mergeActText,
+  pickText,
+  everyText,
+  pickedText,
+  mergePickedText,
+  mergeAskTitle,
+  mergeAskBody,
+  mergeAskAct,
+  mergeAskNote,
+  mergeNoteText,
+  leftGap,
+  MERGE_LEFTS,
+  APPROVE_MODE_NAMES,
+  APPROVE_MODE_NOTES,
+  SOLVE,
+  theirSideText,
+  restFilesText,
+  restDocumentsText,
+  solveTitle,
+  solveLines,
+  STEER,
+  STEER_WORDS,
+  lackText,
+  steerFailureText,
+  TALK,
+  OPENINGS,
+  LOST,
+  overText,
+  targetStateText,
+  queuedAtText,
+};

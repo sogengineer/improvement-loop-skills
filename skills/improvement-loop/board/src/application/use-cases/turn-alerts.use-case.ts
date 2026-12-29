@@ -27,7 +27,7 @@ function announce(ports: AlertPorts, text: AlertText, fresh: Fresh): void {
 }
 
 /** 読み直しの結果1回ずつを受け、新しい番があれば通知する。前に読めた番は描かないのでここが持つ */
-export function turnWatcher(ports: AlertPorts, text: AlertText): (outcome: PollOutcome) => void {
+export function turnWatcher(ports: AlertPorts, text: () => AlertText): (outcome: PollOutcome) => void {
   let tracker = NO_TRACKER;
   return (outcome) => {
     const step = turnArrivals(tracker, outcome, ports.prefs.readAlerted, ports.clock.offsetMinutes());
@@ -36,7 +36,7 @@ export function turnWatcher(ports: AlertPorts, text: AlertText): (outcome: PollO
       return;
     }
     for (const fresh of step.fresh) {
-      announce(ports, text, fresh);
+      announce(ports, text(), fresh);
     }
   };
 }

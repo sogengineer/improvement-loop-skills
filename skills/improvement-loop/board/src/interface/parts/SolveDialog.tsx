@@ -2,8 +2,8 @@ import { Button } from "@astryxdesign/core/Button";
 import { Dialog } from "@astryxdesign/core/Dialog";
 import type { ReactNode } from "react";
 import { type SolveView, showsSpots } from "@/domain/views/solve.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
-import { repoPrText, SOLVE, sendFailure, solveLines, solveTitle, UI } from "@/interface/copy/ui-labels";
 import { ConflictSpots } from "@/interface/parts/ConflictSpots";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
@@ -13,6 +13,7 @@ type AskProps = SolveMoves & { readonly view: SolveView };
 
 /** 焦点を先に閉じる側へ移す。押したボタンは返りの後に消えるので、そこに残すと焦点が迷子になる */
 function Trust({ view, onTrust }: Pick<AskProps, "view" | "onTrust">): ReactNode {
+  const { SOLVE } = useCopy();
   return (
     <Button
       size="lg"
@@ -31,6 +32,7 @@ function Trust({ view, onTrust }: Pick<AskProps, "view" | "onTrust">): ReactNode
 const faceOf = (main: boolean) => (main ? ({ variant: "primary" } as const) : ({ className: "lb-outline" } as const));
 
 function GitHubLinks({ github, main }: { readonly github: SolveView["github"]; readonly main: boolean }): ReactNode {
+  const { repoPrText, SOLVE, UI } = useCopy();
   return github.map((link) => {
     const text = link.repo === null ? SOLVE.fixOnGitHub : `${UI.gitHub} ${repoPrText(link)}`;
     return (
@@ -51,6 +53,7 @@ function GitHubLinks({ github, main }: { readonly github: SolveView["github"]; r
 
 /** 主の操作を先に置く。閉じるボタンは同じ物を使い続け、様子が替わっても焦点を残す */
 function Actions({ view, onTrust, onClose }: AskProps): ReactNode {
+  const { SOLVE, UI } = useCopy();
   const { main } = view;
   const links =
     view.plan === "cleared" ? null : <GitHubLinks key="github" github={view.github} main={main === "github"} />;
@@ -75,6 +78,7 @@ function Actions({ view, onTrust, onClose }: AskProps): ReactNode {
 }
 
 function Ask(props: AskProps): ReactNode {
+  const { sendFailure, solveLines, solveTitle } = useCopy();
   const { view } = props;
   return (
     <div className="lb-confirm lb-ask lb-solve">
@@ -97,6 +101,7 @@ function Ask(props: AskProps): ReactNode {
 
 /** コンフリクトの解消の窓。再開を送っている間は、始まったかが分かるまで閉じない */
 export function SolveDialog({ view, onClose, onTrust }: SolveMoves & { readonly view: SolveView | null }): ReactNode {
+  const { solveTitle } = useCopy();
   const sending = view?.sending === true;
   return (
     <Dialog

@@ -2,12 +2,13 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Link } from "@astryxdesign/core/Link";
 import type { ReactNode } from "react";
 import type { BodyPart } from "@/contract/loop-board.types";
-import { UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { MarkdownProse, Prose } from "@/interface/parts/Prose";
 
 type Frame = { readonly url: string | null; readonly top: 4 | 5 };
 
 function Figure({ url }: { readonly url: string | null }): ReactNode {
+  const { UI } = useCopy();
   return (
     <p className="lb-body-figure">
       {url === null ? (
@@ -22,6 +23,7 @@ function Figure({ url }: { readonly url: string | null }): ReactNode {
 }
 
 function Part({ part, ...frame }: Frame & { readonly part: BodyPart }): ReactNode {
+  const { UI } = useCopy();
   switch (part.kind) {
     case "text":
       return <MarkdownProse text={part.text} top={frame.top} />;

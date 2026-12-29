@@ -1,7 +1,7 @@
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import type { ReactNode } from "react";
 import type { FreeText } from "@/contract/free-text";
-import { moreLines, unfoldText } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 
 const SHOWN = 5;
@@ -22,6 +22,7 @@ function Rows({
   readonly lines: number;
   readonly more?: number;
 }): ReactNode {
+  const { moreLines } = useCopy();
   return (
     <ul className="lb-list">
       {rows.map(({ id, text }) => (
@@ -44,6 +45,7 @@ export function TextList({
   readonly more?: number;
   readonly whole?: boolean;
 }): ReactNode {
+  const { unfoldText } = useCopy();
   const rows = rowsOf(items);
   const lines = whole ? 0 : CUT_LINES;
   const rest = rows.slice(SHOWN);

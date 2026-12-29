@@ -45,6 +45,8 @@ const windowSchema = windowKind.optional();
 const WINDOW_WIDTHS: ReadonlySet<number> = new Set([1440, 390]);
 const LOST_WIDTHS: ReadonlySet<number> = new Set([1440, 1264]);
 const LINKS = 40;
+const LANGUAGES = ["ja", "en"] as const;
+const UNHEARD = { ja: "確認できません", en: "Can't check" };
 
 /** 見本の PR は押せない形なので、確かめの窓の回だけ、配る答えを押せる形に替える */
 const mergeableText = (body: string): string =>
@@ -209,7 +211,7 @@ setTimeout(() => {
   const loaded = page.clientWidth === Number(frameElement.width) && seen(".lb-head-title h3") && seen(".lb-nav-toggle") === narrow
     && seen(".lb-nav-link") === (!narrow || asked.has("nav"))
     && (asked.has("ended") ? closed : steer ? steered : done ? ended : kanban)
-    && (!asked.has("lost") || [...document.querySelectorAll(".lb-card .lb-chip")].some((e) => e.textContent.trim() === "確認できません"))
+    && (!asked.has("lost") || [...document.querySelectorAll(".lb-card .lb-chip")].some((e) => e.textContent.trim() === (document.documentElement.lang === "en" ? ${JSON.stringify(UNHEARD.en)} : ${JSON.stringify(UNHEARD.ja)})))
     && (!asked.has("ask") || seen(".lb-ask .lb-numbered > li"))
     && (!asked.has("modes") || seen(".lb-mode-list > li"))
     && (!asked.has("solve") || seen(".lb-solve .lb-spot"))
@@ -331,12 +333,33 @@ function feedBody(feed: string, path: string, window: Shot["window"]): string {
   return window === undefined ? body : (EDITS[window]?.(body) ?? body);
 }
 
-/** 追加の指定の画面だけ、送る欄の出る頭にする */
-function headOf({ route, window }: Shot): string {
+/** 測る言語は、Chrome の言語によらず保存で決める。追加の指定の画面だけ、送る欄の出る頭にする */
+function headOf({ route, window }: Shot, language: (typeof LANGUAGES)[number]): string {
+  const kept = `<script>localStorage.setItem("loop-board-language", "${language}")</script>`;
   if (!route.includes("view=steer")) {
-    return "<head>";
+    return `<head>${kept}`;
   }
-  return window === "talk" ? ANSWER_META + keptTalk(route) : ANSWER_META;
+  return (window === "talk" ? ANSWER_META + keptTalk(route) : ANSWER_META) + kept;
+}
+
+/** 1つの言語で全部の画面を順に測り、収まらなかった画面を返す */
+async function failuresOf(
+  chrome: string,
+  port: number,
+  language: (typeof LANGUAGES)[number],
+  shots: readonly { readonly width: number; readonly shot: Shot }[],
+): Promise<readonly string[]> {
+  const failures: string[] = [];
+  for (const { width, shot } of shots) {
+    const verdict = judge(await measure(chrome, port, width, shot));
+    if (verdict !== null) {
+      const opened = shot.window === undefined ? "" : `（窓 ${shot.window} を開く）`;
+      failures.push(
+        `${language} 幅 ${String(width)} #${shot.route}${shot.nav ? "（一覧を開く）" : ""}${opened}: ${verdict}`,
+      );
+    }
+  }
+  return failures;
 }
 
 async function main(): Promise<number> {
@@ -349,6 +372,7 @@ async function main(): Promise<number> {
   const page = readFileSync("dist/index.html", "utf8").replace("</body>", `${MEASURE}</body>`);
   let opening: Shot["window"];
   let head = "<head>";
+  let language: (typeof LANGUAGES)[number] = "ja";
   const server = createServer((req, res) => {
     const { pathname: path, searchParams: query } = new URL(req.url ?? "/", "http://x");
     const send = (type: string, body: string | Buffer): void => {
@@ -363,7 +387,7 @@ async function main(): Promise<number> {
     } else if (path === "/frame") {
       const shot = askedShot(query);
       opening = shot.window;
-      head = headOf(shot);
+      head = headOf(shot, language);
       send("text/html", frameOf(Number(query.get("width")), shot));
     } else if (path === "/" || path === "/index.html") {
       send(
@@ -379,25 +403,22 @@ async function main(): Promise<number> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
-  const failures: string[] = [];
   const routes = routesOf(board);
   const shots = [
     ...WIDTHS.flatMap((width) => shotsOf(width, routes).map((shot) => ({ width, shot }))),
     ...progressShots(routes),
   ];
-  for (const { width, shot } of shots) {
-    const verdict = judge(await measure(chrome, port, width, shot));
-    if (verdict !== null) {
-      const opened = shot.window === undefined ? "" : `（窓 ${shot.window} を開く）`;
-      failures.push(`幅 ${String(width)} #${shot.route}${shot.nav ? "（一覧を開く）" : ""}${opened}: ${verdict}`);
-    }
+  const failures: string[] = [];
+  for (const one of LANGUAGES) {
+    language = one;
+    failures.push(...(await failuresOf(chrome, port, one, shots)));
   }
   server.close();
   if (failures.length > 0) {
     process.stderr.write(`名前の収まりの測定: ${String(failures.length)} 件\n${failures.join("\n")}\n`);
     return 1;
   }
-  process.stdout.write(`名前の収まりの測定: ${String(shots.length)} 通りで収まった\n`);
+  process.stdout.write(`名前の収まりの測定: ${String(shots.length * LANGUAGES.length)} 通りで収まった\n`);
   return 0;
 }
 

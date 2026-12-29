@@ -261,7 +261,7 @@ describe("カンバンの追加の指定と次の周へ回す要求", () => {
     expect(first?.count).toBe(2);
     expect(first?.cards[1]).toMatchObject({
       kind: "queued",
-      day: "12/22",
+      day: { year: 2026, month: 12, day: 22 },
       unread: false,
       queued: { loop: loop.key, name: "2026-12-22-board-1.md" },
       key: JSON.stringify(["cancel", loop.key, "2026-12-22-board-1.md"]),

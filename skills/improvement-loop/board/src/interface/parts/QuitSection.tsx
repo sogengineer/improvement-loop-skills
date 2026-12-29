@@ -2,7 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import type { ReactNode } from "react";
 import type { FreeText } from "@/contract/free-text";
 import type { SendStatus } from "@/domain/views/drawer.view";
-import { QUIT_WORDS, UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { ConfirmDialog } from "@/interface/parts/ConfirmDialog";
 import { Prose } from "@/interface/parts/Prose";
 import { SendNote } from "@/interface/parts/SendNote";
@@ -23,6 +23,7 @@ export function QuitSection({
   readonly onConfirm: (open: boolean) => void;
   readonly onAbandon: () => void;
 }): ReactNode {
+  const { QUIT_WORDS, UI } = useCopy();
   if (quit === "none") {
     return null;
   }

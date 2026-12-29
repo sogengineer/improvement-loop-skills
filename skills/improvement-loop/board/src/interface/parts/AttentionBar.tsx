@@ -2,7 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import type { ReactNode } from "react";
 import type { AttentionView } from "@/domain/views/attention.view";
 import type { SendStatus } from "@/domain/views/drawer.view";
-import { attentionText, loopTitleText, UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 import { SendNote } from "@/interface/parts/SendNote";
 
@@ -10,6 +10,7 @@ import { SendNote } from "@/interface/parts/SendNote";
 export type Resume = { readonly status: SendStatus; readonly loop: string | null; readonly onResume: () => void };
 
 function ResumePart({ resume, primary }: { readonly resume: Resume; readonly primary: boolean }): ReactNode {
+  const { UI } = useCopy();
   const sending = resume.status.busy !== null;
   return (
     <div className="lb-attention-resume">
@@ -39,6 +40,7 @@ export function AttentionBar({
   readonly status: SendStatus | null;
   readonly onResume: (loop: string) => void;
 }): ReactNode {
+  const { attentionText, loopTitleText, UI } = useCopy();
   const { count, first, resume } = view;
   return (
     <section className="lb-attention" aria-label={UI.turns}>

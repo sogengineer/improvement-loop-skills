@@ -47,6 +47,7 @@ export function readySession(board: Board | null, given: Given = {}): BoardSessi
       lastOkAt: given.lastOkAt === undefined ? NOW : given.lastOkAt,
     }),
     start: () => () => undefined,
+    chooseLanguage: () => undefined,
     askAlerts: () => given.onAsk?.(),
     go: () => undefined,
     read: () => undefined,

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { SteerView } from "@/domain/views/steer.view";
-import { STEER } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { SteerForm, type SteerMoves } from "@/interface/parts/SteerForm";
 import { SteerNow, SteerNowFold } from "@/interface/parts/SteerNow";
 import { SteerTarget } from "@/interface/parts/SteerTarget";
@@ -20,6 +20,7 @@ export function SteerScreen({
   readonly answering: boolean;
   readonly moves: SteerScreenMoves;
 }): ReactNode {
+  const { STEER } = useCopy();
   if (!answering) {
     return <p className="lb-steer-closed">{STEER.browseOnly}</p>;
   }

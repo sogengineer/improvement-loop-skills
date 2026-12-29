@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import type { FreeText } from "@/contract/free-text";
 import type { SolveView, Spot } from "@/domain/views/solve.view";
-import { repoPrText, restDocumentsText, restFilesText, SOLVE, theirSideText } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 
 /** 片側の題。分からない側は「—」にし、左右の高さと意味を崩さない */
 function Side({ label, titles }: { readonly label: string; readonly titles: readonly FreeText[] }): ReactNode {
+  const { SOLVE } = useCopy();
   return (
     <div className="lb-spot-side">
       <span className="lb-spot-label">{label}</span>
@@ -21,6 +22,7 @@ function Side({ label, titles }: { readonly label: string; readonly titles: read
 }
 
 function Card({ spot, base }: { readonly spot: Spot; readonly base: string }): ReactNode {
+  const { SOLVE, theirSideText } = useCopy();
   return (
     <li className="lb-spot">
       <h3>{spot.name}</h3>
@@ -34,6 +36,7 @@ function Card({ spot, base }: { readonly spot: Spot; readonly base: string }): R
 
 /** ぶつかった所のカード。調べている間と調べられないときは1文だけにする */
 export function ConflictSpots({ spots, base }: Pick<SolveView, "spots" | "base">): ReactNode {
+  const { repoPrText, restDocumentsText, restFilesText, SOLVE } = useCopy();
   if (spots.load !== "ok") {
     return <p role="status">{spots.load === "reading" ? SOLVE.reading : SOLVE.unread}</p>;
   }

@@ -10,6 +10,7 @@ import {
   fakeAnswerSink,
   fakeChangeSink,
   fakeClock,
+  fakeLanguage,
   fakeLocation,
   fakeNotifier,
   fakePrefs,
@@ -170,6 +171,7 @@ describe("送る手順", () => {
       changes: fakeChangeSink(),
       steers,
       talks: fakeTalkSink(),
+      language: fakeLanguage(),
     });
     const actions: ScreenAction[] = [];
     const dispatch = (action: ScreenAction): void => {
