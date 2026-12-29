@@ -9,6 +9,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -74,7 +75,7 @@ func TestStatusCountsTheWholeLoopOnceWhenItAwaitsAResume(t *testing.T) {
 		{"寄せた行の後のエスカレーション", true, []domain.Entry{stall, domain.NewEscalatedEntry(whole, domain.UnreadableLines, "", 1)}, "エスカレーション restart_burst"},
 		{"追うのをやめて終わった", false, []domain.Entry{domain.NewEscalatedEntry(whole, domain.RunTimeLimit, "", 0).WithNote(engine.FollowEndNote)}, ""},
 	} {
-		view := statusOf(append([]domain.Entry{domain.NewLoopStartedEntry(1, "go-2", "digest", 1)}, c.entries...), "", c.held)
+		view := statusOf(append([]domain.Entry{domain.NewLoopStartedEntry(1, "go-2", "digest", 1)}, c.entries...), "", c.held, message.Japanese)
 		if c.text == "" && len(view.YourTurn) != 0 || c.text != "" && (len(view.YourTurn) != 1 || view.YourTurn[0] != engine.YourTurn{Text: c.text}) {
 			t.Errorf("%s: %+v（%q のはず）", c.name, view.YourTurn, c.text)
 		}

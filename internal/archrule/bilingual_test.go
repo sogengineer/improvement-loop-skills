@@ -16,6 +16,9 @@ import (
 const bilingualPackage = "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 var bilingualPlaces = []string{
+	"internal/engine/interface/enginecli/",
+	"internal/engine/application/engine/turn.go",
+	"internal/engine/application/engine/figures.go",
 	"internal/engine/infrastructure/settings/",
 	"internal/engine/infrastructure/agentsettings/",
 	"internal/engine/infrastructure/guard/",
