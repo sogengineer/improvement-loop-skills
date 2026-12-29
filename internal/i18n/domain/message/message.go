@@ -50,15 +50,15 @@ func (t Text) In(l Language) string {
 // WHY: Error() の字をそのまま記録する呼び手に選んだ言語の字を渡す。errors.Is は元の誤りに届く
 type localized struct {
 	error
-	text string
+	language Language
 }
 
-func (l localized) Error() string { return l.text }
+func (l localized) Error() string { return FromError(l.error).In(l.language) }
 
 func (l localized) Unwrap() error { return l.error }
 
 func Localize(err error, language Language) error {
-	return localized{error: err, text: FromError(err).In(language)}
+	return localized{error: err, language: language}
 }
 
 type pair struct {
