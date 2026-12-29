@@ -8,11 +8,11 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"syscall"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
@@ -24,13 +24,14 @@ const (
 
 //declscope:shared
 type child struct {
-	pid     int
-	started string
-	token   int64
-	signal  *os.File
-	output  string
-	report  string
-	end     *application.ChildEnd
+	pid      int
+	started  string
+	token    int64
+	signal   *os.File
+	output   string
+	report   string
+	end      *application.ChildEnd
+	language message.Language
 }
 
 func (c *child) Token() int64 {
@@ -47,7 +48,7 @@ func (c *child) Release() error {
 		err = cerr
 	}
 	if err != nil {
-		return fmt.Errorf("子に合図を送れない: %w", err)
+		return message.Errorf("子に合図を送れない: %w", "Cannot signal the child process: %w", err)
 	}
 	return nil
 }
@@ -59,7 +60,7 @@ func (c *child) Ended() (application.ChildEnd, bool) {
 	if !c.reap() {
 		return application.ChildEnd{}, false
 	}
-	end := application.ChildEnd{ReplyWritten: childWritten(c.report), Usage: childUsage(c.output), Tail: childTail(c.output)}
+	end := application.ChildEnd{ReplyWritten: childWritten(c.report), Usage: childUsage(c.output, c.language), Tail: childTail(c.output)}
 	c.end = &end
 	return end, true
 }
@@ -88,10 +89,10 @@ func childWritten(path string) bool {
 }
 
 // WHY: assistant の行は同じ message.id が重なるので、行ごとに足すとトークンを多く数える
-func childUsage(path string) domain.Usage {
+func childUsage(path string, l message.Language) domain.Usage {
 	f, err := os.Open(path)
 	if err != nil {
-		return domain.NewMissingUsage("子の出力を読めない")
+		return domain.NewMissingUsage(message.New("子の出力を読めない", "Cannot read the child process output").In(l))
 	}
 	defer func() {
 		_ = f.Close() // WHY: 読むだけのファイル。閉じる誤りで失う物は無い

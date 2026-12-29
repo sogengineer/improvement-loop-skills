@@ -3,14 +3,13 @@
 package runnercli
 
 import (
-	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
@@ -27,14 +26,16 @@ const (
 	resumeLook   = 200 * time.Millisecond
 )
 
-var errResumeFinished = errors.New("終わったループは再開しない（新しい reports-dir で始める）")
+var errResumeFinished = message.Errorf("終わったループは再開しない（新しい reports-dir で始める）",
+	"A finished loop is not resumed (start with a new reports-dir)")
 
 //declscope:shared
 func resume(l loop, sleep func(time.Duration) error, start func() error, stderr io.Writer) int {
 	held := func() bool { return oslock.Held(oslock.RunnerLock(filepath.Dir(l.dir))) }
+	spoken := l.engine.Language
 	needed, err := resumeMark(l, held())
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, spoken, err)
 	}
 	if !needed {
 		return exitOK
@@ -42,14 +43,14 @@ func resume(l loop, sleep func(time.Duration) error, start func() error, stderr 
 	// WHY: ちょうど終わりかけのランナーは再開の行を読まないので、ロックが外れるかを見直す
 	if held() {
 		if err := sleep(resumeSettle); err != nil {
-			return fail(stderr, err)
+			return fail(stderr, spoken, err)
 		}
 	}
 	if held() {
 		return exitOK
 	}
 	if err := start(); err != nil {
-		say(stderr, err.Error())
+		say(stderr, message.FromError(err).In(spoken))
 		return ExitResumeNotStarted
 	}
 	for waited := time.Duration(0); waited < resumeLimit; waited += resumeLook {
@@ -57,10 +58,11 @@ func resume(l loop, sleep func(time.Duration) error, start func() error, stderr 
 			return exitOK
 		}
 		if err := sleep(resumeLook); err != nil {
-			return fail(stderr, err)
+			return fail(stderr, spoken, err)
 		}
 	}
-	say(stderr, fmt.Sprintf("ランナーが %s のうちに起きない。%s の下のログを見る", resumeLimit, l.dir))
+	say(stderr, message.New("ランナーが %s のうちに起きない。%s の下のログを見る",
+		"The runner did not start within %s. See the logs under %s", resumeLimit, l.dir).In(spoken))
 	return ExitResumeNotStarted
 }
 
@@ -85,7 +87,7 @@ func resumeMark(l loop, held bool) (bool, error) {
 func resumeStart(o options, l loop, detach func(exe string, args []string, outPath string) error) error {
 	config, err := filepath.Abs(o.config)
 	if err != nil {
-		return fmt.Errorf("%s の場所を引けない: %w", o.config, err)
+		return message.Errorf("%s の場所を引けない: %w", "Cannot resolve the path of %s: %w", o.config, err)
 	}
 	svc, err := serviceLaunchd()
 	if err != nil {
@@ -96,7 +98,7 @@ func resumeStart(o options, l loop, detach func(exe string, args []string, outPa
 	}
 	self, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("自分の実行ファイルの場所を引けない: %w", err)
+		return message.Errorf("自分の実行ファイルの場所を引けない: %w", "Cannot locate this executable: %w", err)
 	}
 	args := append([]string{"runner", "--config", config}, resumeLimits(launch.Kept(filepath.Dir(l.dir)))...)
 	return detach(self, args, filepath.Join(l.dir, "runner.out"))

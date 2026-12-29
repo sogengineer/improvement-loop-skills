@@ -16,6 +16,8 @@ import (
 const bilingualPackage = "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 var bilingualPlaces = []string{
+	"internal/runner/",
+	"cmd/loopctl/runner.go",
 	"internal/engine/interface/enginecli/",
 	"internal/engine/application/engine/turn.go",
 	"internal/engine/application/engine/figures.go",
@@ -38,6 +40,12 @@ var bilingualPlaces = []string{
 
 // WHY: 決まりのファイルの節は読むフックとエージェントが日本語の字で探し、言語の名はどちらの文でもその言語で書く
 var bilingualFixed = map[string][]string{
+	// WHY: 理由の文の末尾から日本語の句点を落とすための字で、人に出す文ではない
+	"internal/runner/application/runner.go": {"。"},
+
+	// WHY: 点検の空打ちが書く字とコミットの文は、フックに判定させる入力なので、言語で変えると判定が変わる
+	"internal/runner/infrastructure/preflight/preflight.go": {"事前点検の空打ち\n", "事前点検の空打ち"},
+
 	// WHY: YAML のキーは設定の字で引き、2つの文は実行の依頼文に入るので、言葉を替えると依頼文が変わる
 	"internal/engine/infrastructure/settings/project.go": {"軸", "問い", "観点", "分野", "見るもの", "名前", "取り方", "載せてよいもの",
 		"%s（見るもの: %s。取り方: %s。載せてよいもの: %s）", "直近 %d 本の PR のうち %d 本まで。%d 本未満なら、その周のテーマの1つをリファクタリングにする"},

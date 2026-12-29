@@ -4,12 +4,12 @@ package application
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -20,10 +20,15 @@ func RunnerLoopFinished(entries []domain.Entry) bool {
 	return engine.Finished(entries)
 }
 
+// WHY: ランナーの interface はエンジンを参照できない（層の検査）
+func RunnerNote(note string, l message.Language) string {
+	return engine.NoteIn(note, l)
+}
+
 func (r *Runner) engineRound(ctx context.Context, rec domain.Record) (RunnerStop, error) {
 	entries, err := r.ports.Record.Entries()
 	if err != nil {
-		return RunnerKeepGoing, fmt.Errorf("ランナーの記録を読めない: %w", err)
+		return RunnerKeepGoing, message.Errorf("ランナーの記録を読めない: %w", "The runner cannot read the record: %w", err)
 	}
 	follow := r.ports.Engine.Follow(ctx, entries, r.ports.Clock.Now())
 	for _, note := range follow.Notes {
@@ -35,18 +40,19 @@ func (r *Runner) engineRound(ctx context.Context, rec domain.Record) (RunnerStop
 		}
 	}
 	if follow.Over && !runnerAnyOpen(rec) {
-		r.ports.Log.Line("どの周も閉じ、追う PR も無いので、ランナーを終える（OS は起こし直さない）")
+		r.say(message.New("どの周も閉じ、追う PR も無いので、ランナーを終える（OS は起こし直さない）",
+			"Every round is closed and there is no PR to follow, so the runner exits (the OS will not restart it)"))
 		return RunnerFinished, nil
 	}
 	if len(follow.Entries) > 0 {
 		if entries, err = r.ports.Record.Entries(); err != nil {
-			return RunnerKeepGoing, fmt.Errorf("ランナーの記録を読めない: %w", err)
+			return RunnerKeepGoing, message.Errorf("ランナーの記録を読めない: %w", "The runner cannot read the record: %w", err)
 		}
 	}
 	tickets, err := r.ports.Engine.Tickets(entries, r.ports.Clock.Now())
 	if err != nil {
-		r.ports.Log.Line("エンジンの券を作れない。次の回りで作り直す: " + err.Error())
-		r.down(r.ports.Clock.Now(), "券を作れない: "+err.Error())
+		r.say(message.New("エンジンの券を作れない。次の回りで作り直す: %v", "The engine cannot create tickets. It tries again next cycle: %v", err))
+		r.down(r.ports.Clock.Now(), message.New("券を作れない: %v", "cannot create tickets: %v", err).In(r.ports.Language))
 		return RunnerKeepGoing, r.silence(rec)
 	}
 	r.downSince = 0
@@ -107,7 +113,7 @@ func (r *Runner) engineTake(rec domain.Record, lane domain.Lane, t engine.Ticket
 	}
 	slot, free, err := r.ports.Slot(t.Run)
 	if err == nil && !free && !r.waiting[lane.Name()] {
-		r.ports.Log.Line(fmt.Sprintf("空き待ち: %s %s", lane.Name(), t.Run.Step()))
+		r.say(message.New("空き待ち: %s %s", "Waiting for a free slot: %s %s", lane.Name(), t.Run.Step()))
 	}
 	if r.waiting[lane.Name()] = !free; !free {
 		return rec, err
@@ -120,7 +126,9 @@ func (r *Runner) engineTake(rec domain.Record, lane domain.Lane, t engine.Ticket
 func (r *Runner) engineIssue(rec domain.Record, lane domain.Lane, t engine.Ticket, slot io.Closer) (domain.Record, error) {
 	now, token := r.ports.Clock.Now(), lane.Token()+1
 	if stay, err := r.ports.Occupancy.Occupants(t.Dirs); err != nil || len(stay) > 0 {
-		r.ports.Log.Line(fmt.Sprintf("起こす前の worktree に居残りがある・確かめられない: %s %s %v", lane.Name(), strings.Join(stay, "、"), err))
+		r.say(message.New("起こす前の worktree に居残りがある・確かめられない: %s %s %v",
+			"Before launching, processes are left in the worktree or it cannot be checked: %s %s %v",
+			lane.Name(), strings.Join(stay, message.New("、", ", ").In(r.ports.Language)), err))
 		return r.appendKeep(rec, domain.NewEscalatedEntry(runnerLane(lane, now), domain.Occupied, lane.LastEnd(), 0))
 	}
 	stamp := domain.NewStamp(now, t.Round, lane.Name(), token)
@@ -129,18 +137,18 @@ func (r *Runner) engineIssue(rec domain.Record, lane domain.Lane, t engine.Ticke
 	if err != nil {
 		return runnerKeep(rec, next, err)
 	}
-	failed := func(why string, err error) (domain.Record, error) {
-		r.ports.Log.Line(fmt.Sprintf("%s: %s 番号 %d（%v）", why, lane.Name(), token, err))
-		ended := domain.NewReapedEntry(stamp, t.Run, domain.NoReply, false).WithSeat(t.Model, t.Seat).WithUsage(domain.NewMissingUsage(why))
+	failed := func(why message.Text, err error) (domain.Record, error) {
+		r.say(message.New("%s: %s 番号 %d（%v）", "%s: %s fencing token %d (%v)", why, lane.Name(), token, err))
+		ended := domain.NewReapedEntry(stamp, t.Run, domain.NoReply, false).WithSeat(t.Model, t.Seat).WithUsage(domain.NewMissingUsage(why.In(r.ports.Language)))
 		return r.appendKeep(next, ended)
 	}
 	order, resultPath, err := r.ports.Engine.Order(t, token, lease)
 	if err != nil {
-		return failed("包みの入力を書けなかった", err)
+		return failed(message.New("包みの入力を書けなかった", "Could not write the step input"), err)
 	}
 	child, err := r.ports.Processes.StartHeld(LaunchSpec{Lane: lane.Name(), Cwd: t.Cwd, Token: token, Answer: lane.Answer(), Order: order, Result: resultPath, Slot: slot})
 	if err != nil {
-		return failed("起こせなかった", err)
+		return failed(message.New("起こせなかった", "Could not launch"), err)
 	}
 	r.mine[lane.Name()], r.results[lane.Name()] = child, resultPath
 	spawned, err := r.append(domain.NewSpawnedEntry(stamp, child.Group()))
@@ -149,9 +157,10 @@ func (r *Runner) engineIssue(rec domain.Record, lane domain.Lane, t engine.Ticke
 		return runnerKeep(next, spawned, err)
 	}
 	if err := child.Release(); err != nil {
-		r.ports.Log.Line(fmt.Sprintf("子に合図を送れなかった。リースが切れたら止める: %s（%v）", lane.Name(), err))
+		r.say(message.New("子に合図を送れなかった。リースが切れたら止める: %s（%v）",
+			"Could not signal the child process. It is stopped when the lease expires: %s (%v)", lane.Name(), err))
 	}
-	r.ports.Log.Line(fmt.Sprintf("起こした: %s %s 番号 %d", lane.Name(), t.Run.Step(), token))
+	r.say(message.New("起こした: %s %s 番号 %d", "Launched: %s %s fencing token %d", lane.Name(), t.Run.Step(), token))
 	return spawned, nil
 }
 
@@ -159,14 +168,16 @@ func (r *Runner) engineIssue(rec domain.Record, lane domain.Lane, t engine.Ticke
 func (r *Runner) engineFinish(ctx context.Context, rec domain.Record, lane domain.Lane, tail string) (domain.Record, error) {
 	entries, err := r.ports.Record.Entries()
 	if err != nil {
-		return rec, fmt.Errorf("ランナーの記録を読めない: %w", err)
+		return rec, message.Errorf("ランナーの記録を読めない: %w", "The runner cannot read the record: %w", err)
 	}
 	made, err := r.ports.Engine.Record(ctx, entries, lane.Name(), lane.Token(), r.results[lane.Name()])
 	if err != nil {
-		r.ports.Log.Line(fmt.Sprintf("包みの結果を記録できない。返答の無い終わりで閉じる: %s（%v）", lane.Name(), err))
+		r.say(message.New("包みの結果を記録できない。返答の無い終わりで閉じる: %s（%v）",
+			"Cannot record the step result. Closing it as ended without a reply: %s (%v)", lane.Name(), err))
 		stamp := domain.NewStamp(r.ports.Clock.Now(), lane.Round(), lane.Name(), lane.Token())
 		made = []domain.Entry{domain.NewReapedEntry(stamp, lane.Run(), domain.NoReply, false).WithSeat(lane.Model(), "").
-			WithUsage(domain.NewMissingUsage("結果のファイルが無い")).WithNote(strings.TrimSpace(tail + "\n" + err.Error()))}
+			WithUsage(domain.NewMissingUsage(message.New("結果のファイルが無い", "No result file").In(r.ports.Language))).
+			WithNote(strings.TrimSpace(tail + "\n" + message.FromError(err).In(r.ports.Language)))}
 	}
 	defer r.forget(lane)
 	for _, e := range made {
@@ -185,8 +196,10 @@ func (r *Runner) notify(e domain.Entry) {
 		return
 	}
 	if t, ok := engine.YourTurnOf(e); ok {
+		t.Text = engine.TurnText(e, r.ports.Language)
 		if err := r.ports.Notice.Notify(t); err != nil {
-			r.ports.Log.Line(fmt.Sprintf("人への通知を出せなかった（記録にはある。loopctl status で見る）: レーン %q（%v）", t.Lane, err))
+			r.say(message.New("人への通知を出せなかった（記録にはある。loopctl status で見る）: レーン %q（%v）",
+				"Could not send the notification (it is in the record; see loopctl status): lane %q (%v)", t.Lane, err))
 		}
 	}
 }

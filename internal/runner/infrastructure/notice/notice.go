@@ -9,29 +9,33 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
 
 type command struct {
-	words []string
-	loop  string
+	words    []string
+	loop     string
+	language message.Language
 }
 
 // WHY: 前からの通知の設定が {title}・{message}・{url} を使うので、置き換えをやめると字のまま渡る
-func New(words []string, loop string) application.NoticePort {
-	return command{words: words, loop: loop}
+func New(words []string, loop string, l message.Language) application.NoticePort {
+	return command{words: words, loop: loop, language: l}
 }
 
 func (c command) Notify(t application.Turn) error {
 	if len(c.words) == 0 {
 		return nil
 	}
-	kind, label := "escalation", "エスカレーション"
+	kind, label := "escalation", message.New("エスカレーション", "escalation")
 	if t.Question {
-		kind, label = "question", "問い"
+		kind, label = "question", message.New("問い", "question")
 	}
-	fill := strings.NewReplacer("{title}", "改善ループ", "{message}", "あなたの対応待ち（"+label+"）・"+c.loop, "{url}", "")
+	title := message.New("改善ループ", "Improvement loop").In(c.language)
+	body := message.New("あなたの対応待ち（%s）・%s", "Your turn (%s): %s", label, c.loop).In(c.language)
+	fill := strings.NewReplacer("{title}", title, "{message}", body, "{url}", "")
 	argv := make([]string, len(c.words))
 	for i, w := range c.words {
 		argv[i] = fill.Replace(w)

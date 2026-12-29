@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	record "github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/domain"
 )
@@ -68,7 +69,7 @@ func TestDeniedOperationsJoinThePreflightList(t *testing.T) {
 	ops := domain.PreflightOperations(rec.DeniedOperations())
 	labels := make([]string, 0, len(ops))
 	for _, op := range ops {
-		labels = append(labels, op.Label())
+		labels = append(labels, op.Label().In(message.Japanese))
 	}
 	joined := strings.Join(labels, "、")
 	for _, want := range []string{"worktree への書き込み", "コミット", "作業ブランチへの push", "GitHub の認証", "読むだけのコマンド git status", "前に断られた操作 " + denialText} {
@@ -80,7 +81,7 @@ func TestDeniedOperationsJoinThePreflightList(t *testing.T) {
 	if len(kept.DeniedOperations()) != 2 {
 		t.Fatal("事前点検でないエスカレーションの再開で、断られた操作の一覧が消えた")
 	}
-	note := domain.PreflightNote([]domain.PreflightFailure{domain.NewPreflightFailure(domain.NewPreflightDenied(denialText), "permissions.deny に当たる")})
+	note := domain.PreflightNote([]domain.PreflightFailure{domain.NewPreflightFailure(domain.NewPreflightDenied(denialText), "permissions.deny に当たる")}).In(message.Japanese)
 	cleared := denialApply(t, rec, record.NewEscalatedEntry(denialLoop(), record.PreflightDenied, "", 0).WithNote(note))
 	if cleared.StallNote() != note || !strings.Contains(note, "トークンは使っていません") {
 		t.Fatalf("1枚の文が記録に残らない: %q", cleared.StallNote())

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -45,7 +46,7 @@ func TestServiceArgsKeepTheLimits(t *testing.T) {
 }
 
 func TestUsageTellsTheCurrentLimits(t *testing.T) {
-	text := usage()
+	text := usage().In(message.Japanese)
 	for _, want := range []string{"--restart-window 1h0m0s", "--restart-limit 3", "--escalation-limit 3", "--theme-tries 100", "--lease-implement 1h30m0s",
 		"--lease-drive 1h0m0s", "--lease-other 20m0s", "--reschedule-time 6h0m0s"} {
 		if !strings.Contains(text, want) {

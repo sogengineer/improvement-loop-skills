@@ -3,11 +3,11 @@ package application
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/application/record"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	runnerdomain "github.com/sogengineer/improvement-loop-skills/internal/runner/domain"
@@ -26,6 +26,11 @@ type RunnerPorts struct {
 	Preflight PreflightPort
 	Notice    NoticePort
 	Slot      func(run domain.Run) (slot io.Closer, free bool, err error)
+	Language  message.Language
+}
+
+func (r *Runner) say(text message.Text) {
+	r.ports.Log.Line(text.In(r.ports.Language))
 }
 
 type RunnerStop string
@@ -74,7 +79,8 @@ func (r *Runner) Start(_ context.Context, resumed bool) error {
 		return err
 	}
 	if rec.Stall() == "" && rec.RestartBurst(now, r.limits.Restarts()) {
-		r.ports.Log.Line("ランナーの起こし直しが窓の中で上限を超えた。起こし直しをやめ、人の再開を待つ")
+		r.say(message.New("ランナーの起こし直しが窓の中で上限を超えた。起こし直しをやめ、人の再開を待つ",
+			"The runner restarted more often than the limit within the window. It stops restarting and waits for a person to resume"))
 		if _, err := r.appendKeep(rec, domain.NewEscalatedEntry(runnerLoop(now), domain.RestartBurst, "", 0)); err != nil {
 			return err
 		}
@@ -97,7 +103,7 @@ func (r *Runner) Rounds(ctx context.Context) (RunnerStop, error) {
 func (r *Runner) Round(ctx context.Context) (RunnerStop, error) {
 	rec, err := r.ports.Record.Load()
 	if err != nil {
-		return RunnerKeepGoing, fmt.Errorf("ランナーの記録を読めない: %w", err)
+		return RunnerKeepGoing, message.Errorf("ランナーの記録を読めない: %w", "The runner cannot read the record: %w", err)
 	}
 	if rec.BootStall() {
 		r.quiet = true
@@ -117,7 +123,8 @@ func (r *Runner) Round(ctx context.Context) (RunnerStop, error) {
 	case rec.Halted() && !runnerAnyOpen(rec):
 		return RunnerHalted, nil
 	case draining && !runnerAnyOpen(rec):
-		r.ports.Log.Line("実行ファイルが置き換わった。開いている番号が無いので終わり、新しい実行ファイルで起こし直してもらう")
+		r.say(message.New("実行ファイルが置き換わった。開いている番号が無いので終わり、新しい実行ファイルで起こし直してもらう",
+			"The executable was replaced. No fencing token is open, so the runner exits to be restarted with the new executable"))
 		return RunnerDrained, nil
 	case rec.Halted() || draining:
 		return RunnerKeepGoing, nil
@@ -139,8 +146,10 @@ func (r *Runner) silence(rec domain.Record) error {
 	if since == 0 || rec.Stall() != "" || rec.Halted() || now.Since(since) < r.limits.EngineSilence() {
 		return nil
 	}
-	note := fmt.Sprintf("エンジン（loopctl）の%s。%d 分のあいだ続いたので、新しく起こさずに知らせます。エンジンの設定と記録を確かめてから、ループを再開してください。",
-		strings.TrimSuffix(why, "。"), now.Since(since)/domain.Minute)
+	note := message.New("エンジン（loopctl）の%s。%d 分のあいだ続いたので、新しく起こさずに知らせます。エンジンの設定と記録を確かめてから、ループを再開してください。",
+		"Engine (loopctl): %s. This went on for %d minutes, so nothing new is launched and you are told instead. "+
+			"Check the engine settings and the record, then resume the loop.",
+		strings.TrimSuffix(why, "。"), now.Since(since)/domain.Minute).In(r.ports.Language)
 	r.ports.Log.Line(note)
 	_, err := r.appendKeep(rec, domain.NewEscalatedEntry(runnerLoop(now), domain.RunTimeLimit, "", 0).WithNote(note))
 	return err
@@ -168,23 +177,26 @@ func (r *Runner) preflight(ctx context.Context, rec domain.Record) (domain.Recor
 	ops := runnerdomain.PreflightOperations(rec.DeniedOperations())
 	var failures []runnerdomain.PreflightFailure
 	guards := runnerdomain.NewPreflightOperation(runnerdomain.PreflightGuards)
-	labels := make([]string, 0, len(ops)+1)
+	labels := make([]message.Text, 0, len(ops)+1)
 	labels = append(labels, guards.Label())
+	failed := func(op runnerdomain.PreflightOperation, err error) {
+		failures = append(failures, runnerdomain.NewPreflightFailure(op, message.FromError(err).In(r.ports.Language)))
+	}
 	if err := r.ports.Engine.InstallGuards(ctx); err != nil {
-		failures = append(failures, runnerdomain.NewPreflightFailure(guards, err.Error()))
+		failed(guards, err)
 	}
 	for _, op := range ops {
 		labels = append(labels, op.Label())
 		if err := r.ports.Preflight.Try(ctx, op); err != nil {
-			failures = append(failures, runnerdomain.NewPreflightFailure(op, err.Error()))
+			failed(op, err)
 		}
 	}
-	r.ports.Log.Line("事前点検で空打ちした: " + strings.Join(labels, "、"))
+	r.say(message.New("事前点検で空打ちした: %s", "Preflight check tried: %s", runnerdomain.PreflightList(labels)))
 	if len(failures) == 0 {
 		r.checked = true
 		return rec, nil
 	}
-	note := runnerdomain.PreflightNote(failures)
+	note := runnerdomain.PreflightNote(failures).In(r.ports.Language)
 	r.ports.Log.Line(note)
 	return r.appendKeep(rec, domain.NewEscalatedEntry(runnerLoop(r.ports.Clock.Now()), domain.PreflightDenied, "", 0).WithNote(note))
 }
@@ -196,7 +208,8 @@ func (r *Runner) burst(rec domain.Record) error {
 	if rec.Stall() != "" || !hit {
 		return nil
 	}
-	r.ports.Log.Line(fmt.Sprintf("同じ終了理由（%s）のエスカレーションが窓の中で上限を超えた。新しく起こさず、人の再開を待つ", reason))
+	r.say(message.New("同じ終了理由（%s）のエスカレーションが窓の中で上限を超えた。新しく起こさず、人の再開を待つ",
+		"Escalations with the same termination reason (%s) exceeded the limit within the window. Nothing new is launched until a person resumes", reason))
 	_, err := r.appendKeep(rec, domain.NewEscalatedEntry(runnerLoop(now), domain.RestartBurst, reason, 0))
 	return err
 }
@@ -206,7 +219,8 @@ func (r *Runner) noteStall(rec domain.Record) {
 	if stalled != r.stalled {
 		r.stalled = stalled
 		if r.stalled != "" {
-			r.ports.Log.Line("ループ全体のエスカレーション（" + r.stalled + "）。loopctl runner --resume で再開する")
+			r.say(message.New("ループ全体のエスカレーション（%s）。loopctl runner --resume で再開する",
+				"Loop-wide escalation (%s). Resume with loopctl runner --resume", r.stalled))
 		}
 	}
 }
@@ -230,12 +244,12 @@ func (r *Runner) watch(ctx context.Context, rec domain.Record, lane domain.Lane)
 }
 
 // WHY: モデルの無いトークンの行は読まれないので、モデル名が無ければ取れない訳にする
-func runnerUsage(lane domain.Lane, usage domain.Usage) domain.Usage {
+func runnerUsage(lane domain.Lane, usage domain.Usage, l message.Language) domain.Usage {
 	switch {
 	case usage.Missing() != "":
 		return usage
 	case lane.Model() == "":
-		return domain.NewMissingUsage("起こしたモデルの名が分からない")
+		return domain.NewMissingUsage(message.New("起こしたモデルの名が分からない", "The name of the launched model is unknown").In(l))
 	}
 	return usage
 }
@@ -256,16 +270,18 @@ func (r *Runner) reap(rec domain.Record, lane domain.Lane, reason domain.Reason)
 	if group.Pgid() != 0 {
 		_, unstopped = r.ports.Processes.StopGroup(group)
 	}
-	usage := domain.NewMissingUsage("子の出力を読む前に止めた")
+	usage := domain.NewMissingUsage(message.New("子の出力を読む前に止めた", "Stopped before the child process output was read").In(r.ports.Language))
 	if mine {
 		if end, ended := child.Ended(); ended {
-			usage = runnerUsage(lane, end.Usage)
+			usage = runnerUsage(lane, end.Usage, r.ports.Language)
 		}
 	}
 	stay, err := r.ports.Occupancy.Occupants(lane.Dirs())
 	occupied := unstopped != nil || err != nil || len(stay) > 0
 	if occupied {
-		r.ports.Log.Line(fmt.Sprintf("worktree に居残りがある・確かめられない・子の組が止まったか確かめられない: %s %s %v %v", lane.Name(), strings.Join(stay, "、"), err, unstopped))
+		r.say(message.New("worktree に居残りがある・確かめられない・子の組が止まったか確かめられない: %s %s %v %v",
+			"Processes are left in the worktree, or that or the stop of the child process group cannot be confirmed: %s %s %v %v",
+			lane.Name(), strings.Join(stay, message.New("、", ", ").In(r.ports.Language)), err, unstopped))
 	}
 	stamp := domain.NewStamp(r.ports.Clock.Now(), lane.Round(), lane.Name(), lane.Token())
 	next, err := r.append(domain.NewReapedEntry(stamp, lane.Run(), reason, occupied).WithSeat(lane.Model(), "").WithUsage(usage))
@@ -281,7 +297,7 @@ func (r *Runner) appendKeep(rec domain.Record, e domain.Entry) (domain.Record, e
 func (r *Runner) append(e domain.Entry) (domain.Record, error) {
 	next, err := r.ports.Record.Append(e)
 	if err != nil {
-		return next, fmt.Errorf("ランナーの記録に書けない（%s %s）: %w", e.Kind(), e.Lane(), err)
+		return next, message.Errorf("ランナーの記録に書けない（%s %s）: %w", "The runner cannot write to the record (%s %s): %w", e.Kind(), e.Lane(), err)
 	}
 	r.notify(e)
 	return next, nil

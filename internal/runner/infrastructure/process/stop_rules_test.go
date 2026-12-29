@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/infrastructure/clock"
 )
@@ -47,7 +48,7 @@ func TestStopGroupReportsAGroupItCannotConfirmGone(t *testing.T) {
 	}) {
 		t.Fatal("同じ組のプロセスが起きない")
 	}
-	port := NewProcesses(dir, "", nil, clock.NewClock())
+	port := NewProcesses(dir, "", nil, clock.NewClock(), message.Japanese)
 	stopped, err := port.StopGroup(domain.NewGroup(pgid, started))
 	if err == nil && (!stopped || syscall.Kill(member, 0) == nil) {
 		t.Fatalf("頭の居ない組が残るのに、確かめられないと返さない: 止めた %v・同じ組のプロセス %d が生きている %v", stopped, member, syscall.Kill(member, 0) == nil)

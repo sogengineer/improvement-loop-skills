@@ -4,7 +4,6 @@ package runnercli
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -16,6 +15,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/infrastructure/locale"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/application/record"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
@@ -37,20 +38,25 @@ const (
 
 const exitUsage = 2
 
-const usageHead = "使い方: loopctl runner --config <config.yaml> [--resume] [--poll <間>] [--lease <長さ>] [上限の設定]" +
-	"｜loopctl runner instruct --config <config.yaml> [--lane <レーン>] [--text <人の決定。retry の後の依頼文に載る>] <retry|abandon|halt>" +
-	"｜loopctl runner status --config <config.yaml>" +
-	"｜loopctl runner resume --config <config.yaml>" +
-	"｜loopctl runner service <plist|install|uninstall> --config <config.yaml> [--bin <loopctl>] [上限の設定]"
-
 // WHY: 上限の設定の一覧と既定の値は、登録した引数から作る。手で書くと、既定を変えたり引数を足したりしたときに使い方の文が古くなる
-func usage() string {
+func usage() message.Text {
 	flags := flag.NewFlagSet("runner", flag.ContinueOnError)
 	var f limitFlags
 	f.register(flags)
 	var parts []string
 	flags.VisitAll(func(fl *flag.Flag) { parts = append(parts, "--"+fl.Name+" "+fl.DefValue) })
-	return usageHead + "。上限の設定（既定の値。0 は数えない）: " + strings.Join(parts, " ")
+	return message.New("使い方: loopctl runner --config <config.yaml> [--resume] [--poll <間>] [--lease <長さ>] [上限の設定]"+
+		"｜loopctl runner instruct --config <config.yaml> [--lane <レーン>] [--text <人の決定。retry の後の依頼文に載る>] <retry|abandon|halt>"+
+		"｜loopctl runner status --config <config.yaml>"+
+		"｜loopctl runner resume --config <config.yaml>"+
+		"｜loopctl runner service <plist|install|uninstall> --config <config.yaml> [--bin <loopctl>] [上限の設定]"+
+		"。上限の設定（既定の値。0 は数えない）: %s",
+		"Usage: loopctl runner --config <config.yaml> [--resume] [--poll <interval>] [--lease <duration>] [limits]"+
+			" | loopctl runner instruct --config <config.yaml> [--lane <lane>] [--text <a person's decision, added to the prompt after retry>] <retry|abandon|halt>"+
+			" | loopctl runner status --config <config.yaml>"+
+			" | loopctl runner resume --config <config.yaml>"+
+			" | loopctl runner service <plist|install|uninstall> --config <config.yaml> [--bin <loopctl>] [limits]"+
+			". Limits (defaults; 0 means not counted): %s", strings.Join(parts, " "))
 }
 
 //declscope:shared
@@ -75,6 +81,7 @@ type GoEngine struct {
 	Notice     string
 	CheckSlots int
 	Baseline   bool
+	Language   message.Language
 }
 
 type EngineChoice func(config string) (GoEngine, bool, error)
@@ -82,14 +89,19 @@ type EngineChoice func(config string) (GoEngine, bool, error)
 func Main(args []string, stdout, stderr io.Writer, choose EngineChoice) int {
 	sub, opts, err := mainArgs(args)
 	if err != nil {
-		say(stderr, err.Error()+"\n"+usage())
+		machine := locale.Detect()
+		say(stderr, message.FromError(err).In(machine)+"\n"+usage().In(machine))
 		return exitUsage
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	l, err := open(opts, choose)
 	if err != nil {
-		return fail(stderr, err)
+		spoken := l.engine.Language
+		if spoken == "" {
+			spoken = locale.Detect()
+		}
+		return fail(stderr, spoken, err)
 	}
 	if sub == "service" {
 		return service(opts, l, stdout, stderr)
@@ -125,7 +137,7 @@ func mainArgs(args []string) (string, options, error) {
 	case sub == "service":
 		err = serviceAction(opts)
 	case len(opts.rest) > 0:
-		err = fmt.Errorf("loopctl runner に %s は無い", opts.rest[0])
+		err = message.Errorf("loopctl runner に %s は無い", "loopctl runner has no %s", opts.rest[0])
 	}
 	return sub, opts, err
 }
@@ -156,29 +168,29 @@ type limitFlags struct {
 func (f *limitFlags) register(flags *flag.FlagSet) {
 	density := domain.DefaultDensity()
 	window := time.Duration(density.Window()) * time.Millisecond
-	flags.DurationVar(&f.rescheduleTime, "reschedule-time", time.Duration(domain.RescheduleTimeLimit())*time.Millisecond, "1つのステップの再スケジュールの合計の時間")
-	flags.DurationVar(&f.themeRunTime, "theme-run-time", time.Duration(domain.ThemeRunTimeLimit())*time.Millisecond, "テーマの実行中の時間の合計（0 は数えない）")
-	flags.Int64Var(&f.themeTokens, "theme-tokens", domain.ThemeTokenLimit(), "テーマのトークンの合計（0 は数えない）")
-	flags.DurationVar(&f.restartWindow, "restart-window", window, "ランナー自身の起こし直しを数える窓")
-	flags.IntVar(&f.restartLimit, "restart-limit", density.Limit(), "窓の中の起こし直しの上限（0 は数えない）")
-	flags.DurationVar(&f.escalationWindow, "escalation-window", window, "同じ終了理由のエスカレーションを数える窓")
-	flags.IntVar(&f.escalationLimit, "escalation-limit", density.Limit(), "窓の中の同じ終了理由のエスカレーションの上限（0 は数えない）")
+	flags.DurationVar(&f.rescheduleTime, "reschedule-time", time.Duration(domain.RescheduleTimeLimit())*time.Millisecond, "")
+	flags.DurationVar(&f.themeRunTime, "theme-run-time", time.Duration(domain.ThemeRunTimeLimit())*time.Millisecond, "")
+	flags.Int64Var(&f.themeTokens, "theme-tokens", domain.ThemeTokenLimit(), "")
+	flags.DurationVar(&f.restartWindow, "restart-window", window, "")
+	flags.IntVar(&f.restartLimit, "restart-limit", density.Limit(), "")
+	flags.DurationVar(&f.escalationWindow, "escalation-window", window, "")
+	flags.IntVar(&f.escalationLimit, "escalation-limit", density.Limit(), "")
 	base := runnerdomain.TableLimits()
-	flags.IntVar(&f.themeTries, "theme-tries", base.ThemeTries(), "テーマの試行の合計の上限")
+	flags.IntVar(&f.themeTries, "theme-tries", base.ThemeTries(), "")
 	for _, l := range []struct {
 		to   *time.Duration
 		name string
 		step domain.StepID
-		what string
 	}{
-		{&f.leaseImplement, "lease-implement", domain.StepImplement, "実装（直しを含む）"},
-		{&f.leaseDrive, "lease-drive", domain.StepAccept, "受け入れ（動かして確かめる）"},
-		{&f.leaseOther, "lease-other", domain.StepDesign, "ほかのエージェント（取り込み・設計・レビュー・ふりかえり）"},
+		{&f.leaseImplement, "lease-implement", domain.StepImplement},
+		{&f.leaseDrive, "lease-drive", domain.StepAccept},
+		{&f.leaseOther, "lease-other", domain.StepDesign},
 	} {
-		flags.DurationVar(l.to, l.name, time.Duration(base.StepLease(l.step))*time.Millisecond, l.what+"のステップの1回の試行の時間の上限（--lease があればそちら）")
+		flags.DurationVar(l.to, l.name, time.Duration(base.StepLease(l.step))*time.Millisecond, "")
 	}
-	flags.Duration("lease-fix", 0, "使わない（直しはステップの表の実装の行で走り、--lease-implement が効く）。前に OS に登録した起動の引数を通すためだけに受ける")
-	flags.Duration("record-wait", 0, "使わない（エンジンは同じプロセスで、ロックの待ちが無い）。前に OS に登録した起動の引数を通すためだけに受ける")
+	// WHY: 前に OS に登録した起動の引数に残るので、受けないと起こし直しが引数の誤りで落ちる
+	flags.Duration("lease-fix", 0, "")
+	flags.Duration("record-wait", 0, "")
 }
 
 //declscope:shared
@@ -219,21 +231,22 @@ func parse(args []string) (options, error) {
 	var o options
 	flags := flag.NewFlagSet("runner", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	flags.StringVar(&o.config, "config", "", "config.yaml の絶対パス")
-	flags.String("engine", "", "使わない（エンジンは同じプロセスの Go のエンジン）。前に OS に登録した起動の引数を通すためだけに受ける")
-	flags.String("python", "", "使わない（Python のエンジンを起こさない）。前に OS に登録した起動の引数を通すためだけに受ける")
-	flags.BoolVar(&o.resume, "resume", false, "ループを止めた後に、人が起こし直す")
-	flags.StringVar(&o.lane, "lane", "", "指示を当てるレーン（retry・abandon）")
-	flags.StringVar(&o.text, "text", "", "指示に添える人の決定。記録に残し、retry の後の依頼文に必ず載せる")
-	flags.DurationVar(&o.poll, "poll", 0, "回りの間の待ち（通しの筋書きが短くする。既定は2秒）")
-	flags.DurationVar(&o.lease, "lease", 0, "1回の試行の時間の上限（通しの筋書きが短くする。既定はステップごとの値）")
-	flags.StringVar(&o.bin, "bin", "", "OS に登録する実行ファイル（既定は自分。版つきでない場所）")
+	flags.StringVar(&o.config, "config", "", "")
+	// WHY: 前に OS に登録した起動の引数に残るので、受けないと起こし直しが引数の誤りで落ちる
+	flags.String("engine", "", "")
+	flags.String("python", "", "")
+	flags.BoolVar(&o.resume, "resume", false, "")
+	flags.StringVar(&o.lane, "lane", "", "")
+	flags.StringVar(&o.text, "text", "", "")
+	flags.DurationVar(&o.poll, "poll", 0, "")
+	flags.DurationVar(&o.lease, "lease", 0, "")
+	flags.StringVar(&o.bin, "bin", "", "")
 	o.limits.register(flags)
 	if err := flags.Parse(args); err != nil {
-		return o, fmt.Errorf("引数を読めない: %w", err)
+		return o, message.Errorf("引数を読めない: %w", "Cannot read the arguments: %w", err)
 	}
 	if o.config == "" {
-		return o, errors.New("--config が要る")
+		return o, message.Errorf("--config が要る", "--config is required")
 	}
 	o.rest = flags.Args()
 	return o, nil
@@ -248,15 +261,15 @@ type loop struct {
 	engine GoEngine
 }
 
-var errNoLoop = errors.New("まだ始めていないループ。loopctl runner で始める")
+var errNoLoop = message.Errorf("まだ始めていないループ。loopctl runner で始める", "The loop has not started yet. Start it with loopctl runner")
 
 func open(o options, choose EngineChoice) (loop, error) {
 	g, ok, err := choose(o.config)
 	switch {
 	case err != nil:
-		return loop{}, fmt.Errorf("ループの設定を読めない: %w", err)
+		return loop{engine: g}, message.Errorf("ループの設定を読めない: %w", "Cannot read the loop config: %w", err)
 	case !ok:
-		return loop{}, errNoLoop
+		return loop{engine: g}, errNoLoop
 	}
 	l, err := openLoop(g.Loop, clock.NewClock())
 	l.engine = g
@@ -267,7 +280,7 @@ func open(o options, choose EngineChoice) (loop, error) {
 func openLoop(harness string, clk application.Clock) (loop, error) {
 	dir := filepath.Join(harness, "go-runner")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return loop{}, fmt.Errorf("ランナーのフォルダを作れない: %w", err)
+		return loop{}, message.Errorf("ランナーのフォルダを作れない: %w", "Cannot create the runner folder: %w", err)
 	}
 	path := filepath.Join(harness, "go-runner.jsonl")
 	return loop{dir: dir, path: path, record: recordfile.NewRecordFile(path, clk.Now, snapshot(dir)), clock: clk}, nil
@@ -276,32 +289,33 @@ func openLoop(harness string, clk application.Clock) (loop, error) {
 func instruct(o options, l loop, stderr io.Writer) int {
 	what, lane, err := instruction(o)
 	if err != nil {
-		say(stderr, err.Error())
+		say(stderr, message.FromError(err).In(l.engine.Language))
 		return exitUsage
 	}
 	rec, err := l.record.Load()
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, l.engine.Language, err)
 	}
 	if _, err := l.record.Append(domain.NewInstructionEntry(domain.NewStamp(l.clock.Now(), rec.Lane(lane).Round(), lane, 0), what).WithNote(o.text)); err != nil {
-		return fail(stderr, err)
+		return fail(stderr, l.engine.Language, err)
 	}
 	return exitOK
 }
 
 func instruction(o options) (domain.Instruction, string, error) {
 	if len(o.rest) != 1 {
-		return "", "", errors.New("指示を1つ書く")
+		return "", "", message.Errorf("指示を1つ書く", "Give one instruction")
 	}
 	what := domain.Instruction(o.rest[0])
 	if !slices.Contains(domain.Instructions(), what) {
-		return "", "", errors.New("指示は retry・abandon・halt の3つ（再開は loopctl runner --resume で起こし直す）")
+		return "", "", message.Errorf("指示は retry・abandon・halt の3つ（再開は loopctl runner --resume で起こし直す）",
+			"The instructions are retry, abandon and halt (to resume, restart with loopctl runner --resume)")
 	}
 	if what == domain.Halt {
 		return what, "", nil
 	}
 	if o.lane == "" {
-		return "", "", errors.New("retry・abandon には --lane が要る")
+		return "", "", message.Errorf("retry・abandon には --lane が要る", "retry and abandon need --lane")
 	}
 	return what, o.lane, nil
 }
@@ -321,7 +335,7 @@ func say(w io.Writer, text string) {
 }
 
 //declscope:shared
-func fail(w io.Writer, err error) int {
-	say(w, err.Error())
+func fail(w io.Writer, l message.Language, err error) int {
+	say(w, message.FromError(err).In(l))
 	return exitError
 }

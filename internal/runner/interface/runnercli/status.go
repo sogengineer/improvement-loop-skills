@@ -11,6 +11,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
+	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
 
 type statusLane struct {
@@ -49,11 +50,14 @@ type statusOutput struct {
 func status(l loop, stdout, stderr io.Writer) int {
 	rec, err := l.record.Load()
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, l.engine.Language, err)
 	}
-	out, err := json.MarshalIndent(statusOf(rec), "", "  ")
+	// WHY: status.json の写しは記録の字のままにするので、言葉を替えるのは端末に出すここだけ
+	view := statusOf(rec)
+	view.StallNote = application.RunnerNote(view.StallNote, l.engine.Language)
+	out, err := json.MarshalIndent(view, "", "  ")
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, l.engine.Language, err)
 	}
 	say(stdout, string(out))
 	return exitOK

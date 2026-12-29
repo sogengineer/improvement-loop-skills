@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
@@ -27,33 +28,34 @@ const (
 )
 
 type processes struct {
-	dir   string
-	self  string
-	env   []string
-	clock application.Clock
-	own   map[int]*child
+	dir      string
+	self     string
+	env      []string
+	clock    application.Clock
+	own      map[int]*child
+	language message.Language
 }
 
-func NewProcesses(dir, self string, env []string, clock application.Clock) application.ProcessPort {
-	return &processes{dir: dir, self: self, env: env, clock: clock, own: map[int]*child{}}
+func NewProcesses(dir, self string, env []string, clock application.Clock, l message.Language) application.ProcessPort {
+	return &processes{dir: dir, self: self, env: env, clock: clock, own: map[int]*child{}, language: l}
 }
 
 // WHY: テーマの worktree は包みが作るのでまだ無い。spec.Cwd を作業のフォルダにすると起こせない
 func (p *processes) StartHeld(spec application.LaunchSpec) (application.Child, error) {
 	if err := os.MkdirAll(p.dir, 0o700); err != nil {
-		return nil, fmt.Errorf("子の出力のフォルダを作れない: %w", err)
+		return nil, message.Errorf("子の出力のフォルダを作れない: %w", "Cannot create the child process output folder: %w", err)
 	}
 	stem := filepath.Join(p.dir, fmt.Sprintf("%s.%d", strings.ReplaceAll(spec.Lane, "/", "-"), spec.Token))
 	in, err := os.Open(os.DevNull)
 	if err != nil {
-		return nil, fmt.Errorf("空の標準入力を開けない: %w", err)
+		return nil, message.Errorf("空の標準入力を開けない: %w", "Cannot open an empty standard input: %w", err)
 	}
 	defer func() {
 		_ = in.Close() // WHY: 子が同じ口を持ち続けるので、親の側を閉じる誤りは子に響かない
 	}()
 	out, err := os.OpenFile(stem+".out", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return nil, fmt.Errorf("子の出力を開けない: %w", err)
+		return nil, message.Errorf("子の出力を開けない: %w", "Cannot open the child process output: %w", err)
 	}
 	defer func() {
 		_ = out.Close() // WHY: 子が同じ出力を持ち続けるので、親の側を閉じる誤りは子に響かない
@@ -68,7 +70,7 @@ func (p *processes) StartHeld(spec application.LaunchSpec) (application.Child, e
 func (p *processes) spawn(argv []string, cwd, result string, token int64, in, out, slot *os.File, output string) (application.Child, error) {
 	held, signal, err := os.Pipe()
 	if err != nil {
-		return nil, fmt.Errorf("合図の管を作れない: %w", err)
+		return nil, message.Errorf("合図の管を作れない: %w", "Cannot create the signal pipe: %w", err)
 	}
 	defer func() {
 		_ = held.Close() // WHY: 待つ側の端は子が持つ。親の側を閉じる誤りは合図に響かない
@@ -79,15 +81,15 @@ func (p *processes) spawn(argv []string, cwd, result string, token int64, in, ou
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
 		_ = signal.Close() // WHY: 起こせなかったので、管を閉じる誤りより起こせなかった理由を返す
-		return nil, fmt.Errorf("子を起こせない: %w", err)
+		return nil, message.Errorf("子を起こせない: %w", "Cannot launch the child process: %w", err)
 	}
 	pid := cmd.Process.Pid
 	started, err := processStartedAt(pid)
 	if err != nil {
 		_ = signal.Close() // WHY: 合図を送らずに閉じれば、子は始めずに終わる
-		return nil, fmt.Errorf("起こした子の始まりの時刻を読めない: %w", err)
+		return nil, message.Errorf("起こした子の始まりの時刻を読めない: %w", "Cannot read the start time of the launched child process: %w", err)
 	}
-	c := &child{pid: pid, started: started, token: token, signal: signal, output: output, report: result}
+	c := &child{pid: pid, started: started, token: token, signal: signal, output: output, report: result, language: p.language}
 	p.own[pid] = c
 	return c, nil
 }
@@ -98,11 +100,12 @@ func (p *processes) StopGroup(g domain.Group) (bool, error) {
 	case err == nil && now != g.StartedAt(), err != nil && !processGroupLive(g.Pgid()):
 		return false, nil
 	case err != nil:
-		return false, fmt.Errorf("子の組 %d の頭の始まりの時刻を読めないのに、組が残っている（止めずに残す）: %w", g.Pgid(), err)
+		return false, message.Errorf("子の組 %d の頭の始まりの時刻を読めないのに、組が残っている（止めずに残す）: %w",
+			"Child process group %d remains but its leader's start time cannot be read (left running): %w", g.Pgid(), err)
 	}
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {
 		if err := syscall.Kill(-g.Pgid(), sig); err != nil && !errors.Is(err, syscall.ESRCH) {
-			return false, fmt.Errorf("子の組に信号を送れない: %w", err)
+			return false, message.Errorf("子の組に信号を送れない: %w", "Cannot signal the child process group: %w", err)
 		}
 		if p.gone(g) {
 			break
@@ -113,7 +116,7 @@ func (p *processes) StopGroup(g domain.Group) (bool, error) {
 		delete(p.own, g.Pgid())
 	}
 	if !p.gone(g) {
-		return false, fmt.Errorf("子の組 %d が SIGKILL の後も残っている", g.Pgid())
+		return false, message.Errorf("子の組 %d が SIGKILL の後も残っている", "Child process group %d is still there after SIGKILL", g.Pgid())
 	}
 	return true, nil
 }
@@ -167,7 +170,7 @@ func processPsField(pid int, field string) (string, error) {
 	out, err := cmd.Output()
 	text := strings.TrimSpace(string(out))
 	if text == "" {
-		return "", fmt.Errorf("プロセス %d が見えない: %w", pid, err)
+		return "", message.Errorf("プロセス %d が見えない: %w", "Process %d is not visible: %w", pid, err)
 	}
 	return text, nil
 }

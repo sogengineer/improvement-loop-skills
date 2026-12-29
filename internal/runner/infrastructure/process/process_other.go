@@ -6,17 +6,16 @@
 package process
 
 import (
-	"errors"
-
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
 
-var errProcessUnsupported = errors.New("この OS ではエージェントを起こせない")
+var errProcessUnsupported = message.Errorf("この OS ではエージェントを起こせない", "Agents cannot be launched on this OS")
 
 type processUnsupported struct{}
 
-func NewProcesses(string, string, []string, application.Clock) application.ProcessPort {
+func NewProcesses(string, string, []string, application.Clock, message.Language) application.ProcessPort {
 	return processUnsupported{}
 }
 

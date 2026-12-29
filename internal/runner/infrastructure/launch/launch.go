@@ -7,10 +7,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/usercache"
 )
 
@@ -18,7 +18,7 @@ import (
 func keptPath(loop string) (string, error) {
 	abs, err := filepath.Abs(loop)
 	if err != nil {
-		return "", fmt.Errorf("%s の場所を引けない: %w", loop, err)
+		return "", message.Errorf("%s の場所を引けない: %w", "Cannot resolve the path of %s: %w", loop, err)
 	}
 	dir, err := usercache.Dir("launch")
 	if err != nil {
@@ -41,7 +41,7 @@ func Keep(loop string, limits []string) error {
 		err = errors.Join(os.MkdirAll(dir, 0o700), os.Chmod(dir, 0o700), os.WriteFile(path, body, 0o600), os.Chmod(path, 0o600))
 	}
 	if err != nil {
-		return fmt.Errorf("起動の控えを書けない: %w", err)
+		return message.Errorf("起動の控えを書けない: %w", "Cannot write the launch record: %w", err)
 	}
 	return nil
 }
