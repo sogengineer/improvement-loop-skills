@@ -9,7 +9,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +18,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/check"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 )
 
@@ -49,11 +49,11 @@ type pullRow struct {
 func (p *publisher) Pull(ctx context.Context, branch string) (int, string, string, error) {
 	out, err := p.ask(ctx, "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isDraft,headRefOid")
 	if err != nil {
-		return 0, "", "", fmt.Errorf("PR の一覧を聞けない: %w", err)
+		return 0, "", "", message.Errorf("PR の一覧を聞けない: %w", "Cannot list the pull requests: %w", err)
 	}
 	var rows []pullRow
 	if err := json.Unmarshal(out, &rows); err != nil {
-		return 0, "", "", fmt.Errorf("PR の一覧を読めない: %w", err)
+		return 0, "", "", message.Errorf("PR の一覧を読めない: %w", "Cannot read the list of pull requests: %w", err)
 	}
 	var pick *pullRow
 	for i := range rows {
@@ -187,7 +187,7 @@ func pages[T any](ctx context.Context, p *publisher, path string, each func(T)) 
 	for dec := json.NewDecoder(bytes.NewReader(raw)); dec.More(); {
 		var page T
 		if err := dec.Decode(&page); err != nil {
-			return fmt.Errorf("gh の返り %s を読めない: %w", path, err)
+			return message.Errorf("gh の返り %s を読めない: %w", "Cannot read the gh output of %s: %w", path, err)
 		}
 		each(page)
 	}
@@ -200,7 +200,7 @@ func (p *publisher) ask(ctx context.Context, args ...string) ([]byte, error) {
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("gh %s が落ちた: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(errOut.String()))
+		return nil, message.Errorf("gh %s が落ちた: %w: %s", "gh %s failed: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(errOut.String()))
 	}
 	return out.Bytes(), nil
 }
@@ -222,14 +222,14 @@ func (p *publisher) FailedLog(ctx context.Context, job int64) (string, error) {
 func (p *publisher) Publish(ctx context.Context, branch, title, body string, existingOnly bool) (int, error) {
 	dir, err := os.MkdirTemp("", "loopctl-pr-")
 	if err != nil {
-		return 0, fmt.Errorf("本文の置き場を作れない: %w", err)
+		return 0, message.Errorf("本文の置き場を作れない: %w", "Cannot create a folder for the body: %w", err)
 	}
 	defer func() {
 		_ = os.RemoveAll(dir) // WHY: 一時の置き場の掃除。消せなくても公開の結果は変わらない
 	}()
 	file := filepath.Join(dir, "body.md")
 	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
-		return 0, fmt.Errorf("本文を書けない: %w", err)
+		return 0, message.Errorf("本文を書けない: %w", "Cannot write the body: %w", err)
 	}
 	args := []string{p.script, p.worktree, p.base, title, file}
 	if p.script == "" {
@@ -247,14 +247,14 @@ func (p *publisher) Publish(ctx context.Context, branch, title, body string, exi
 		if errors.As(err, &exit) && exit.ExitCode() == scriptRefusedExit {
 			return 0, &wrap.RefusedError{Text: strings.TrimSpace(errOut.String())}
 		}
-		return 0, fmt.Errorf("出し口が失敗した: %w: %s", err, strings.TrimSpace(errOut.String()))
+		return 0, message.Errorf("出し口が失敗した: %w: %s", "The publish command failed: %w: %s", err, strings.TrimSpace(errOut.String()))
 	}
 	number, _, _, err := p.Pull(ctx, branch)
 	if err != nil {
 		return 0, err
 	}
 	if number == 0 {
-		return 0, errors.New("公開の後も PR が見つからない")
+		return 0, message.Errorf("公開の後も PR が見つからない", "No pull request was found after publishing")
 	}
 	return number, nil
 }

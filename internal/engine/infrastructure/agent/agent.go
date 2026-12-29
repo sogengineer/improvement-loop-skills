@@ -6,13 +6,12 @@ package agent
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -91,7 +90,7 @@ func classify(text string, denials []denial, runErr error) error {
 		return &wrap.ProviderDownError{WakeAt: wakeAtPattern.FindString(text)}
 	}
 	if runErr == nil {
-		runErr = errors.New("エージェントが誤りで終わった")
+		runErr = message.Errorf("エージェントが誤りで終わった", "The agent ended with an error")
 	}
-	return fmt.Errorf("エージェントが失敗した: %w", runErr)
+	return message.Errorf("エージェントが失敗した: %w", "The agent failed: %w", runErr)
 }

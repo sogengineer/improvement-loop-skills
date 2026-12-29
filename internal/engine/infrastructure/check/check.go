@@ -7,10 +7,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os/exec"
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -48,7 +48,7 @@ func (c *checks) Plan(ctx context.Context, cwd string) ([]string, string, error)
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.plan)
 	if err := cmd.Run(); err != nil {
-		return nil, "", fmt.Errorf("検査を選べない: %w: %s", err, strings.TrimSpace(errOut.String()))
+		return nil, "", message.Errorf("検査を選べない: %w: %s", "Cannot choose the checks: %w: %s", err, strings.TrimSpace(errOut.String()))
 	}
 	var ids []string
 	var reason string
@@ -76,12 +76,12 @@ func (c *checks) Run(ctx context.Context, cwd, check string) (bool, domain.Span,
 		return c.runCommand(ctx, cwd, check, command)
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.run)
-	return c.timed(cmd, "検査を回せない", func(code int) error {
-		return fmt.Errorf("終了コード %d: %s", code, failedLine(out.String(), errOut.String()))
+	return c.timed(cmd, message.New("検査を回せない", "Cannot run the checks"), func(code int) error {
+		return message.Errorf("終了コード %d: %s", "exit code %d: %s", code, failedLine(out.String(), errOut.String()))
 	})
 }
 
-func (c *checks) timed(cmd *bounded.Cmd, cannot string, failed func(code int) error) (bool, domain.Span, error) {
+func (c *checks) timed(cmd *bounded.Cmd, cannot message.Text, failed func(code int) error) (bool, domain.Span, error) {
 	started, err := c.now(), cmd.Run()
 	took := domain.Span(c.now() - started)
 	var exit *exec.ExitError
@@ -91,7 +91,7 @@ func (c *checks) timed(cmd *bounded.Cmd, cannot string, failed func(code int) er
 	case errors.As(err, &exit):
 		return false, took, failed(exit.ExitCode())
 	}
-	return false, took, fmt.Errorf("%s: %w", cannot, err)
+	return false, took, message.Errorf("%s: %w", "%s: %w", cannot, err)
 }
 
 func failedLine(out, errOut string) string {
