@@ -16,6 +16,7 @@ var errorTextInspectors = map[string]bool{
 	"Index": true, "Compare": true, "Count": true, "Fields": true, "Split": true,
 }
 
+//declscope:shared
 func isError(t types.Type) bool {
 	if t == nil {
 		return false
@@ -167,21 +168,32 @@ func errorfVerbs(format string) map[int][]rune {
 	return verbs
 }
 
-func (p *Program) checkErrorf(f *SourceFile, t *errorTaint, call *ast.CallExpr) []Violation {
+// WHY: 2つの言葉の文で包む口を見ないと、fmt.Errorf から移した所で %v に替えても鳴らず、原因までの鎖が切れる
+func errorfFormats(fn *types.Func) int {
+	switch {
+	case isPkgFunc(fn, "fmt", "Errorf"):
+		return 1
+	case fn != nil && fn.Name() == "Errorf" && fn.Pkg() != nil && strings.HasSuffix(fn.Pkg().Path(), "/i18n/domain/message"):
+		return 2
+	}
+	return 0
+}
+
+func (p *Program) checkErrorf(f *SourceFile, t *errorTaint, call *ast.CallExpr, formats int) []Violation {
 	var out []Violation
-	if len(call.Args) == 0 {
+	if len(call.Args) < formats {
 		return nil
 	}
-	var verbs map[int][]rune
-	if tv, ok := f.Info.Types[call.Args[0]]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
-		verbs = errorfVerbs(constant.StringVal(tv.Value))
-	}
-	for i, arg := range call.Args[1:] {
+	for i, arg := range call.Args[formats:] {
 		switch {
 		case isError(valueType(f.Info, arg)):
-			wrapped := verbs != nil && !call.Ellipsis.IsValid() && len(verbs[i]) > 0
-			for _, verb := range verbs[i] {
-				wrapped = wrapped && verb == 'w'
+			wrapped := !call.Ellipsis.IsValid()
+			for _, format := range call.Args[:formats] {
+				var verbs []rune
+				if tv, ok := f.Info.Types[format]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
+					verbs = errorfVerbs(constant.StringVal(tv.Value))[i]
+				}
+				wrapped = wrapped && len(verbs) > 0 && strings.Trim(string(verbs), "w") == ""
 			}
 			if !wrapped {
 				out = append(out, p.report(f, arg.Pos(), "error-wrap", "エラーを %w 以外で包み直している"))
@@ -206,8 +218,8 @@ func checkErrorWrap(p *Program, _ Config) []Violation {
 			switch x := n.(type) {
 			case *ast.CallExpr:
 				fn := calledFunc(info, x)
-				if isPkgFunc(fn, "fmt", "Errorf") {
-					out = append(out, p.checkErrorf(f, t, x)...)
+				if formats := errorfFormats(fn); formats > 0 {
+					out = append(out, p.checkErrorf(f, t, x, formats)...)
 				}
 				isNew := isPkgFunc(fn, "errors", "New")
 				isText := fn != nil && fn.Pkg() != nil && (fn.Pkg().Path() == "strings" || fn.Pkg().Path() == "bytes") && errorTextInspectors[fn.Name()]
