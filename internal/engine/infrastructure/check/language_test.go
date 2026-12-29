@@ -101,4 +101,9 @@ func TestAFailedCheckOfTheTableIsExplainedInTheLanguageOfTheLoop(t *testing.T) {
 	run := script(t, `printf '=== GO1 ===\nboom\n\n失敗: GO1（終了コード 3）\n\n| 検査 | 結果 |\n'; exit 3`)
 	_, _, err := NewChecks(nil, []string{run}, nil, (&tickClock{}).Now, Commands{}).Run(context.Background(), t.TempDir(), "GO1")
 	speaks(t, err, "終了コード 3: GO1（終了コード 3）\n=== GO1 ===", "exit code 3: GO1 (exit code 3)\n=== GO1 ===\nboom")
+
+	selector := script(t, `printf '| 検査 | 判定 | 理由 |\n|---|---|---|\n| T1 Go の試験 | 回す | G1 |\n\n=== T1 Go の試験 ===\n`+
+		`T1: 前に通った控えが無い\n| T1 の単位 | 判定 | 理由 |\n|---|---|---|\n| 全体 | 流す | 初回 |\n\n--- FAIL: TestHeader\n\n失敗: T1（終了コード 1）\n'; exit 1`)
+	_, _, err = NewChecks(nil, []string{selector}, nil, (&tickClock{}).Now, Commands{}).Run(context.Background(), t.TempDir(), "T1")
+	speaks(t, err, "終了コード 1: T1（終了コード 1）\n", "exit code 1: T1 (exit code 1)\n=== T1 ===\n--- FAIL: TestHeader")
 }

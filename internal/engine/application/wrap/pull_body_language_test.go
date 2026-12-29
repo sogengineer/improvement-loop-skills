@@ -78,6 +78,20 @@ func TestAnEnglishPullBodyNeedsEveryHeadingAndSomethingToSay(t *testing.T) {
 	}
 }
 
+func TestAHeadingThatIsNotShownDoesNotCount(t *testing.T) {
+	const mark = "## How it was checked"
+	for _, hidden := range []string{
+		"```\n" + mark + "\n```", "~~~\n" + mark + "\n~~~", "````\n```\n" + mark + "\n````", "<!--\n" + mark + "\n-->", "    " + mark,
+	} {
+		if got := englishProblems(strings.Replace(englishGood, mark, hidden, 1)); !strings.Contains(got, "節 "+mark+" が無い") {
+			t.Errorf("%q を受けた: %q", hidden, got)
+		}
+	}
+	if got := englishProblems(strings.Replace(englishGood, "The export of", "```\nmake test\n```\n\nThe export of", 1)); got != "" {
+		t.Errorf("囲みのある本文を断った: %q", got)
+	}
+}
+
 func TestAnEnglishPullBodyHasALongerLimitAndTheSameLineLimit(t *testing.T) {
 	lines, runes := shownOutside(englishGood)
 	for extra, refused := range map[int]bool{4000 - runes: false, 4001 - runes: true} {

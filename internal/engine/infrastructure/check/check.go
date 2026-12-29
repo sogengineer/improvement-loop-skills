@@ -23,7 +23,10 @@ const (
 	fullRunHead = "- 判定: すべて回す（"
 )
 
-var failureExit = regexp.MustCompile(`（終了コード (\d+)）$`)
+var (
+	failureExit = regexp.MustCompile(`（終了コード (\d+)）$`)
+	ownWords    = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}]`)
+)
 
 type checks struct {
 	plan, run, env []string
@@ -106,16 +109,39 @@ func failedLine(out, errOut string) string {
 	return Excerpt(out + "\n" + errOut)
 }
 
-// WHY: 失敗の行より後ろは checkplan の日本語の表なので、英語では行より前の道具の出力だけを抜き出す
+// WHY: checkplan は日本語の表を前後に出すので、英語では落ちた検査の道具の出力だけを抜き出す
 func failedText(out, errOut string) message.Text {
 	ja, en := failedLine(out, errOut), Excerpt(out+"\n"+errOut)
 	lines := strings.Split(out, "\n")
 	for i, l := range lines {
 		if name, ok := strings.CutPrefix(strings.TrimSpace(l), failureHead); ok {
+			id := failureExit.ReplaceAllString(name, "")
 			name = failureExit.ReplaceAllString(name, " (exit code $1)")
-			en = name + "\n" + Excerpt(strings.Join(lines[:i], "\n")+"\n"+errOut)
+			en = name + "\n" + Excerpt(strings.Join(toolLines(lines[:i], id), "\n")+"\n"+errOut)
 			break
 		}
 	}
 	return message.Rendered(ja, en)
+}
+
+// WHY: 見出しの名・選んだ理由・単位の表は日本語なので、残すと英語の落ちた理由に混じる
+func toolLines(lines []string, id string) []string {
+	head := -1
+	for i, l := range lines {
+		if strings.HasPrefix(l, "=== "+id+" ") && strings.HasSuffix(l, " ===") {
+			head = i
+		}
+	}
+	if head < 0 {
+		return lines
+	}
+	kept, table := []string{"=== " + id + " ==="}, false
+	for _, l := range lines[head+1:] {
+		table = strings.HasPrefix(l, "| "+id+" の単位 ") || table && strings.HasPrefix(l, "|")
+		own := strings.HasPrefix(l, id+" の単位を") || strings.HasPrefix(l, id+": ") && ownWords.MatchString(l)
+		if !table && !own {
+			kept = append(kept, l)
+		}
+	}
+	return kept
 }

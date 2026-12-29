@@ -18,6 +18,8 @@ var (
 	// WHY: 英語は記号の検査を通さないので、大文字のハッシュと日本語で挙げない拡張子もここで止める
 	plainEnglishHashPattern = regexp.MustCompile(`(?i)\b[0-9a-f]{7,64}\b`)
 	plainEnglishFilePattern = regexp.MustCompile(`(?i)[A-Za-z0-9_-]+\.(go|md|py|ts|tsx|js|jsx|mjs|cjs|json|yaml|yml|toml|txt|sh|tla|lean|css|scss|html|sql|rs|java|kt|rb|php|swift|cpp|vue|xml|ini|env|mod|sum|lock|csv|log|proto|cfg|conf)\b`)
+	// WHY: Next.js や Chart.js は製品の名で、ファイルの名と数えると普通の英語の問いが届かない
+	plainProductPattern = regexp.MustCompile(`\A[A-Z][A-Za-z0-9]*\.js\z`)
 )
 
 var plainCommonWords = map[string]bool{
@@ -62,7 +64,7 @@ func plainEnglishProblems(label, sentence string) []string {
 
 func plainEnglishFile(sentence string) string {
 	for _, name := range plainEnglishFilePattern.FindAllString(sentence, -1) {
-		if !plainCommonWords[name] {
+		if !plainCommonWords[name] && !plainProductPattern.MatchString(name) {
 			return name
 		}
 	}

@@ -86,18 +86,15 @@ func (r bodyRules) problems(text string, left int, ids []string, hasDoc func(str
 
 // WHY: 英語は行の途中やコードの囲みの <details> を畳む欄と数えると、見えている行が上限を抜ける
 func (r bodyRules) shownOutside(lines []string) (shown, runes int) {
-	folded, fenced := 0, false
-	for _, line := range lines {
+	folded, kinds := 0, r.lineKinds(lines)
+	for i, line := range lines {
 		t := strings.TrimSpace(line)
 		opens, closes := strings.Count(line, "<details"), strings.Count(line, "</details>")
 		if r.markdown {
-			if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-				fenced = !fenced
-			}
-			if fenced || !strings.HasPrefix(t, "<details") {
+			if kinds[i] != bodySeen || !strings.HasPrefix(t, "<details") {
 				opens = 0
 			}
-			if fenced {
+			if kinds[i] != bodySeen {
 				closes = 0
 			}
 		}
@@ -113,13 +110,67 @@ func (r bodyRules) shownOutside(lines []string) (shown, runes int) {
 	return shown, runes
 }
 
+type bodyLine int
+
+const (
+	bodySeen bodyLine = iota
+	bodyCode
+	bodyComment
+)
+
+var bodyFence = regexp.MustCompile("^(`{3,}|~{3,})(.*)$")
+
+// WHY: コードの囲みとコメントの中は画面に見出しとして出ないので、数えると見出しの欠けた本文が通る
+func (r bodyRules) lineKinds(lines []string) []bodyLine {
+	kinds := make([]bodyLine, len(lines))
+	if !r.markdown {
+		return kinds
+	}
+	fence, comment := "", false
+	for i, line := range lines {
+		t := strings.TrimSpace(line)
+		m := bodyFence.FindStringSubmatch(t)
+		switch {
+		case fence != "":
+			kinds[i] = bodyCode
+			// WHY: 短い囲みや別の字の囲みは中身なので、閉じたと数えると後ろの行が見えることになる
+			if m != nil && strings.HasPrefix(m[1], fence) && strings.TrimSpace(m[2]) == "" {
+				fence = ""
+			}
+		case comment || strings.HasPrefix(t, "<!--"):
+			kinds[i], comment = bodyComment, !strings.Contains(t, "-->")
+		case m != nil && (m[1][0] != '`' || !strings.Contains(m[2], "`")):
+			kinds[i], fence = bodyCode, m[1]
+		}
+	}
+	return kinds
+}
+
+func (r bodyRules) headingAt(lines []string, kinds []bodyLine, mark string) int {
+	for i, line := range lines {
+		if kinds[i] == bodySeen && r.heads(line, mark) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (r bodyRules) heads(line, mark string) bool {
+	t, folding := strings.TrimSpace(line), strings.HasPrefix(mark, "<")
+	// WHY: 字下げした行はコードと出て、文の途中の <summary> は畳む欄の見出しにならない
+	if r.markdown && (strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") ||
+		folding && !strings.HasPrefix(t, "<details") && !strings.HasPrefix(t, "<summary")) {
+		return false
+	}
+	return t == mark || folding && strings.Contains(line, mark)
+}
+
 func (r bodyRules) sectionProblems(lines []string, left int) []string {
 	var problems []string
 	var at []int
+	kinds := r.lineKinds(lines)
 	for _, mark := range r.sections {
-		i := slices.IndexFunc(lines, func(l string) bool {
-			return strings.TrimSpace(l) == mark || strings.HasPrefix(mark, "<") && strings.Contains(l, mark)
-		})
+		i := r.headingAt(lines, kinds, mark)
 		if i < 0 {
 			problems = append(problems, "節 "+mark+" が無い。見本の節を見本の順に書く（畳む節は <details><summary>…</summary> の形）")
 		}
@@ -135,11 +186,12 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 	for n, mark := range r.sections {
 		var said []string
 		bullets := 0
-		for _, line := range lines[at[n]+1 : at[n+1]] {
-			if t := strings.TrimSpace(line); t != "" && !strings.HasPrefix(t, "<details") && t != "</details>" {
+		for j := at[n] + 1; j < at[n+1]; j++ {
+			line := lines[j]
+			if t := strings.TrimSpace(line); t != "" && kinds[j] != bodyComment && !strings.HasPrefix(t, "<details") && t != "</details>" {
 				said = append(said, t)
 			}
-			if bodyBullet.MatchString(line) {
+			if kinds[j] == bodySeen && bodyBullet.MatchString(line) {
 				bullets++
 			}
 		}

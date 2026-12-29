@@ -18,6 +18,7 @@ func TestAPlainEnglishQuestionReachesThePerson(t *testing.T) {
 	for _, title := range []string{
 		"Keep the Read-only mode?", "Label AI-generated text?", "Is true/false enough?", "Run it 24/7?", "Ship v2 now?",
 		"Wait for the 2nd reply?", "Allow 10GB per user?", "Keep the old search and/or the new one?",
+		"Move the site to Next.js?", "Is Vue.js the right choice?", "Draw it with D3.js or Chart.js?",
 	} {
 		if _, problems := CheckEnglish(domain.StepDesign, languageQuestion("decision", title, "Keep it")); len(problems) > 0 {
 			t.Errorf("%q を断った: %v", title, problems)
