@@ -1,1 +1,1 @@
-{"rule": "error-wrap"}
+{"rule": "error-wrap", "support": ["i18n/domain/message/message.go"]}

@@ -15,6 +15,7 @@ import (
 	"strings"
 )
 
+//declscope:shared(test)
 type checkedFile struct {
 	rel  string
 	dir  string
@@ -22,10 +23,12 @@ type checkedFile struct {
 	fset *token.FileSet
 }
 
+//declscope:shared(test)
 func (s checkedFile) at(pos token.Pos, format string, args ...any) Violation {
 	return Violation{Path: s.rel, Line: s.fset.Position(pos).Line, Message: fmt.Sprintf(format, args...)}
 }
 
+//declscope:shared(test)
 func checkedFiles(root string) ([]checkedFile, error) {
 	fset := token.NewFileSet()
 	var out []checkedFile

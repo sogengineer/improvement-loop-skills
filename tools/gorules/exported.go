@@ -26,8 +26,12 @@ func (s *exportedScan) funcDecl(x *ast.FuncDecl) {
 	if !s.unused(x.Name) {
 		return
 	}
-	if x.Recv != nil && len(x.Recv.List) > 0 && satisfiesInterfaceMethod(s.ifaces, s.f.Info.TypeOf(x.Recv.List[0].Type), x.Name.Name) {
-		return
+	if x.Recv != nil && len(x.Recv.List) > 0 {
+		recv := s.f.Info.TypeOf(x.Recv.List[0].Type)
+		// WHY: errors.Is と errors.As は名の無い口で Unwrap を呼ぶので、名のある口だけを見ると使われていない物に見える
+		if satisfiesInterfaceMethod(s.ifaces, recv, x.Name.Name) || (x.Name.Name == "Unwrap" && isError(recv)) {
+			return
+		}
 	}
 	s.report(x.Name, "関数")
 }

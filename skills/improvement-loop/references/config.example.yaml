@@ -10,6 +10,7 @@
 repo: owner/name                       # <repo>            GitHub の owner/リポジトリ名。この形でないとガードを入れられない
 project-dir: /path/to/checkout         # <project-dir>     作業用ではない本体のチェックアウト（必須）
 main-branch: main                      # <main-branch>     PR の向き先。空だとガードを入れられない
+language: ja                           # language（任意）   このループが人に見せる文の言語。ja か en で、書かなければ ja。いま英語で出るのは loopctl の init・request と、runner が始めるときの知らせだけ
 agents-file: AGENTS.md                 # <agents-file>     プロジェクトの作業指示（守る決まり・コマンド）
 decisions-file: docs/decisions.md      # <decisions-file>  設計判断の記録。無ければ空にする
 requirements-dir: docs/                # <requirements-dir> 要件を置くフォルダ。設計と実装の依頼文に渡し、要件を反映する文書はテーマの PR で直す。無ければ空にする

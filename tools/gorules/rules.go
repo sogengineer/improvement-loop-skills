@@ -83,7 +83,7 @@ var Fixes = map[string]string{
 	"comment-no-refs":          "コメントに文書の番号（決定・契約・設計書・受け入れの条件・指摘・PR・段階）を書かない。読む人はその文書を開けない。番号を消し、理由そのものを書く。書けなければコメントごと消す",
 	"layer-imports":            "import の向きは domain→domain、application→domain・application、infrastructure→domain・application・infrastructure、interface→すべて。使う側に口を置き、外側が実装する",
 	"port-placement":           "インターフェース（口）は使う側（application・domain）に宣言し、infrastructure には実装だけを置く。例: application に `type Store interface{ Save() error }`",
-	"error-wrap":               "エラーは `fmt.Errorf(\"…: %w\", err)` で包み、`errors.Is`・`errors.As` で比べる（`err != nil` は通す）",
+	"error-wrap":               "エラーは `fmt.Errorf(\"…: %w\", err)`（人に見せる所は、2つの文の両方に `%w` を書く `message.Errorf`）で包み、`errors.Is`・`errors.As` で比べる（`err != nil` は通す）",
 	"error-discard":            "エラーを含む戻り値は受けて扱う。捨てるときは同じ行に理由を書く。例: `_ = f.Close() // WHY: <理由>`",
 	"clock":                    "時刻は時計の口（ClockPackages の実装）から受け取る。`time.Local` と `(time.Time).Local` は使わず、場所を明示する",
 	"record-exec":              "記録を書き換える処理（RecordPorts の口を呼ぶ関数と口の実装）の中で外のコマンドを起こさない。記録を書き終えた後、記録の外の関数で起こす。記録の口のパッケージ（RecordPortPackages）を作ったら、その口を RecordPorts に名指しする",

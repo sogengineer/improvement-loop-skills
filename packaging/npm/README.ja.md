@@ -11,5 +11,5 @@ loopctl init
 loopctl runner
 ```
 
-- 要るもの: Claude Code・GitHub CLI（gh）・Mac か Linux（arm64・x64）
+- 要るもの: Node.js 18 以上・書き込める GitHub のリポジトリ・Claude Code・GitHub CLI（gh）・Mac か Linux（arm64・x64）
 - 使い方: https://github.com/sogengineer/improvement-loop-skills/blob/main/README.ja.md

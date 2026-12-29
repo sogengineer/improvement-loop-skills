@@ -4,7 +4,6 @@ package loopfolder
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -15,19 +14,29 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/guard"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
-const header = `# 改善ループの設定（loopctl init が作った）。
-# 書き換えが効くのは、loopctl runner を初めて流す前まで。始めた後は、loopctl init で次のループを作る。
-# ほかのキーと意味: https://github.com/sogengineer/improvement-loop-skills/blob/main/skills/improvement-loop/references/config.example.yaml
-`
+const keys = "https://github.com/sogengineer/improvement-loop-skills/blob/main/skills/improvement-loop/references/config.example.yaml"
 
-var errRefusedByGuards = errors.New("設定の値がガードの決まりに合わないので、何も作らなかった。次を直してから、もう一度 loopctl init を流す")
+var errRefusedByGuards = message.Errorf("設定の値がガードの決まりに合わないので、何も作らなかった。次を直してから、もう一度 loopctl init を流す",
+	"Nothing was created, because the guards do not allow some of the settings. Fix these, then run loopctl init again:")
+
+func header() message.Text {
+	return message.New(`# 改善ループの設定（loopctl init が作った）。
+# 書き換えが効くのは、loopctl runner を初めて流す前まで。始めた後は、loopctl init で次のループを作る。
+# ほかのキーと意味: %s
+`, `# Settings of the improvement loop (created by loopctl init).
+# Changes take effect only until you run loopctl runner for the first time. After that, create the next loop with loopctl init.
+# Other keys and what they mean: %s
+`, keys)
+}
 
 type sheet struct {
 	Repo        string       `yaml:"repo"`
 	ProjectDir  string       `yaml:"project-dir"`
 	MainBranch  string       `yaml:"main-branch"`
+	Language    string       `yaml:"language"`
 	Summary     string       `yaml:"product-summary,omitempty"`
 	AgentsFile  string       `yaml:"agents-file,omitempty"`
 	ReportsDir  string       `yaml:"reports-dir"`
@@ -69,10 +78,10 @@ func (f folder) Draft(p application.Plan) (application.Draft, error) {
 	}
 	var values map[string]any
 	if err := yaml.Unmarshal([]byte(draft.Text), &values); err != nil {
-		return application.Draft{}, fmt.Errorf("作る設定を YAML として読めない: %w", err)
+		return application.Draft{}, message.Errorf("作る設定を YAML として読めない: %w", "The new settings are not valid YAML: %w", err)
 	}
 	if problems := guard.Problems(values); len(problems) > 0 {
-		return application.Draft{}, fmt.Errorf("%w\n%s", errRefusedByGuards, strings.Join(problems, "\n"))
+		return application.Draft{}, message.Errorf("%w\n%s", "%w\n%s", errRefusedByGuards, strings.Join(problems, "\n"))
 	}
 	for key, from := range map[string]string{"comment-policy-file": f.names.Comments, "ui-principles-file": f.names.Screens} {
 		placed := f.placedRule(p.Repo, from)
@@ -81,7 +90,7 @@ func (f folder) Draft(p application.Plan) (application.Draft, error) {
 		}
 		body, err := fs.ReadFile(f.rules, from)
 		if err != nil {
-			return application.Draft{}, fmt.Errorf("決まりのファイルの元を読めない: %w", err)
+			return application.Draft{}, message.Errorf("決まりのファイルの元を読めない: %w", "Cannot read the original of a rule file: %w", err)
 		}
 		draft.Rules[placed] = string(body)
 		if from == f.names.Screens {
@@ -104,7 +113,7 @@ func (f folder) ruleFile(p application.Plan, from string) string {
 
 func (f folder) fresh(p application.Plan) (string, error) {
 	name := repoName(p.Repo)
-	s := sheet{Repo: p.Repo, ProjectDir: p.Project, MainBranch: p.MainBranch, Summary: strings.Join(strings.Fields(p.Summary), " "),
+	s := sheet{Repo: p.Repo, ProjectDir: p.Project, MainBranch: p.MainBranch, Language: string(p.Language), Summary: strings.Join(strings.Fields(p.Summary), " "),
 		ReportsDir: p.Reports, Worktrees: filepath.Join(f.home, "agent-worktrees"), Prefix: name + "-",
 		Prepare: p.Prepare.Line(), Check: p.Check.Line(), Build: p.Build.Line(), Review: p.Review, Rounds: p.Rounds, Themes: p.Themes,
 		CommentRule: f.ruleFile(p, f.names.Comments), UIRules: f.ruleFile(p, f.names.Screens)}
@@ -118,9 +127,9 @@ func (f folder) fresh(p application.Plan) (string, error) {
 	s.Harness = sheetHarness{Runner: sheetRunner{Command: p.Agent}, BaselineCheck: p.Prepare.Line() == ""}
 	body, err := yaml.Marshal(s)
 	if err != nil {
-		return "", fmt.Errorf("設定を組み立てられない: %w", err)
+		return "", message.Errorf("設定を組み立てられない: %w", "Cannot put the settings together: %w", err)
 	}
-	return header + string(body), nil
+	return header().In(p.Language) + string(body), nil
 }
 
 // WHY: 例外の節に山かっこの語が残っていると、フックが原則を渡さない
@@ -142,9 +151,10 @@ func withoutExceptions(text string) string {
 	return before + heading + strings.Join(out, "\n")
 }
 
+// WHY: 返事を待つ間に前の設定が直されることがあり、ここで読み直すと、見せた内容と違う設定を書く
 func inherited(p application.Plan) (string, error) {
 	prev := p.Previous
-	text, values, err := readValues(prev.Config)
+	values, err := valuesOf(prev.Config, prev.Text)
 	if err != nil {
 		return "", err
 	}
@@ -169,12 +179,12 @@ func inherited(p application.Plan) (string, error) {
 		}
 	}
 	for _, c := range [][3]string{{"prepare-command", prev.Prepare, p.Prepare.Line()}, {"check-command", prev.Check, p.Check.Line()},
-		{"build-command", prev.Build, p.Build.Line()}} {
+		{"build-command", prev.Build, p.Build.Line()}, {"language", string(prev.Language), string(p.Language)}} {
 		if c[1] != c[2] {
 			changes = append(changes, [2]string{c[0], c[2]})
 		}
 	}
-	return rewritten(text, values, changes)
+	return rewritten(prev.Text, values, changes)
 }
 
 // WHY: 組み直して書くと、人が書いたコメントと init の知らないキーが消える
@@ -184,18 +194,18 @@ func rewritten(text string, values map[string]any, changes [][2]string) (string,
 	}
 	file, err := parser.ParseBytes([]byte(text), parser.ParseComments)
 	if err != nil {
-		return "", fmt.Errorf("前の設定を YAML として読めない: %w", err)
+		return "", message.Errorf("前の設定を YAML として読めない: %w", "The previous settings are not valid YAML: %w", err)
 	}
 	added := ""
 	for _, c := range changes {
 		if _, written := values[c[0]]; !written {
 			line, err := yaml.Marshal(map[string]string{c[0]: c[1]})
 			if err != nil {
-				return "", fmt.Errorf("%s を書けない: %w", c[0], err)
+				return "", message.Errorf("%s を書けない: %w", "Cannot write %s: %w", c[0], err)
 			}
 			added += string(line)
 		} else if err := swap(file, c[0], c[1]); err != nil {
-			return "", fmt.Errorf("前の設定の %s を替えられない: %w", c[0], err)
+			return "", message.Errorf("前の設定の %s を替えられない: %w", "Cannot replace %s in the previous settings: %w", c[0], err)
 		}
 	}
 	return strings.TrimRight(file.String(), "\n") + "\n" + added, nil

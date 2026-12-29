@@ -120,7 +120,7 @@ func (w machine) setup(script string) {
 }
 
 func (w machine) env() []string {
-	return append([]string{"HOME=" + w.home, "PATH=" + w.bin + ":/usr/bin:/bin" + w.morePath, "GIT_CONFIG_NOSYSTEM=1",
+	return append([]string{"HOME=" + w.home, "PATH=" + w.bin + ":/usr/bin:/bin" + w.morePath, "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=ja_JP.UTF-8",
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid"}, w.vars...)
 }
 
@@ -169,7 +169,7 @@ func contains(t *testing.T, text string, wants ...string) {
 
 func TestEnterCreatesTheConfig(t *testing.T) {
 	w := newMachine(t)
-	w.setup(`[ "$1" = --check ] && exit 3; echo 仕上げた`)
+	w.setup(`[ "$*" = "--lang=ja --check" ] && exit 3; [ "$*" = --lang=ja ] && echo 仕上げた`)
 	code, out, errOut := w.run("\n", "init")
 	if code != 0 {
 		t.Fatalf("%d %s %s", code, out, errOut)
@@ -251,7 +251,7 @@ func TestRefusalsCreateNothing(t *testing.T) {
 		t.Fatal(code)
 	}
 	w.gh("ADMIN")
-	w.setup(`[ "$1" = --check ] && exit 3; echo 失敗 >&2; exit 1`)
+	w.setup(`[ "$2" = --check ] && exit 3; echo 失敗 >&2; exit 1`)
 	code, _, errOut = w.run("", "init", "--yes")
 	contains(t, errOut, "仕上げが失敗した")
 	if code != 1 {
@@ -330,6 +330,7 @@ func TestSetupRunsTheNeighbourAndSaysWhenItIsMissing(t *testing.T) {
 
 func (w machine) complete(args ...string) ([]string, int, string) {
 	w.t.Helper()
+	w.t.Setenv("LC_ALL", "ja_JP.UTF-8")
 	before, err := os.Getwd()
 	if err != nil {
 		w.t.Fatal(err)

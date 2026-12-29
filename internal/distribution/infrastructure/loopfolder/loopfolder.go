@@ -4,7 +4,6 @@ package loopfolder
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -27,8 +27,10 @@ const (
 )
 
 var (
-	errTaken   = errors.New("別の loopctl init が、先に同じ番号のループを作った。もう一度 loopctl init を流す")
-	errChanged = errors.New("内容を見せた後に、このループの設定が変わったか、ループが始まった。もう一度 loopctl init を流す")
+	errTaken = message.Errorf("別の loopctl init が、先に同じ番号のループを作った。もう一度 loopctl init を流す",
+		"Another loopctl init created a loop with this number first. Run loopctl init again.")
+	errChanged = message.Errorf("内容を見せた後に、このループの設定が変わったか、ループが始まった。もう一度 loopctl init を流す",
+		"After you were shown the settings, they changed or the loop started. Run loopctl init again.")
 )
 
 type folder struct {
@@ -53,13 +55,18 @@ func inside(path, dir string) bool { return strings.HasPrefix(path+"/", dir+"/")
 func readValues(config string) (string, map[string]any, error) {
 	raw, err := os.ReadFile(config)
 	if err != nil {
-		return "", nil, fmt.Errorf("設定を読めない: %w", err)
+		return "", nil, message.Errorf("設定を読めない: %w", "Cannot read the settings: %w", err)
 	}
+	values, err := valuesOf(config, string(raw))
+	return string(raw), values, err
+}
+
+func valuesOf(config, text string) (map[string]any, error) {
 	var values map[string]any
-	if err := yaml.Unmarshal(raw, &values); err != nil {
-		return "", nil, fmt.Errorf("設定を YAML として読めない（%s）: %w", config, err)
+	if err := yaml.Unmarshal([]byte(text), &values); err != nil {
+		return nil, message.Errorf("設定を YAML として読めない（%s）: %w", "The settings are not valid YAML (%s): %w", config, err)
 	}
-	return string(raw), values, nil
+	return values, nil
 }
 
 func valueText(values map[string]any, key string) string {
@@ -73,9 +80,10 @@ func (f folder) Previous(config string) (application.Previous, bool, error) {
 	}
 	s, err := settings.Read(config)
 	if err != nil {
-		return application.Previous{}, false, fmt.Errorf("前の設定 %s を読めない。直してから、もう一度 loopctl init を流す: %w", config, err)
+		return application.Previous{}, false, message.Errorf("前の設定 %s を読めない。直してから、もう一度 loopctl init を流す: %w",
+			"Cannot read the previous settings %s. Fix them, then run loopctl init again: %w", config, err)
 	}
-	_, values, err := readValues(config)
+	text, values, err := readValues(config)
 	if err != nil {
 		return application.Previous{}, false, err
 	}
@@ -84,7 +92,7 @@ func (f folder) Previous(config string) (application.Previous, bool, error) {
 		MainBranch: s.MainBranch, Prepare: s.PrepareCommand, Check: s.CheckCommand, Build: s.BuildCommand,
 		Review: valueText(values, "second-opinion-command"), Agent: s.Agent, Rounds: s.Rounds, Themes: s.ThemesPerRound,
 		Started: err != nil || len(entries) > 0, Finished: err == nil && engine.Finished(entries),
-		Running: oslock.Held(oslock.RunnerLock(s.Loop))}, true, nil
+		Running: oslock.Held(oslock.RunnerLock(s.Loop)), Language: s.Language, Text: text}, true, nil
 }
 
 func repoName(repo string) string {
@@ -96,7 +104,7 @@ func (f folder) Place(repo string) (string, string, error) {
 	base := filepath.Join(f.home, reportsDir)
 	entries, err := os.ReadDir(base)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", "", fmt.Errorf("%s を読めない: %w", base, err)
+		return "", "", message.Errorf("%s を読めない: %w", "Cannot read %s: %w", base, err)
 	}
 	last := 0
 	for _, e := range entries {
@@ -126,7 +134,7 @@ func (f folder) claim(draft application.Draft) error {
 	case errors.Is(err, fs.ErrExist):
 		return errTaken
 	case err != nil:
-		return fmt.Errorf("ループのフォルダを作れない: %w", err)
+		return message.Errorf("ループのフォルダを作れない: %w", "Cannot create the folder of the loop: %w", err)
 	}
 	return nil
 }
@@ -137,14 +145,14 @@ func (f folder) Write(draft application.Draft) error {
 	}
 	for path, body := range draft.Rules {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			return fmt.Errorf("決まりのファイルのフォルダを作れない: %w", err)
+			return message.Errorf("決まりのファイルのフォルダを作れない: %w", "Cannot create the folder for the rule files: %w", err)
 		}
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-			return fmt.Errorf("決まりのファイルを書けない: %w", err)
+			return message.Errorf("決まりのファイルを書けない: %w", "Cannot write a rule file: %w", err)
 		}
 	}
 	if err := os.MkdirAll(filepath.Join(draft.Reports, "requests"), 0o700); err != nil {
-		return fmt.Errorf("受け箱を作れない: %w", err)
+		return message.Errorf("受け箱を作れない: %w", "Cannot create the request inbox: %w", err)
 	}
 	config, err := filepath.EvalSymlinks(draft.Config)
 	if err != nil {
@@ -154,7 +162,7 @@ func (f folder) Write(draft application.Draft) error {
 		return err
 	}
 	if _, err := settings.Read(draft.Config); err != nil {
-		return fmt.Errorf("書いた設定を読み直せない: %w", err)
+		return message.Errorf("書いた設定を読み直せない: %w", "Cannot read back the settings just written: %w", err)
 	}
 	return nil
 }

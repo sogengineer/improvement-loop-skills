@@ -104,7 +104,9 @@ func TestTheEntryTellsHowToReinstallWhenNoBinaryCanRun(t *testing.T) {
 			t.Parallel()
 			e := newEntry(t, c.uname)
 			c.arrange(t, e)
-			want := result{code: 1, errOut: "loopctl: この機械（" + c.uname + "）で動く実行ファイルが入っていない。" +
+			want := result{code: 1, errOut: "loopctl: no executable for this machine (" + c.uname + ") is installed. " +
+				"Builds are provided for Mac and Linux on arm64 and x64. If this is one of them, run npm install -g improvement-loop@latest again.\n" +
+				"loopctl: この機械（" + c.uname + "）で動く実行ファイルが入っていない。" +
 				"配っているのは Mac と Linux の arm64・x64。その機械なら、npm install -g improvement-loop@latest を流し直す\n"}
 			if got := e.run(t, e.dir, e.command, "runner"); got != want {
 				t.Errorf("1 と案内を期待する: %+v", got)

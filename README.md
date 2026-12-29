@@ -11,7 +11,7 @@ English | [日本語](README.ja.md)
 
 **Leave your problems, and AI picks, verifies, builds, and opens the PR, all unattended.**
 
-![version 1.29.2](https://img.shields.io/badge/version-1.29.2-3e481d?style=flat-square)
+![version 1.30.0](https://img.shields.io/badge/version-1.30.0-3e481d?style=flat-square)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-74834a?style=flat-square)
 ![License MIT](https://img.shields.io/badge/license-MIT-74834a?style=flat-square)
 ![Runs unattended](https://img.shields.io/badge/runs-unattended_on_a_schedule-f0ad0a?style=flat-square)
@@ -22,7 +22,7 @@ English | [日本語](README.ja.md)
 
 You file requests, then review the finished PR and its evidence and decide whether to merge.
 
-The Loop Board screens, command-line messages, detailed guides, and the pull request text the loop writes are currently in Japanese.
+`loopctl init`, `request`, and `setup` work in English and Japanese. The Loop Board screens, the other commands, the detailed guides, and the pull requests and questions the loop writes are still only in Japanese.
 
 | Reader | Start here |
 |---|---|
@@ -85,7 +85,7 @@ cd my-app
 loopctl init
 ```
 
-It reads the repository and proposes settings. You only need to check that the check command is right. If it is wrong, answer `n` and rewrite it. The output is in Japanese. Here is a translation:
+It reads the repository and proposes settings. You only need to check that the check command is right. If it is wrong, answer `n` and rewrite it.
 
 ```text
 Target: you/my-app (main)  ~/my-app
@@ -94,9 +94,10 @@ Check: npm run check (from package.json)
 Build: npm run build (from package.json)
 Independent review: codex exec --sandbox read-only
 Agent: claude -p --permission-mode auto (edits and commands go through Claude Code's automatic review)
-Amount: 3 rounds (up to 2 per round)
+Rounds: 3 (max PRs per round: 2)
 Folder: ~/agent-reports/my-app-1
 Installs: Claude Code skills and hooks, Loop Board (~/Applications)
+Language: English (--lang ja for 日本語)
 
 Create it with these settings? [Y/n]
 ```

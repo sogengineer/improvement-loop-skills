@@ -210,7 +210,7 @@ func commonFields(npmVersion, head string) map[string]any {
 	return map[string]any{
 		"name":        "improvement-loop",
 		"version":     npmVersion,
-		"description": "人の要求と改善の候補から、採否・事実の調べ・設計・実装・独立レビュー・PR までを無人で進める、Claude Code のスキル集。",
+		"description": "Claude Code skills that turn the problems you leave into draft pull requests, unattended: pick, verify, build, and open the PR with evidence.",
 		"license":     "MIT",
 		"homepage":    "https://github.com/sogengineer/improvement-loop-skills#readme",
 		"repository":  map[string]any{"type": "git", "url": "git+https://github.com/sogengineer/improvement-loop-skills.git"},

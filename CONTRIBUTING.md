@@ -21,7 +21,8 @@ internal/board/                  Loop Board の画面のデータと、画面を
 internal/distribution/           導入のコマンド（init・request・setup）と、省いた --config の補い
 internal/hooks/                  ガードのフックの判定（propertyguard・prpermission・commentpolicy・uiprinciples）
 internal/devtools/               開発の道具（checkplan・tlacheck・lintrun・ledger・budget・gen）。各 README に場所と入口
-internal/archrule/               層の向きと依存の検査
+internal/i18n/                   日本語と英語の組にした文（message）・機械の言語の見分け方（locale）・端末へ出す口（terminal）
+internal/archrule/               層の向きと依存・日本語と英語の組の検査
 internal/scenario/               要求から PR までを偽のエージェントで通す筋書きの試験
 testdata/                        返答・フックなどの固めた見本
 tools/                           検査の表（check-plan.json）・不安定なテストの隔離（flaky-quarantine.json）・性質の台帳（property-ledger/）・指摘の台帳（findings-ledger/）・TLA+ のコンテナ（tla/）・Go の lint（gorules/・golangci-lint.version・declscope.version）・用語集の語（glossary/）
@@ -31,6 +32,7 @@ tools/                           検査の表（check-plan.json）・不安定�
 
 - 新しく書く文書・依頼文・PR の本文は、[GLOSSARY.md](GLOSSARY.md) の言葉で書く。言葉を足す・変えるときは、先に GLOSSARY.md を直す。古い言い方は [AGENTS.md](AGENTS.md) の表にあり、コードの識別子と JSON のキーは lint（`tools/gorules`）が止める。
 - README は英語の版（`README.md`・`packaging/npm/README.md`）と日本語の版（`README.ja.md`）を同じ PR で直す。`internal/devtools/gen` のテストは、4つの README の中身が控え（`internal/devtools/gen/testdata/readme_pair.sha256`）と違うと落ちる。両方の版を合わせてから `go test ./internal/devtools/gen -run TestReadmeVersionsStayInStep -update` で控えを書き直す（版のバッジの番号だけの変更では落ちない）。訳が合っているかはテストで分からないので、レビューで見る。
+- 人に見せる文は、日本語と英語の組で書く（`internal/i18n/domain/message` の `message.New`。誤りは `message.Errorf`）。どちらの言語で出すかは、端末や画面に出す所で決める。両方に対応した所は `internal/archrule/bilingual_test.go` の `bilingualPlaces` にあり、そこに日本語だけの文があるとテストが落ちる。新しく対応した所は、この一覧に足す。訳が合っているかはテストで分からないので、レビューで見る。
 - 各スキルが単体で動くよう、共有する文はスキルごとに写して持つ。文を直すときは正本を直し、写しを正本と同じ文にそろえる（一覧は下の「写しと正本」）。
 - ほかのリポジトリから写した文は、写しのファイルの `---` より上に、元の著作権の表示と許諾の文全文・出どころ（版と元の場所）・元から変えた点を置く。下の「写しと正本」の表（内の正本どうし）には載せない。例: `skills/requirement-definition/references/term-selection.md`
 - コメントは、まず消す。残すのは知らずに直すと壊れる理由だけで、Go は `// WHY: <こうしないと何が起きるか>` の1行・100字まで。言い直しと文書の番号（決定・契約・設計書・指摘・PR・段階）は書かない（lint の comment-why と comment-no-refs が止める）。lint の抑制（`//nolint`）は書かない（数は予算で0）。

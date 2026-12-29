@@ -3,9 +3,10 @@
 package domain
 
 import (
-	"errors"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -14,8 +15,9 @@ const (
 )
 
 var (
-	ErrEmptyRequest = errors.New("困りごとの文が空")
-	ErrLongRequest  = errors.New("困りごとの本文が2,000字を超える。短くしてから置く")
+	ErrEmptyRequest = message.Errorf("困りごとの文が空", "The problem is empty")
+	ErrLongRequest  = message.Errorf("困りごとの本文が2,000字を超える。短くしてから置く",
+		"The problem is longer than 2,000 characters. Shorten it, then file it again.")
 )
 
 type Request struct{ title, body string }

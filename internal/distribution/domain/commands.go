@@ -130,7 +130,7 @@ func (f Facts) prepare() Command {
 			lines, from = append(lines, c.line), append(from, c.from)
 		}
 	}
-	return NewCommand(strings.Join(lines, " && "), strings.Join(from, "・"))
+	return NewCommand(strings.Join(lines, " && "), strings.Join(from, ", "))
 }
 
 // WHY: npm init の test は必ず落ち、watch の script は終わらないので、検査にすると回せない

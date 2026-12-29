@@ -3,11 +3,10 @@
 package application
 
 import (
-	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -18,14 +17,19 @@ const (
 )
 
 var (
-	ErrNotRepository   = errors.New("git のリポジトリでない。対象のリポジトリのフォルダで loopctl init を流す")
-	ErrNotGitHub       = errors.New("origin が GitHub のリポジトリでない。origin に GitHub の URL を置いてから、もう一度 loopctl init を流す")
-	ErrNoGh            = errors.New("gh が無い。GitHub CLI を入れて gh auth login をしてから、もう一度 loopctl init を流す")
-	ErrNoPermission    = errors.New("に書き込む権限が無い。権限をもらってから、もう一度 loopctl init を流す")
-	ErrNoCommit        = errors.New("GitHub のリポジトリに、まだコミットが無い。最初のコミットを push してから、もう一度 loopctl init を流す")
-	ErrNoClaude        = errors.New("claude が無い。Claude Code を入れてから、もう一度 loopctl init を流す")
-	ErrOtherRepository = errors.New("別のリポジトリ")
-	ErrRunnerRunning   = errors.New("前のループのランナーが動いている")
+	ErrNotRepository = message.Errorf("git のリポジトリでない。対象のリポジトリのフォルダで loopctl init を流す",
+		"This is not a git repository. Run loopctl init in the folder of the target repository.")
+	ErrNotGitHub = message.Errorf("origin が GitHub のリポジトリでない。origin に GitHub の URL を置いてから、もう一度 loopctl init を流す",
+		"origin is not a GitHub repository. Point origin at its GitHub URL, then run loopctl init again.")
+	ErrNoGh = message.Errorf("gh が無い。GitHub CLI を入れて gh auth login をしてから、もう一度 loopctl init を流す",
+		"gh was not found. Install the GitHub CLI, run gh auth login, then run loopctl init again.")
+	ErrNoPermission = message.Errorf("書き込む権限が無い", "You have no write access")
+	ErrNoCommit     = message.Errorf("GitHub のリポジトリに、まだコミットが無い。最初のコミットを push してから、もう一度 loopctl init を流す",
+		"The GitHub repository has no commits yet. Push the first commit, then run loopctl init again.")
+	ErrNoClaude = message.Errorf("claude が無い。Claude Code を入れてから、もう一度 loopctl init を流す",
+		"claude was not found. Install Claude Code, then run loopctl init again.")
+	ErrOtherRepository = message.Errorf("別のリポジトリ", "another repository")
+	ErrRunnerRunning   = message.Errorf("前のループのランナーが動いている", "The runner of the previous loop is still running")
 )
 
 type Repository interface {
@@ -51,8 +55,8 @@ type LoopFolder interface {
 }
 
 type Finisher interface {
-	Needed() (bool, error)
-	Finish() error
+	Needed(l message.Language) (bool, error)
+	Finish(l message.Language) error
 }
 
 type Hosted struct {
@@ -64,6 +68,8 @@ type Previous struct {
 	Prepare, Check, Build, Review, Agent       string
 	Rounds, Themes                             int
 	Started, Finished, Running                 bool
+	Language                                   message.Language
+	Text                                       string
 }
 
 type Plan struct {
@@ -74,7 +80,8 @@ type Plan struct {
 	Previous                           *Previous
 	Missing                            string
 	Finishing, Table                   bool
-	Warnings                           []string
+	Warnings                           []message.Text
+	Language                           message.Language
 }
 
 type Draft struct {
@@ -87,31 +94,52 @@ type Initializer struct {
 	repo     Repository
 	folder   LoopFolder
 	finisher Finisher
+	machine  message.Language
 }
 
-func NewInitializer(repo Repository, folder LoopFolder, finisher Finisher) Initializer {
-	return Initializer{repo: repo, folder: folder, finisher: finisher}
+func NewInitializer(repo Repository, folder LoopFolder, finisher Finisher, machine message.Language) Initializer {
+	return Initializer{repo: repo, folder: folder, finisher: finisher, machine: machine}
 }
 
-func (in Initializer) Survey(from string) (Plan, error) {
+// WHY: 言語を先に決めて断るときも返さないと、続けているループと違う言語で理由が出る
+func (in Initializer) Survey(from string, asked message.Language) (Plan, error) {
+	p := Plan{Agent: newAgent, Rounds: newRounds, Themes: newThemes, Language: in.machine}
+	if from == "" {
+		from = in.repo.Remembered()
+	}
+	prev, found, err := in.folder.Previous(from)
+	switch {
+	case asked != "":
+		p.Language = asked
+	case found:
+		p.Language = prev.Language
+	}
+	if err != nil {
+		return p, err
+	}
 	root, ok := in.repo.Root()
 	if !ok {
-		return Plan{}, ErrNotRepository
+		return p, ErrNotRepository
 	}
 	hosted, err := in.hosted(root)
 	if err != nil {
-		return Plan{}, err
+		return p, err
 	}
 	if !in.repo.Installed("claude") {
-		return Plan{}, ErrNoClaude
+		return p, ErrNoClaude
 	}
-	p := Plan{Repo: hosted.Repo, Project: root, MainBranch: hosted.Branch, Summary: hosted.Summary,
-		Agent: newAgent, Rounds: newRounds, Themes: newThemes}
-	if err := in.inherit(&p, from); err != nil {
-		return Plan{}, err
+	p.Repo, p.Project, p.MainBranch, p.Summary = hosted.Repo, root, hosted.Branch, hosted.Summary
+	if found {
+		err = in.inherit(&p, prev)
+	} else {
+		p.Missing = from
+		p.Reports, p.Config, err = in.folder.Place(p.Repo)
 	}
-	if p.Finishing, err = in.finisher.Needed(); err != nil {
-		return Plan{}, err
+	if err != nil {
+		return p, err
+	}
+	if p.Finishing, err = in.finisher.Needed(p.Language); err != nil {
+		return p, err
 	}
 	p.Table = in.repo.CheckTable(p.Project)
 	if p.Previous == nil {
@@ -135,42 +163,28 @@ func (in Initializer) hosted(root string) (Hosted, error) {
 	}
 	h, err := in.repo.Hosted(origin)
 	if err != nil {
-		return Hosted{}, fmt.Errorf("GitHub のリポジトリを読めない。gh auth login を確かめてから、もう一度 loopctl init を流す: %w", err)
+		return Hosted{}, message.Errorf("GitHub のリポジトリを読めない。gh auth login を確かめてから、もう一度 loopctl init を流す: %w",
+			"Cannot read the GitHub repository. Check gh auth login, then run loopctl init again: %w", err)
 	}
 	switch {
 	case h.Permission != "ADMIN" && h.Permission != "MAINTAIN" && h.Permission != "WRITE":
-		return Hosted{}, fmt.Errorf("%s %w", h.Repo, ErrNoPermission)
+		return Hosted{}, message.Errorf("%s に%w。権限をもらってから、もう一度 loopctl init を流す",
+			"%[2]w to %[1]s. Get access, then run loopctl init again.", h.Repo, ErrNoPermission)
 	case h.Branch == "":
 		return Hosted{}, ErrNoCommit
 	}
 	return h, nil
 }
 
-func (in Initializer) inherit(p *Plan, from string) error {
-	if from == "" {
-		from = in.repo.Remembered()
+func (in Initializer) inherit(p *Plan, prev Previous) error {
+	if !strings.EqualFold(prev.Repo, p.Repo) {
+		return message.Errorf("前の設定 %s は%w（%s）の物。--from で今のリポジトリの設定を指して、もう一度 loopctl init を流す",
+			"The previous settings %s belong to %w (%s). Point --from at the settings of this repository, then run loopctl init again.",
+			prev.Config, ErrOtherRepository, prev.Repo)
 	}
-	var prev Previous
-	found := false
-	if from != "" {
-		var err error
-		if prev, found, err = in.folder.Previous(from); err != nil {
-			return err
-		}
-		if !found {
-			p.Missing = from
-		}
-	}
-	if !found {
-		var err error
-		p.Reports, p.Config, err = in.folder.Place(p.Repo)
-		return err
-	}
-	switch {
-	case !strings.EqualFold(prev.Repo, p.Repo):
-		return fmt.Errorf("前の設定 %s は%w（%s）の物。--from で今のリポジトリの設定を指して、もう一度 loopctl init を流す", prev.Config, ErrOtherRepository, prev.Repo)
-	case prev.Running:
-		return fmt.Errorf("%w。loopctl runner instruct --config %s halt で止めてから、もう一度 loopctl init を流す", ErrRunnerRunning, prev.Config)
+	if prev.Running {
+		return message.Errorf("%w。loopctl runner instruct --config %s halt で止めてから、もう一度 loopctl init を流す",
+			"%w. Stop it with loopctl runner instruct --config %s halt, then run loopctl init again.", ErrRunnerRunning, prev.Config)
 	}
 	p.Previous, p.MainBranch = &prev, prev.MainBranch
 	// WHY: 別の clone や動かす前の場所を引き継ぐと、今いる所でないチェックアウトを読み書きする
@@ -188,17 +202,20 @@ func (in Initializer) inherit(p *Plan, from string) error {
 	return err
 }
 
-func (in Initializer) warnings(p Plan) []string {
-	var out []string
+func (in Initializer) warnings(p Plan) []message.Text {
+	var out []message.Text
 	branch, behind := in.repo.Drift(p.Project, p.MainBranch)
 	if branch != p.MainBranch {
-		out = append(out, fmt.Sprintf("本体のチェックアウトが %s を開いている（AI はここの中身を読んで困りごとを探す）。%s に切り替えてから回すとよい", branch, p.MainBranch))
+		out = append(out, message.New("本体のチェックアウトが %s を開いている（AI はここの中身を読んで困りごとを探す）。%s に切り替えてから回すとよい",
+			"The main checkout is on %s. The AI reads these files to look for problems, so switch to %s before you run the loop.", branch, p.MainBranch))
 	}
 	if behind > 0 {
-		out = append(out, fmt.Sprintf("手元の %s が origin/%s より %d コミット遅れている。git pull で合わせる", p.MainBranch, p.MainBranch, behind))
+		out = append(out, message.New("手元の %s が origin/%s より %d コミット遅れている。git pull で合わせる",
+			"Your local %s is behind origin/%s (missing commits: %d). Run git pull to catch up.", p.MainBranch, p.MainBranch, behind))
 	}
 	if p.Previous != nil && p.Previous.Started && !p.Previous.Finished {
-		out = append(out, "前のループがまだ途中（前のループは残る。これからの loopctl runner は新しい方を回す）")
+		out = append(out, message.New("前のループがまだ途中（前のループは残る。これからの loopctl runner は新しい方を回す）",
+			"The previous loop has not finished. It is kept, and loopctl runner runs the new one from now on."))
 	}
 	return out
 }
@@ -210,7 +227,7 @@ func (in Initializer) Create(p Plan) (unregistered, err error) {
 		return nil, err
 	}
 	if p.Finishing {
-		if err := in.finisher.Finish(); err != nil {
+		if err := in.finisher.Finish(p.Language); err != nil {
 			return nil, err
 		}
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	record "github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -54,7 +55,7 @@ func newPlan(t *testing.T, f application.LoopFolder, project string) application
 	}
 	return application.Plan{Repo: "o/app", Project: project, MainBranch: "main", Summary: "家計簿の: アプリ\nの続き", Agent: "claude -p --permission-mode auto",
 		Reports: reports, Config: config, Prepare: domain.NewCommand("npm ci", ""), Check: domain.NewCommand(`npm run check -- "a: b"`, ""),
-		Rounds: 3, Themes: 2}
+		Rounds: 3, Themes: 2, Language: message.Japanese}
 }
 
 func create(t *testing.T, f application.LoopFolder, p application.Plan) {
@@ -231,7 +232,38 @@ func unstarted(t *testing.T, f application.LoopFolder, config string) applicatio
 	if err != nil || prev.Started {
 		t.Fatalf("%+v %v", prev, err)
 	}
-	return application.Plan{Previous: &prev, Project: prev.Project, Config: config, Reports: prev.Reports, Check: domain.NewCommand("make ci", "")}
+	return application.Plan{Previous: &prev, Project: prev.Project, Config: config, Reports: prev.Reports, Check: domain.NewCommand("make ci", ""), Language: prev.Language}
+}
+
+func TestANewConfigIsWrittenInTheChosenLanguage(t *testing.T) {
+	for l, header := range map[message.Language]string{message.Japanese: "# 改善ループの設定", message.English: "# Settings of the improvement loop"} {
+		f, _, project := newFolder(t)
+		p := newPlan(t, f, project)
+		p.Language = l
+		create(t, f, p)
+		if got := read(t, p.Config); !strings.HasPrefix(got, header) || !strings.Contains(got, "\nlanguage: "+string(l)+"\n") {
+			t.Errorf("%s:\n%s", l, got)
+		}
+	}
+}
+
+func TestTheLanguageOfThePreviousLoopChangesOnlyWhenAskedTo(t *testing.T) {
+	for _, c := range []struct {
+		written string
+		asked   message.Language
+		want    string
+	}{{"", message.Japanese, ""}, {"", message.English, "language: en\n"}, {"language: en # 言語\n", message.Japanese, "language: ja # 言語\n"}} {
+		f, home, project := newFolder(t)
+		config, body := previousConfig(home, project)
+		write(t, config, body+c.written)
+		p := unstarted(t, f, config)
+		p.Language = c.asked
+		create(t, f, p)
+		got := read(t, config)
+		if _, line, found := strings.Cut(got, "language: "); found != (c.want != "") || (found && "language: "+line != c.want) || !strings.Contains(got, "# 手で足したコメント") {
+			t.Errorf("%q を %s に:\n%s", c.written, c.asked, got)
+		}
+	}
 }
 
 func TestAFolderTakenWhileWaitingIsNotOverwritten(t *testing.T) {
@@ -264,17 +296,37 @@ func TestALoopStartedWhileWaitingKeepsItsConfig(t *testing.T) {
 }
 
 func TestAConfigChangedWhileWaitingIsNotOverwritten(t *testing.T) {
+	for from, to := range map[string]string{"make check": "make all", "user-persona: 家族": "user-persona: 友人"} {
+		f, home, project := newFolder(t)
+		config, body := previousConfig(home, project)
+		write(t, config, body)
+		draft, err := f.Draft(unstarted(t, f, config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		changed := strings.Replace(body, from, to, 1)
+		write(t, config, changed)
+		if err := f.Write(draft); !errors.Is(err, errChanged) || read(t, config) != changed {
+			t.Errorf("見せた後に %q へ直された設定を上書きした %v", to, err)
+		}
+	}
+}
+
+func TestTheNextLoopIsWrittenAsShownEvenIfThePreviousConfigChangesMeanwhile(t *testing.T) {
 	f, home, project := newFolder(t)
 	config, body := previousConfig(home, project)
 	write(t, config, body)
-	draft, err := f.Draft(unstarted(t, f, config))
+	begin(t, filepath.Dir(config))
+	prev, _, err := f.Previous(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := strings.Replace(body, "make check", "make all", 1)
-	write(t, config, changed)
-	if err := f.Write(draft); !errors.Is(err, errChanged) || read(t, config) != changed {
-		t.Fatalf("見せた後に直された設定を上書きした %v", err)
+	p := newPlan(t, f, project)
+	p.Previous, p.Check, p.Language = &prev, domain.NewCommand("make check", ""), prev.Language
+	write(t, config, strings.Replace(body, "make check", "make all", 1)+"language: en\n")
+	create(t, f, p)
+	if s, err := settings.Read(p.Config); err != nil || s.CheckCommand != "make check" || s.Language != message.Japanese {
+		t.Fatalf("見せた内容と違う設定を書いた %q %q %v", s.CheckCommand, s.Language, err)
 	}
 }
 

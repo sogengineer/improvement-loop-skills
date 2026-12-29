@@ -4,7 +4,7 @@ English | [日本語](https://github.com/sogengineer/improvement-loop-skills/blo
 
 Claude Code skills that work unattended. Leave your problems, and they pick, verify, build, and open draft pull requests.
 
-The Loop Board screens, command-line messages, detailed guides, and the pull request text the loop writes are currently in Japanese.
+`loopctl init`, `request`, and `setup` work in English and Japanese. The Loop Board screens, the other commands, the detailed guides, and the pull requests and questions the loop writes are still only in Japanese.
 
 ```sh
 npm install -g improvement-loop
