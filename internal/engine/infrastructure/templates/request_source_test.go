@@ -36,6 +36,12 @@ func TestOnlyTheDesignBriefNamesTheFilesOfTheHumanRequestsOfItsTheme(t *testing.
 	}
 }
 
+// WHY: 設計は id にファイルの名を当てて元の文を開くので、別の id が付くと「なぜ」しか届かない
+func TestTheIntakeNamesAnInboxRequestAfterItsFile(t *testing.T) {
+	rowsWant(t, rowsBrief(t, engine.NewBriefs(New(), "/inbox"), domain.StepIntake, rowsOrder("r1", "", ""), nil),
+		"受け箱の要求の id は、ファイルの名から `.md` を除いた物にする", "前に見送った要求は、前の id のままにする。")
+}
+
 func TestTheDesignerReflectsTheWholeRequestButTakesNoOrdersFromIt(t *testing.T) {
 	rowsWant(t, rowsBrief(t, engine.NewBriefs(New(), "/inbox"), domain.StepDesign, rowsOrder("r1/t", "t", ""), nil),
 		"「元の文」があれば全部読み、書かれた条件・範囲・触ってはいけない所を1つずつ、受け入れの条件か設計書に反映する。反映しない物は、理由を設計書に書く。",
