@@ -10,6 +10,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -111,14 +112,14 @@ func designSummary(entries []domain.Entry, lane string) string {
 }
 
 // WHY: 本文の無い古い記録がある。代わりを組まないと、空の本文で PR を出す
-func pullBody(in wrap.BriefInputs) string {
+func pullBody(l message.Language, in wrap.BriefInputs) string {
 	o := in.Order
 	lane := progress.ThemeLane(o.Round, o.Theme)
 	body := lastOf(in.Entries, lane, domain.StepAccept, pullBodyText)
 	if body == "" {
-		body = shortBody(Adopted(in.Entries, o.Round, o.Theme))
+		body = shortBody(l, Adopted(in.Entries, o.Round, o.Theme))
 	}
-	for _, note := range []string{fallbackNote(in.Entries, o.Round, lane), in.GuardNote} {
+	for _, note := range []string{fallbackText(l, in.Entries, o.Round, lane), in.GuardNote} {
 		if note != "" {
 			body = strings.TrimRight(body, "\n") + "\n\n" + note + "\n"
 		}
@@ -133,7 +134,7 @@ func pullBodyText(r *result.Step) string {
 	return r.Accept.PullBodyText
 }
 
-func shortBody(requests []result.Request) string {
+func shortBody(l message.Language, requests []result.Request) string {
 	titles, whys := make([]string, 0, len(requests)), make([]string, 0, len(requests))
 	for _, q := range requests {
 		titles = append(titles, q.Title)
@@ -141,11 +142,22 @@ func shortBody(requests []result.Request) string {
 			whys = append(whys, strings.ReplaceAll(q.Why, "\n", " "))
 		}
 	}
-	return "## そもそもこの PR は何か\n\n- 何を変えたか: " + orNone(titles) + "\n- なぜ要るか: " + orNone(whys) + "\n"
+	listed := func(items []string) string {
+		if len(items) == 0 {
+			return message.New("なし", "Not recorded").In(l)
+		}
+		return strings.Join(items, message.New("・", "; ").In(l))
+	}
+	return message.New("## そもそもこの PR は何か\n\n- 何を変えたか: %s\n- なぜ要るか: %s\n",
+		"## What this PR is about\n\n- What changed: %s\n- Why it is needed: %s\n", listed(titles), listed(whys)).In(l)
+}
+
+func fallbackNote(entries []domain.Entry, round int, lane string) string {
+	return fallbackText(message.Japanese, entries, round, lane)
 }
 
 // WHY: 始まりの行だけで数えると、起こせなかった独立レビューまで代わりの席で取ったと本文に書く
-func fallbackNote(entries []domain.Entry, round int, lane string) string {
+func fallbackText(l message.Language, entries []domain.Entry, round int, lane string) string {
 	issued := map[int64]domain.Entry{}
 	var seats []string
 	for _, e := range entries {
@@ -167,7 +179,12 @@ func fallbackNote(entries []domain.Entry, round int, lane string) string {
 	if len(seats) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("独立レビューは、使用量の上限のため代わりの席（%s）で取った回があります。このため独立性は「%s」の水準です。", seats[len(seats)-1], sameModelNote)
+	level := sameModelNote
+	if l == message.English {
+		level = "another session of the same model"
+	}
+	return message.New("独立レビューは、使用量の上限のため代わりの席（%s）で取った回があります。このため独立性は「%s」の水準です。",
+		"Some independent reviews ran on the fallback seat (%s) because of the usage limit, so their independence is only at the level of \"%s\".", seats[len(seats)-1], level).In(l)
 }
 
 const sameModelNote = "同モデル別セッション"

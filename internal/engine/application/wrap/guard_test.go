@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"pgregory.net/rapid"
 )
@@ -125,8 +126,8 @@ func TestAGuardIsAcceptedOnlyWhenBothRunsAgreeOnPassAfterAndFailBefore(t *testin
 		for i := 0; i < guardTries; i++ {
 			ok = ok && after[i].err == nil && after[i].passed && before[i].err == nil && !before[i].passed
 		}
-		if got := guardVerdict(after, before); (got == "") != ok {
-			t.Fatalf("後 %+v 前 %+v で %q", after, before, got)
+		if got := guardVerdict(after, before); (got == message.Text{}) != ok {
+			t.Fatalf("後 %+v 前 %+v で %q", after, before, got.In(message.Japanese))
 		}
 	})
 }

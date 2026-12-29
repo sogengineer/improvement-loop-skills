@@ -5,11 +5,11 @@ package wrap
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -28,7 +28,7 @@ func (w *work) prePublish(ctx context.Context, pub *result.Publish) (bool, error
 	}
 	tree, err := w.d.Worktree.Tree(w.o.Cwd)
 	if err != nil {
-		return false, fmt.Errorf("木のハッシュを読めない: %w", err)
+		return false, message.Errorf("木のハッシュを読めない: %w", "Cannot read the tree hash: %w", err)
 	}
 	passed, failure := w.runNamed(ctx, w.o.Cwd, shape.CheckResult{Check: w.d.PrePublish, Tree: tree})
 	if !passed {
@@ -49,7 +49,7 @@ func (w *work) runNamed(ctx context.Context, cwd string, cr shape.CheckResult) (
 	if cr.Passed {
 		return true, ""
 	}
-	return false, failureLine(cr.Check, err)
+	return false, failureLine(w.d.Language, cr.Check, err)
 }
 
 // WHY: 壊れた main の上に積まないよう、エージェントを起こす前に main の中身で検査する
@@ -59,11 +59,11 @@ func (w *work) baseline(ctx context.Context) (bool, error) {
 	}
 	tree, err := w.d.Worktree.Rev(w.o.Project, w.d.MainRef+"^{tree}")
 	if err != nil {
-		return false, fmt.Errorf("main の木を読めない: %w", err)
+		return false, message.Errorf("main の木を読めない: %w", "Cannot read the tree of main: %w", err)
 	}
 	passed, failure := w.runNamed(ctx, w.o.Project, shape.CheckResult{Check: w.d.Baseline, Tree: tree})
 	if !passed {
-		w.out.Result = &result.Step{Questions: []result.Question{baselineQuestion(failure)}}
+		w.out.Result = &result.Step{Questions: []result.Question{baselineQuestion(w.d.Language, failure)}}
 		w.out.Usage = domain.NewMissingUsage(engineStepUsage)
 	}
 	return passed, nil
@@ -86,14 +86,20 @@ func (w *work) skipped() bool {
 	return skip
 }
 
-func baselineQuestion(failure string) result.Question {
+func baselineQuestion(l message.Language, failure string) result.Question {
+	say := func(t message.Text) string { return t.In(l) }
 	return result.Question{
-		ID: BaselineQuestion, Kind: "decision", Title: "main の検査が落ちている（基本の検証）",
-		Premise: "壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。" + failure,
+		ID: BaselineQuestion, Kind: "decision",
+		Title: say(message.New("main の検査が落ちている（基本の検証）", "The checks of main are failing (baseline check)")),
+		Premise: say(message.New("壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。%s",
+			"To avoid building on a broken main, the checks ran on the contents of main and failed. %s", failure)),
 		Choices: []result.Choice{
-			{ID: baselineRetry, Label: "main を直したので、もう一度回す", Effect: "同じステップで基本の検証から回し直す"},
-			{ID: baselineSkip, Label: "検査を飛ばして進める", Effect: "このレーンでは、このステップが通るまで基本の検証を回さない"},
+			{ID: baselineRetry, Label: say(message.New("main を直したので、もう一度回す", "main is fixed, run again")),
+				Effect: say(message.New("同じステップで基本の検証から回し直す", "Runs the same step again from the baseline check"))},
+			{ID: baselineSkip, Label: say(message.New("検査を飛ばして進める", "Skip the check and go on")),
+				Effect: say(message.New("このレーンでは、このステップが通るまで基本の検証を回さない", "This lane runs no baseline check until this step passes"))},
 		},
-		Recommended: baselineRetry, Why: "main が落ちたまま積むと、テーマの検査が main の落ちで止まる",
+		Recommended: baselineRetry,
+		Why:         say(message.New("main が落ちたまま積むと、テーマの検査が main の落ちで止まる", "Building on a failing main stops the theme checks on the failures of main")),
 	}
 }

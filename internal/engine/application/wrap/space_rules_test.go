@@ -50,8 +50,8 @@ func TestANewWorktreeIsMadeOnlyWhenTheMeasuredSpaceReachesTheLimit(t *testing.T)
 
 func TestTheSpaceQuestionDoesNotRoundTheFreeSpaceUpToTheLimit(t *testing.T) {
 	for want, q := range map[string]result.Question{
-		"空きは 19.9GB で、下限の 20GB ":    askSpace(19_990_000_000, 20_000_000_000, nil),
-		"空きは 20.4GB で、下限の 20.45GB ": askSpace(20_449_000_000, 20_450_000_000, nil),
+		"空きは 19.9GB で、下限の 20GB ":    askSpace("", 19_990_000_000, 20_000_000_000, nil),
+		"空きは 20.4GB で、下限の 20.45GB ": askSpace("", 20_449_000_000, 20_450_000_000, nil),
 	} {
 		if !strings.Contains(q.Premise, want) {
 			t.Errorf("足りないのに、下限と同じ空きに見える: %s", q.Premise)

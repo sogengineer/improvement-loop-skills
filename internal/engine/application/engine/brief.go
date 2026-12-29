@@ -45,7 +45,7 @@ func NewBriefs(templates brief.TemplateSource, requests string) Briefs {
 func (b Briefs) Render(id domain.StepID, in wrap.BriefInputs) (string, error) {
 	o := in.Order
 	if id == domain.StepPublish {
-		return pullBody(in), nil
+		return pullBody(b.language, in), nil
 	}
 	given := GivenTo(id, o, in.Entries)
 	var heard []result.Answer

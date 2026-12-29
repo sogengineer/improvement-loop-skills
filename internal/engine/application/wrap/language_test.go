@@ -1,0 +1,152 @@
+//declscope:core
+
+package wrap
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+)
+
+var languageJapanese = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}、。「」（）・]`)
+
+// WHY: 記録の行を読み分ける頭の字は、英語のループでも日本語のまま書く
+func languageInEnglish(t *testing.T, what, text string) {
+	t.Helper()
+	rest := text
+	for _, head := range []string{ConflictRefusal, CIRefusal, PrePublishRefusal, ciUnfinished} {
+		rest = strings.TrimPrefix(rest, head)
+	}
+	if rest == "" || languageJapanese.MatchString(rest) {
+		t.Errorf("%s の英語に日本語が残るか、空: %q", what, text)
+	}
+}
+
+func questionText(q result.Question) string {
+	parts := make([]string, 0, 3+2*len(q.Choices))
+	parts = append(parts, q.Title, q.Premise, q.Why)
+	for _, c := range q.Choices {
+		parts = append(parts, c.Label, c.Effect)
+	}
+	return strings.Join(parts, "|")
+}
+
+func TestTheQuestionsOfTheEngineAreAskedInTheLanguageOfTheLoop(t *testing.T) {
+	ask := map[string]func(message.Language) result.Question{
+		"ディスクの空きが足りず、作業の場所を作れない|空きは 1.0GB で、下限の 2GB を下回っている。このテーマの作業だけを止めていて、何も消していない。|ディスクを空けてから選ぶと、このテーマの続きから進む|もう一度|空きを測り直す。足りていれば進み、足りなければまたここで待つ": func(l message.Language) result.Question {
+			return askSpace(l, 1e9, 2e9, nil)
+		},
+		"ディスクの空きを測れず、作業の場所を作れない|空きが下限の 2GB 以上あるかを確かめられなかった。このテーマの作業だけを止めていて、何も消していない。|ディスクを空けてから選ぶと、このテーマの続きから進む|もう一度|空きを測り直す。足りていれば進み、足りなければまたここで待つ": func(l message.Language) result.Question {
+			return askSpace(l, 0, 2e9, errors.New("x"))
+		},
+		"main の検査が落ちている（基本の検証）|壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。base: x|main が落ちたまま積むと、テーマの検査が main の落ちで止まる|main を直したので、もう一度回す|同じステップで基本の検証から回し直す|検査を飛ばして進める|このレーンでは、このステップが通るまで基本の検証を回さない": func(l message.Language) result.Question {
+			return baselineQuestion(l, "base: x")
+		},
+	}
+	for ja, q := range ask {
+		if got := questionText(q(message.Japanese)); got != ja || questionText(q("")) != ja {
+			t.Errorf("日本語の問いが変わった: %q（期待 %q）", got, ja)
+		}
+		languageInEnglish(t, ja, questionText(q(message.English)))
+	}
+}
+
+func TestTheReasonOfABranchThatDivergedIsInTheLanguageOfTheLoop(t *testing.T) {
+	o := orderFor(domain.StepPublish)
+	ja := "PR のブランチが、ループの手元と別々に進んだ（人が履歴を書き換えたか、公開前の直しがある間にコミットが足された）。手元のブランチ " +
+		ThemeBranch(o) + " を PR に合わせてから「もう一度」を選ぶか、この PR を人が引き取る"
+	for _, l := range []message.Language{message.Japanese, message.English} {
+		r := newRig(checkedEntries("tree0"), nil, nil)
+		r.deps.Language = l
+		w := &work{d: r.deps, o: o, entries: checkedEntries("tree0"), branch: ThemeBranch(o), apart: true}
+		if err := w.publish(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		switch got := w.out.Result.Publish.Refused; {
+		case l == message.English:
+			languageInEnglish(t, "別々に進んだ", got)
+		case got != ja:
+			t.Errorf("日本語の字が変わった %q（期待 %q）", got, ja)
+		}
+	}
+}
+
+func TestTheReasonsAPullIsNotPublishedKeepTheirHeadAndAreOtherwiseInTheLanguageOfTheLoop(t *testing.T) {
+	cases := map[string]struct {
+		set  func(r *rig)
+		head string
+		ja   string
+	}{
+		"衝突":        {func(r *rig) { r.wt.conflicts = map[string][]string{"/w<-main": {"a.go", "b.go"}} }, ConflictRefusal, ConflictRefusal + "a.go・b.go"},
+		"PR の前の検査":  {func(r *rig) { r.deps.PrePublish, r.chk.failing = prePR, map[string]bool{prePR: true} }, PrePublishRefusal, ""},
+		"CI が落ちた":   {func(r *rig) { r.pub.ci = []shape.CIState{ciEnded(true, 1)} }, CIRefusal, ""},
+		"CI が終わらない": {func(r *rig) { r.pub.ci = []shape.CIState{ciRunning()} }, ciUnfinished, ciUnfinished + "40 分待っても終わらない検査がある"},
+	}
+	for name, c := range cases {
+		for _, l := range []message.Language{message.Japanese, message.English} {
+			r := newRig(checkedEntries("tree0"), nil, nil)
+			c.set(r)
+			r.deps.Language = l
+			got := published(t, r).Refused
+			switch {
+			case !strings.HasPrefix(got, c.head):
+				t.Errorf("%s %s: 頭の字が無い %q", name, l, got)
+			case l == message.English && name != "PR の前の検査":
+				languageInEnglish(t, name, got)
+			case l == message.Japanese && c.ja != "" && got != c.ja:
+				t.Errorf("%s: 日本語の字が変わった %q（期待 %q）", name, got, c.ja)
+			}
+		}
+	}
+}
+
+func TestTheReasonsAGuardIsNotAcceptedAreInTheLanguageOfTheLoop(t *testing.T) {
+	broken := []guardTrial{{err: errors.New("x")}, {err: errors.New("x")}}
+	passing, failing := []guardTrial{{passed: true}, {passed: true}}, []guardTrial{{}, {}}
+	flaky := []guardTrial{{passed: true}, {}}
+	for ja, why := range map[string]message.Text{
+		"直した後の中身で回していない":                    guardVerdict(nil, nil),
+		"直した後の中身で回せない（x）":                   guardVerdict(broken, nil),
+		"直した後の中身で、同じ試験の結果が回すたびに違う（決定論的でない）": guardVerdict(flaky, nil),
+		"直した後の中身で通らない":                      guardVerdict(failing, nil),
+		"直す前の中身で回せない（x）":                    guardVerdict(passing, broken),
+		"直す前の中身でも通る（直しを守っていない）":             guardVerdict(passing, passing),
+		"直す前の中身で、同じ試験の結果が回すたびに違う（決定論的でない）":  guardVerdict(passing, flaky),
+	} {
+		if got := why.In(message.Japanese); got != ja {
+			t.Errorf("日本語の理由が変わった: %q（期待 %q）", got, ja)
+		}
+		languageInEnglish(t, ja, why.In(message.English))
+	}
+	for _, reply := range [][]result.FindingReply{{{Finding: "f1", Action: "fixed", Evidence: "a.go"}}, nil} {
+		r := guardRig(t, true, reply)
+		r.deps.Language = message.English
+		got := mustRun(t, r, orderFor(domain.StepImplement)).Result.Implement.GuardRefused
+		if len(got) != 1 {
+			t.Fatalf("理由 %q", got)
+		}
+		languageInEnglish(t, "ガード", got[0])
+	}
+	entries := []domain.Entry{highReview(t, 5)}
+	languageInEnglish(t, "断り書き", guardNote(message.English, entries, "r1/t"))
+}
+
+func TestTheErrorsOfTheStepAreInTheLanguageOfTheLoop(t *testing.T) {
+	r := newRig(nil, nil, nil)
+	r.wt.failMerge = errors.New("x")
+	err := Run(context.Background(), r.deps, orderFor(domain.StepImplement))
+	if err == nil || !languageJapanese.MatchString(message.FromError(err).In(message.Japanese)) {
+		t.Fatalf("日本語の誤り: %v", err)
+	}
+	languageInEnglish(t, "取り込みの誤り", message.FromError(err).In(message.English))
+	languageInEnglish(t, "準備の終了コード", message.FromError(notZeroExit(nil)).In(message.English))
+	o := orderFor("nothing")
+	languageInEnglish(t, "知らないステップ", message.FromError(Run(context.Background(), r.deps, o)).In(message.English))
+}

@@ -4,13 +4,18 @@ package stepcli
 
 import (
 	"encoding/json"
+	"io"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/orderfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
@@ -63,6 +68,27 @@ func TestTheLanguageOfTheLoopReachesThePullBodyCheckAndTheLeftFindingsHeading(t 
 		brief, err := d.RenderBrief(domain.StepAccept, wrap.BriefInputs{Order: shape.Order{Round: 1, Lane: "r1/t", Theme: "t", Step: domain.StepAccept, Attempt: 1}, Entries: []domain.Entry{found}})
 		if err != nil || !strings.Contains(brief, want) {
 			t.Errorf("%q の受け入れの依頼文に %q が無い: %v\n%s", line, want, err, brief)
+		}
+	}
+}
+
+func TestTheLanguageOfTheLoopReachesThePublishScriptAndTheErrorsOfTheStep(t *testing.T) {
+	japanese := regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}]`)
+	for _, l := range []message.Language{message.Japanese, message.English} {
+		env := publishEnv([]string{"PUBLISH_LANGUAGE=x"}, settings.Settings{Language: l})
+		if !slices.Equal(env, []string{"PUBLISH_LANGUAGE=x", "PUBLISH_LANGUAGE=" + string(l)}) {
+			t.Errorf("公開のスクリプトに渡る環境: %q", env)
+		}
+		order := filepath.Join(t.TempDir(), "order.json")
+		if err := orderfile.NewWriter().Write(order, shape.Order{Lane: "r1", Step: "none"}, 1); err != nil {
+			t.Fatal(err)
+		}
+		var said strings.Builder
+		build := func(shape.Order) (wrap.Deps, error) { return wrap.Deps{Language: l}, nil }
+		code := run([]string{orderFlag, order}, io.Discard, &said, build, func() (func(), error) { return func() {}, nil })
+		text := strings.TrimPrefix(said.String(), "loopctl step: ")
+		if code != exitError || japanese.MatchString(text) != (l == message.Japanese) {
+			t.Errorf("%s の誤り: %d %q", l, code, text)
 		}
 	}
 }

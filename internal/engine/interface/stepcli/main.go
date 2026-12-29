@@ -13,6 +13,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/orderfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/signal"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -55,7 +56,7 @@ func run(args []string, stdout, stderr io.Writer, build builder, wait func() (fu
 	}
 	deps.FreeSlot = freeSlot
 	if err := wrap.Run(context.Background(), deps, order); err != nil {
-		say(stderr, "loopctl step: "+err.Error())
+		say(stderr, "loopctl step: "+message.FromError(err).In(deps.Language))
 		return exitError
 	}
 	return exitOK
