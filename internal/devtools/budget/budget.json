@@ -235,6 +235,16 @@
    ]
   },
   {
+   "id": "distribution_lines",
+   "label": "導入と設定づくりの行数（init・request・setup）",
+   "limit": 1560,
+   "count": "lines",
+   "in": [
+    "internal/distribution",
+    "skills"
+   ]
+  },
+  {
    "id": "standalone_skill_lines",
    "label": "単体で使うスキルの文（今の値から増やさない）",
    "limit": 1988,
