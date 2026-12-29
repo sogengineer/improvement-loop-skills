@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 )
@@ -35,7 +36,7 @@ func (g *git) run(ctx context.Context, dir string, args ...string) (string, erro
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return strings.TrimSpace(out.String()), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(errOut.String()))
+		return strings.TrimSpace(out.String()), message.Errorf("git %s: %w: %s", "git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(errOut.String()))
 	}
 	return strings.TrimSpace(out.String()), nil
 }
@@ -54,7 +55,7 @@ func (g *git) Prepare(ctx context.Context, cwd, branch string, from ...string) e
 			return err
 		}
 		if current != branch {
-			return fmt.Errorf("作業の場所 %s はブランチ %s にある（%s ではない）", cwd, current, branch)
+			return message.Errorf("作業の場所 %s はブランチ %s にある（%s ではない）", "The work folder %s is on branch %s (not %s)", cwd, current, branch)
 		}
 		return g.settled(ctx, cwd, func() error { return nil })
 	}
@@ -83,7 +84,7 @@ func (g *git) Where(cwd, branch string) (string, error) {
 			return path, nil
 		}
 	}
-	return "", errors.New("ブランチ " + branch + " の作業の場所が無い")
+	return "", message.Errorf("ブランチ %s の作業の場所が無い", "There is no work folder for branch %s", branch)
 }
 
 func (g *git) Head(cwd string) (string, error) {
