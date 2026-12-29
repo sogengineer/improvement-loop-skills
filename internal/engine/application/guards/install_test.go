@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/guardsettings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -186,6 +187,21 @@ func TestBadValuesWriteNothingAndCallNothing(t *testing.T) {
 		if r.OK || len(f.calls) != 0 || !strings.Contains(strings.Join(r.Lines, "\n"), c.want) {
 			t.Errorf("%s: %+v %v", c.name, r, f.calls)
 		}
+	}
+}
+
+func TestTheReportLinesAreInTheLanguageOfTheLoop(t *testing.T) {
+	f := newFake()
+	f.installed, f.installCode = false, 1
+	r := NewInstaller(f).Run(values(testRoot).In(message.English))
+	want := "Cannot install plugin " + testPlugin + " (exit code 1): cannot install (fake)"
+	if r.OK || !slices.Equal(r.Lines, []string{want}) {
+		t.Fatalf("%+v", r)
+	}
+	bad := guardsettings.NewValues(text("o/r"), text("/p"), text(""), text("loop-"), text("main"), text(""), text(""), false, false)
+	english := NewInstaller(newFake()).Run(bad.In(message.English)).Lines
+	if len(english) != 1 || !strings.HasPrefix(english[0], "Fix the value in config.yaml (nothing was written): worktrees-dir is empty") {
+		t.Fatalf("%v", english)
 	}
 }
 

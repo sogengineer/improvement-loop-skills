@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/guards"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 )
@@ -31,15 +31,15 @@ const (
 )
 
 var (
-	errLockTimeout   = errors.New("ロックを待ち切れない")
-	errTracked       = errors.New("git が追跡している")
-	errNotExcluded   = errors.New("git が除外しない")
-	errDuplicateKeys = errors.New("同じ鍵が2回ある")
-	errGaveUp        = errors.New("ほかの書き手が書き換え続けた")
+	errLockTimeout   = message.Errorf("ロックを待ち切れない", "Timed out waiting for the lock")
+	errTracked       = message.Errorf("git が追跡している", "git is tracking it")
+	errNotExcluded   = message.Errorf("git が除外しない", "git does not exclude it")
+	errDuplicateKeys = message.Errorf("同じ鍵が2回ある", "The same key appears twice")
+	errGaveUp        = message.Errorf("ほかの書き手が書き換え続けた", "Another writer kept rewriting it")
 )
 
-func refuse(kind error, format string, args ...any) error {
-	return fmt.Errorf("%s: %w", fmt.Sprintf(format, args...), kind)
+func refuse(kind error, detail message.Text) error {
+	return message.Errorf("%s: %w", "%s: %w", detail, kind)
 }
 
 type gateway struct {
@@ -85,31 +85,31 @@ func localGitVar(name string) bool {
 }
 
 // WHY: 標準入力を閉じて起こす（確認を待って止まらないため）。起こせない・時間切れは -1
-func run(cwd string, argv ...string) (int, string, string) {
+func run(cwd string, argv ...string) (int, string, string, message.Text) {
 	ctx, cancel := context.WithTimeout(context.Background(), cliTimeout)
 	defer cancel()
 	cmd := bounded.Command(ctx, argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = cwd, childEnv()
-	var out, errOut bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errOut
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
-		return 0, out.String(), errOut.String()
+		return 0, stdout.String(), stderr.String(), message.New("", "")
 	case ctx.Err() != nil:
-		return failedCode, "", "時間切れ: " + strings.Join(argv, " ")
+		return failedCode, "", "", message.New("時間切れ: %s", "Timed out: %s", strings.Join(argv, " "))
 	case errors.As(err, &exit):
-		return exit.ExitCode(), out.String(), errOut.String()
+		return exit.ExitCode(), stdout.String(), stderr.String(), message.New("", "")
 	}
-	return failedCode, "", "起動できない: " + err.Error()
+	return failedCode, "", "", message.New("起動できない: %v", "Cannot start: %v", err)
 }
 
 func (g gateway) MainRoot(project string) (string, bool) {
 	if info, err := os.Stat(project); err != nil || !info.IsDir() {
 		return "", false
 	}
-	code, out, _ := run(project, "git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	code, out, _, _ := run(project, "git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	common := strings.TrimRight(lines[len(lines)-1], "/")
 	if code != 0 || filepath.Base(common) != ".git" {
@@ -155,18 +155,23 @@ func (g gateway) lock(scratch string) (*os.File, error) {
 		}
 		clock.Sleep(g.pollInterval)
 	}
-	return nil, refuse(errLockTimeout, "%s のロックを %g 秒待っても取れない（ほかのエンジンが書いている・持ったまま止まった。そのエンジンを止めてから流し直す）", path, float64(g.polls)*g.pollInterval.Seconds())
+	return nil, refuse(errLockTimeout, message.New("%s のロックを %g 秒待っても取れない（ほかのエンジンが書いている・持ったまま止まった。そのエンジンを止めてから流し直す）",
+		"Could not get the lock on %s after %g seconds (another engine is writing, or stopped while holding it; stop that engine and run again)", path, float64(g.polls)*g.pollInterval.Seconds()))
+}
+
+func atPath(path string, err error) error {
+	return message.Errorf("%s: %w", "%s: %w", path, err)
 }
 
 func (g gateway) WithFreshRead(path, scratch string, act func(map[string]any)) error {
 	f, err := g.lock(scratch)
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return atPath(path, err)
 	}
 	defer release(f)
 	raw, err := rawOf(path)
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return atPath(path, err)
 	}
 	data, err := parse(raw, path)
 	if err != nil {
@@ -179,13 +184,13 @@ func (g gateway) WithFreshRead(path, scratch string, act func(map[string]any)) e
 func (g gateway) ChangeSettings(path, scratch string, change func(map[string]any) map[string]any) error {
 	f, err := g.lock(scratch)
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return atPath(path, err)
 	}
 	defer release(f)
 	for i := 0; i < changeAttempts; i++ {
 		before, err := rawOf(path)
 		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			return atPath(path, err)
 		}
 		data, err := parse(before, path)
 		if err != nil {
@@ -197,13 +202,13 @@ func (g gateway) ChangeSettings(path, scratch string, change func(map[string]any
 		}
 		done, err := replace(path, scratch, before, after)
 		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			return atPath(path, err)
 		}
 		if done {
 			return nil
 		}
 	}
-	return refuse(errGaveUp, "%s: 書く間にほかの書き手が書き換え続けた（%d 回）", path, changeAttempts)
+	return refuse(errGaveUp, message.New("%s: 書く間にほかの書き手が書き換え続けた（%d 回）", "%s: another writer kept rewriting it while writing (%d times)", path, changeAttempts))
 }
 
 // WHY: 直前に読んだ中身と比べずに置き換えると、CLI の確かめの間に足された項目が消える
@@ -235,23 +240,25 @@ func replace(path, scratch string, before []byte, after map[string]any) (bool, e
 }
 
 func (g gateway) KeepOutOfGit(root, relative string) error {
-	code, _, errOut := run(root, "git", "-C", root, "ls-files", "--error-unmatch", "--", relative)
+	code, _, errOut, failure := run(root, "git", "-C", root, "ls-files", "--error-unmatch", "--", relative)
 	if code == 0 {
-		return refuse(errTracked, "%s を git が追跡している（git rm --cached で外すかを人が決めてから流し直す）", relative)
+		return refuse(errTracked, message.New("%s を git が追跡している（git rm --cached で外すかを人が決めてから流し直す）",
+			"git is tracking %s (decide whether to remove it with git rm --cached, then run again)", relative))
 	}
 	if code != 1 {
-		return fmt.Errorf("%s を git が追跡しているか分からない: %s", relative, strings.TrimSpace(errOut))
+		return message.Errorf("%s を git が追跡しているか分からない: %s%s", "Cannot tell whether git is tracking %s: %s%s", relative, strings.TrimSpace(errOut), failure)
 	}
 	exclude := filepath.Join(root, ".git", "info", "exclude")
 	if err := appendExclude(exclude, "/"+filepath.ToSlash(relative)); err != nil {
-		return fmt.Errorf("%s: %w", exclude, err)
+		return atPath(exclude, err)
 	}
-	code, _, errOut = run(root, "git", "-C", root, "check-ignore", "-q", "--", relative)
+	code, _, errOut, failure = run(root, "git", "-C", root, "check-ignore", "-q", "--", relative)
 	if code == 1 {
-		return refuse(errNotExcluded, "%s に除外を足したが、git は %s を除外しない（.gitignore や exclude の後の ! の行が取り消している。その行を人が直してから流し直す）", exclude, relative)
+		return refuse(errNotExcluded, message.New("%s に除外を足したが、git は %s を除外しない（.gitignore や exclude の後の ! の行が取り消している。その行を人が直してから流し直す）",
+			"Added an exclude to %s, but git does not exclude %s (a later ! line in .gitignore or exclude cancels it; fix that line, then run again)", exclude, relative))
 	}
 	if code != 0 {
-		return fmt.Errorf("%s を git が除外するか分からない: %s", relative, strings.TrimSpace(errOut))
+		return message.Errorf("%s を git が除外するか分からない: %s%s", "Cannot tell whether git excludes %s: %s%s", relative, strings.TrimSpace(errOut), failure)
 	}
 	return nil
 }
@@ -286,7 +293,7 @@ func appendExclude(path, line string) error {
 }
 
 func (g gateway) PluginEnabled(cwd, plugin string) bool {
-	code, out, _ := run(cwd, g.claude, "plugin", "list", "--json")
+	code, out, _, _ := run(cwd, g.claude, "plugin", "list", "--json")
 	if code != 0 {
 		return false
 	}
@@ -302,7 +309,7 @@ func (g gateway) PluginEnabled(cwd, plugin string) bool {
 	return false
 }
 
-func (g gateway) InstallPlugin(cwd, plugin string) (int, string) {
-	code, out, errOut := run(cwd, g.claude, "plugin", "install", plugin, "--scope", "local")
-	return code, out + errOut
+func (g gateway) InstallPlugin(cwd, plugin string) (int, message.Text) {
+	code, out, errOut, failure := run(cwd, g.claude, "plugin", "install", plugin, "--scope", "local")
+	return code, message.New("%s%s%s", "%s%s%s", out, errOut, failure)
 }

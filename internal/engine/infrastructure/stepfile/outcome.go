@@ -3,9 +3,9 @@ package stepfile
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 type Outcome struct {
@@ -44,7 +44,7 @@ func EncodeOutcome(o Outcome) ([]byte, error) {
 	o.Format = Format
 	out, err := json.MarshalIndent(o, "", " ")
 	if err != nil {
-		return nil, fmt.Errorf("結果のファイルを作れない: %w", err)
+		return nil, message.Errorf("結果のファイルを作れない: %w", "Cannot create the result file: %w", err)
 	}
 	return out, nil
 }
@@ -52,10 +52,10 @@ func EncodeOutcome(o Outcome) ([]byte, error) {
 func DecodeOutcome(raw []byte) (Outcome, error) {
 	var o Outcome
 	if err := json.Unmarshal(raw, &o); err != nil {
-		return Outcome{}, fmt.Errorf("結果のファイルを読めない: %w", err)
+		return Outcome{}, message.Errorf("結果のファイルを読めない: %w", "Cannot read the result file: %w", err)
 	}
 	if o.Format != Format {
-		return Outcome{}, fmt.Errorf("結果のファイルの形の版 %d は、この実行ファイルの版 %d と違う", o.Format, Format)
+		return Outcome{}, message.Errorf("結果のファイルの形の版 %d は、この実行ファイルの版 %d と違う", "The result file has format version %d, which differs from version %d of this binary", o.Format, Format)
 	}
 	return o, nil
 }

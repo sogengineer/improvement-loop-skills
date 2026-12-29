@@ -3,8 +3,9 @@
 package guardsettings
 
 import (
-	"fmt"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -42,11 +43,21 @@ type Values struct {
 	repo, projectDir, worktreesDir, prefix, mainBranch Text
 	uiPaths, uiPrinciples                              Text
 	autoMerge, discussionIssues                        bool
+	language                                           message.Language
 }
 
 func NewValues(repo, projectDir, worktreesDir, prefix, mainBranch, uiPaths, uiPrinciples Text, autoMerge, discussionIssues bool) Values {
 	return Values{repo: repo, projectDir: projectDir, worktreesDir: worktreesDir, prefix: prefix, mainBranch: mainBranch,
 		uiPaths: uiPaths, uiPrinciples: uiPrinciples, autoMerge: autoMerge, discussionIssues: discussionIssues}
+}
+
+func (v Values) In(l message.Language) Values {
+	v.language = l
+	return v
+}
+
+func (v Values) Language() message.Language {
+	return v.language
 }
 
 func (v Values) ProjectDir() string {
@@ -63,53 +74,53 @@ func (v Values) texts() []namedText {
 		{"worktree-prefix", v.prefix}, {"main-branch", v.mainBranch}, {"ui-paths-regex", v.uiPaths}, {"ui-principles-file", v.uiPrinciples}}
 }
 
-func pathProblem(key, value string) string {
+func pathProblem(key, value string) message.Text {
 	if value == "" {
-		return key + " が空（LOOP_ALLOWED_DIRS が全フォルダに広がるので書かない）"
+		return message.New("%s が空（LOOP_ALLOWED_DIRS が全フォルダに広がるので書かない）", "%s is empty (not written, because LOOP_ALLOWED_DIRS would widen to every folder)", key)
 	}
 	if !strings.HasPrefix(value, "/") {
-		return fmt.Sprintf("%s が絶対パスでない: %s", key, Shown(value))
+		return message.New("%s が絶対パスでない: %s", "%s is not an absolute path: %s", key, Shown(value))
 	}
 	if strings.ContainsAny(value, pathForbidden) {
-		return fmt.Sprintf("%s に分ける字・ワイルドカードの字（* ? [ ] :）がある: %s", key, Shown(value))
+		return message.New("%s に分ける字・ワイルドカードの字（* ? [ ] :）がある: %s", "%s contains a separator or wildcard character (* ? [ ] :): %s", key, Shown(value))
 	}
 	parts := 0
 	for _, part := range strings.Split(value, "/") {
 		if part == ".." {
-			return fmt.Sprintf("%s に .. がある: %s", key, Shown(value))
+			return message.New("%s に .. がある: %s", "%s contains ..: %s", key, Shown(value))
 		}
 		if part != "" && part != "." {
 			parts++
 		}
 	}
 	if parts == 0 {
-		return fmt.Sprintf("%s が根（/）そのもの: %s", key, Shown(value))
+		return message.New("%s が根（/）そのもの: %s", "%s is the root (/) itself: %s", key, Shown(value))
 	}
-	return ""
+	return message.Text{}
 }
 
 // WHY: git check-ref-format --branch の決まりより緩めると、git が受け付けない名が通る
-func BranchProblem(name string) string {
+func BranchProblem(name string) message.Text {
 	if name == "" || strings.HasPrefix(name, "-") || name == "HEAD" {
-		return "空・- で始まる・HEAD"
+		return message.New("空・- で始まる・HEAD", "empty, starts with -, or is HEAD")
 	}
 	if strings.Contains(name, "..") || strings.Contains(name, "@{") {
-		return ".. か @{ がある"
+		return message.New(".. か @{ がある", "contains .. or @{")
 	}
 	for _, c := range name {
 		if c < 0x20 || c == 0x7f || strings.ContainsRune(refForbidden, c) {
-			return "空白・制御文字・~ ^ : ? * [ \\ のどれかがある"
+			return message.New("空白・制御文字・~ ^ : ? * [ \\ のどれかがある", "contains a space, a control character, or one of ~ ^ : ? * [ \\")
 		}
 	}
 	if strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") || strings.Contains(name, "//") {
-		return "/ で始まる・/ か . で終わる・// がある"
+		return message.New("/ で始まる・/ か . で終わる・// がある", "starts with /, ends with / or ., or contains //")
 	}
 	for _, part := range strings.Split(name, "/") {
 		if strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
-			return "/ で分けた1つが . で始まるか .lock で終わる"
+			return message.New("/ で分けた1つが . で始まるか .lock で終わる", "a part separated by / starts with . or ends with .lock")
 		}
 	}
-	return ""
+	return message.Text{}
 }
 
 func prefixOK(prefix string) bool {
@@ -131,29 +142,38 @@ func repoOK(repo string) bool {
 
 // WHY: 欠けた値に既定を作ると許す範囲が広がるので、既定は作らない
 func (v Values) Problems() []string {
-	var wrong []string
+	var wrong []message.Text
 	for _, t := range v.texts() {
 		if !t.text.isText {
-			wrong = append(wrong, fmt.Sprintf("%s は文字列にする: %s", t.key, t.text.shown))
+			wrong = append(wrong, message.New("%s は文字列にする: %s", "%s must be a string: %s", t.key, t.text.shown))
 		}
 	}
-	if len(wrong) > 0 {
-		return wrong
+	if len(wrong) == 0 {
+		wrong = v.valueProblems()
 	}
-	var out []string
-	for _, p := range []string{pathProblem("project-dir", v.projectDir.value), pathProblem("worktrees-dir", v.worktreesDir.value)} {
-		if p != "" {
+	out := make([]string, 0, len(wrong))
+	for _, problem := range wrong {
+		out = append(out, problem.In(v.language))
+	}
+	return out
+}
+
+func (v Values) valueProblems() []message.Text {
+	var out []message.Text
+	for _, p := range []message.Text{pathProblem("project-dir", v.projectDir.value), pathProblem("worktrees-dir", v.worktreesDir.value)} {
+		if p != (message.Text{}) {
 			out = append(out, p)
 		}
 	}
 	if !prefixOK(v.prefix.value) {
-		out = append(out, fmt.Sprintf("worktree-prefix は空でなく、/ と分ける字・ワイルドカードの字（* ? [ ] :）を含まない名前にする: %s", Shown(v.prefix.value)))
+		out = append(out, message.New("worktree-prefix は空でなく、/ と分ける字・ワイルドカードの字（* ? [ ] :）を含まない名前にする: %s",
+			"worktree-prefix must be a non-empty name without /, separators, or wildcard characters (* ? [ ] :): %s", Shown(v.prefix.value)))
 	}
 	if !repoOK(v.repo.value) {
-		out = append(out, fmt.Sprintf("repo は <owner>/<name> の形にする: %s", Shown(v.repo.value)))
+		out = append(out, message.New("repo は <owner>/<name> の形にする: %s", "repo must be in the form <owner>/<name>: %s", Shown(v.repo.value)))
 	}
-	if why := BranchProblem(v.mainBranch.value); why != "" {
-		out = append(out, fmt.Sprintf("main-branch は git のブランチ名の決まりに合う名前にする（%s）: %s", why, Shown(v.mainBranch.value)))
+	if why := BranchProblem(v.mainBranch.value); why != (message.Text{}) {
+		out = append(out, message.New("main-branch は git のブランチ名の決まりに合う名前にする（%s）: %s", "main-branch must follow the git branch naming rules (%s): %s", why, Shown(v.mainBranch.value)))
 	}
 	return out
 }

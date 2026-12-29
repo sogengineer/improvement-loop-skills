@@ -9,8 +9,8 @@
     {
       "id": "P-GUARDS-02",
       "file": "internal/engine/domain/guardsettings/merge.go",
-      "find": "default:\n\t\tm.conflicts = append(m.conflicts, fmt.Sprintf(\"%s（今は",
-      "replace": "default:\n\t\tsec[key] = value\n\t\tm.conflicts = append(m.conflicts, fmt.Sprintf(\"%s（今は"
+      "find": "default:\n\t\tm.conflicts = append(m.conflicts, ",
+      "replace": "default:\n\t\tsec[key] = value\n\t\tm.conflicts = append(m.conflicts, "
     },
     {
       "id": "P-GUARDS-03",

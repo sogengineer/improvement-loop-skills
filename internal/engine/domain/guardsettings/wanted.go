@@ -2,7 +2,11 @@
 
 package guardsettings
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+)
 
 const (
 	Marketplace    = "improvement-loop-skills"
@@ -26,9 +30,10 @@ type envVar struct {
 }
 
 type Wanted struct {
-	plugin string
-	env    []envVar
-	deny   []string
+	plugin   string
+	env      []envVar
+	deny     []string
+	language message.Language
 }
 
 func (w Wanted) Plugin() string {
@@ -72,7 +77,7 @@ func (v Values) Wanted(marketplace string, denyTemplate []string) Wanted {
 			deny = append(deny, filled)
 		}
 	}
-	return Wanted{plugin: PluginID(marketplace), env: v.env(), deny: deny}
+	return Wanted{plugin: PluginID(marketplace), env: v.env(), deny: deny, language: v.language}
 }
 
 // WHY: ここから外した鍵は、違う値が残っていても書き込みを止めず、その範囲のまま回る

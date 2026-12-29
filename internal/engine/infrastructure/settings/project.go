@@ -11,6 +11,7 @@ import (
 	"github.com/goccy/go-yaml"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 type projectFile struct {
@@ -53,12 +54,12 @@ const verifyNone = "none"
 func ReadProject(path string) (engine.Project, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return engine.Project{}, fmt.Errorf("設定を読めない: %w", err)
+		return engine.Project{}, message.Errorf("設定を読めない: %w", "Cannot read the config: %w", err)
 	}
 	var f projectFile
 	var keys map[string]any
 	if err := errors.Join(yaml.Unmarshal(raw, &f), yaml.Unmarshal(raw, &keys)); err != nil {
-		return engine.Project{}, fmt.Errorf("設定を YAML として読めない（%s）: %w", path, err)
+		return engine.Project{}, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the config as YAML (%s): %w", path, err)
 	}
 	p := engine.Project{Summary: f.Summary, Persona: f.Persona, Value: valueKey(keys),
 		Axes: pairs(f.Axes, "軸", "問い"), Legal: pairs(f.Legal, "観点", "問い"), Market: pairs(f.Market, "分野", "見るもの"),

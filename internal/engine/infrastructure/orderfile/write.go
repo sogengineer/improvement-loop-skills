@@ -3,7 +3,6 @@
 package orderfile
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/stepfile"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -28,7 +28,7 @@ func (writer) Write(path string, o shape.Order, leaseUntil domain.Instant) error
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("入力のフォルダを作れない: %w", err)
+		return message.Errorf("入力のフォルダを作れない: %w", "Cannot create the input folder: %w", err)
 	}
 	return stepfile.Replace(path, raw)
 }

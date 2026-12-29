@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/guardsettings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const plugin = "improvement-loop-guards@improvement-loop-skills"
@@ -198,6 +199,30 @@ func TestAPluginTurnedOffByHandIsNotInstalledAndTheRefusalNamesTheFix(t *testing
 	}
 	if e.read(t)["enabledPlugins"].(map[string]any)[plugin] != false {
 		t.Fatal("人の false を戻した")
+	}
+}
+
+func TestAnEnglishLoopIsRefusedInEnglish(t *testing.T) {
+	e := setup(t, "language: en\n")
+	if err := os.MkdirAll(filepath.Dir(e.settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(e.settings, []byte(`{"enabledPlugins": {"`+plugin+`": false}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := NewGuard(e.config).Install(context.Background())
+	if lines := refusedLines(t, err); !hasLine(lines, "Not installing the plugin: ") {
+		t.Fatalf("%v", lines)
+	}
+	englishStarts(t, message.FromError(err), "Cannot install the guards (fix this, then resume)\n")
+	missing := NewGuard(filepath.Join(filepath.Dir(e.config), "none.yaml")).Install(context.Background())
+	englishStarts(t, message.FromError(missing), "Cannot read the config: ")
+}
+
+func englishStarts(t *testing.T, text message.Text, want string) {
+	t.Helper()
+	if en := text.In(message.English); !strings.HasPrefix(en, want) {
+		t.Errorf("%q（期待の頭 %q）", en, want)
 	}
 }
 

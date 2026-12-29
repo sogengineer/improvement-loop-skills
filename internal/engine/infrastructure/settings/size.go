@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const sizeMinFree = "20GB"
@@ -28,5 +30,6 @@ func sizeOf(written any) (int64, error) {
 			return int64(size), nil
 		}
 	}
-	return 0, fmt.Errorf("harness.min-free-space は 50GB のように単位まで書く（%v は使えない。単位は B・KB・MB・GB・TB。測らないなら 0。書かなければ %s）", written, sizeMinFree)
+	return 0, message.Errorf("harness.min-free-space は 50GB のように単位まで書く（%v は使えない。単位は B・KB・MB・GB・TB。測らないなら 0。書かなければ %s）",
+		"Write harness.min-free-space with a unit, like 50GB (%v cannot be used; units: B, KB, MB, GB, TB; 0 to skip the check; default: %s)", written, sizeMinFree)
 }
