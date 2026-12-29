@@ -104,13 +104,13 @@ func TestReadmeBadgeNumberIsNotRecorded(t *testing.T) {
 
 func TestReadmeVersionsStayInStep(t *testing.T) {
 	if *readmePairUpdate {
-		var record strings.Builder
+		var record []string
 		for _, p := range readmePairs {
 			for _, path := range []string{p.enPath, p.jaPath} {
-				fmt.Fprintf(&record, "%s  %s\n", readmePairSum(readmePairRead(t, path)), path)
+				record = append(record, fmt.Sprintf("%s  %s\n", readmePairSum(readmePairRead(t, path)), path))
 			}
 		}
-		if err := os.WriteFile("../../../"+readmePairRecord, []byte(record.String()), 0o644); err != nil {
+		if err := os.WriteFile("../../../"+readmePairRecord, []byte(strings.Join(record, "")), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
