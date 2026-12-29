@@ -75,7 +75,7 @@ func (b Briefs) Render(id domain.StepID, in wrap.BriefInputs) (string, error) {
 	}
 	if id == domain.StepAccept {
 		left := wrap.LeftFindings(in.Entries, progress.ThemeLane(o.Round, o.Theme))
-		inputs.Documents += "\n- PR の本文を書く場所: " + PullBodyDocument(o) + leftList(left)
+		inputs.Documents += "\n- PR の本文を書く場所: " + PullBodyDocument(o) + leftList(left, b.language)
 	}
 	if b.project.Decisions != "" && (id == domain.StepDesign || id == domain.StepImplement) {
 		inputs.Documents += symbolTurn(in.Entries, o.Round, o.Theme)
@@ -94,11 +94,15 @@ func loopDocument(o shape.Order, name string) string {
 	return filepath.Join(o.Loop, fmt.Sprintf("r%d-%s-%s.md", o.Round, wrap.LaneName(progress.ThemeLane(o.Round, o.Theme)), name))
 }
 
-func leftList(left []string) string {
+func leftList(left []string, l message.Language) string {
 	if len(left) == 0 {
 		return "\n- 残した指摘: 無い"
 	}
-	return fmt.Sprintf("\n- 残した指摘（%d 件。本文の「残した指摘」に、人の言葉で1件ずつ箇条で書く）:\n  - %s", len(left), strings.Join(left, "\n  - "))
+	heading := "残した指摘"
+	if l == message.English {
+		heading = "Findings left open"
+	}
+	return fmt.Sprintf("\n- 残した指摘（%d 件。本文の「%s」に、人の言葉で1件ずつ箇条で書く）:\n  - %s", len(left), heading, strings.Join(left, "\n  - "))
 }
 
 const conflictTask = "衝突を解く。"

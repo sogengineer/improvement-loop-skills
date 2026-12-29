@@ -12,18 +12,42 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
 const (
-	bodyLineMax = 30
-	bodyRuneMax = 2000
+	bodyLineMax        = 30
+	bodyRuneMax        = 2000
+	englishBodyRuneMax = 4000
 )
 
 const pullBodyRemaining = "## 残した指摘"
 
 var pullBodySections = []string{"## そもそもこの PR は何か", "<summary>背景と直し方</summary>", "<summary>何が変わり、何が変わらないか</summary>",
 	"## レビューで見てほしいこと", "## 動作確認", pullBodyRemaining}
+
+type bodyRules struct {
+	sections  []string
+	remaining string
+	runeMax   int
+	judged    *regexp.Regexp
+	nothing   string
+}
+
+var japaneseBody = bodyRules{pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし"}
+
+const englishRemaining = "## Findings left open"
+
+// WHY: met は英語の普通の語なので、英語の本文では判定の語から外す
+var englishBody = bodyRules{
+	sections: []string{"## What this PR is about", "<summary>Background and approach</summary>", "<summary>What changes and what stays the same</summary>",
+		"## What to look at in review", "## How it was checked", englishRemaining},
+	remaining: englishRemaining,
+	runeMax:   englishBodyRuneMax,
+	judged:    regexp.MustCompile(`\b(unmet|unverifiable)\b`),
+	nothing:   "None",
+}
 
 var (
 	bodyPaths  = regexp.MustCompile("[^\\s（）()「」`]*(?:/Users/|/home/|/private/|/tmp/|agent-reports|agent-worktrees)[^\\s（）()「」`]*")
@@ -36,8 +60,16 @@ var (
 
 // WHY: PR は人が読むので記録の写しを出さない。直す所は1回の差し戻しで直せるように全部返す
 func PullBodyProblems(text string, left int, ids []string, hasDoc func(string) bool) []string {
+	return japaneseBody.problems(text, left, ids, hasDoc)
+}
+
+func EnglishPullBodyProblems(text string, left int, ids []string, hasDoc func(string) bool) []string {
+	return englishBody.problems(text, left, ids, hasDoc)
+}
+
+func (r bodyRules) problems(text string, left int, ids []string, hasDoc func(string) bool) []string {
 	lines := strings.Split(text, "\n")
-	problems := append(sectionProblems(lines, left), bannedProblems(text, ids)...)
+	problems := append(r.sectionProblems(lines, left), r.bannedProblems(text, ids)...)
 	for _, doc := range bodyDoc.FindAllString(bodyURL.ReplaceAllString(text, ""), -1) {
 		if !hasDoc(doc) {
 			problems = append(problems, fmt.Sprintf("本文が指す %s がブランチに無い。ある文書を指すか、指すのをやめる", doc))
@@ -51,16 +83,16 @@ func PullBodyProblems(text string, left int, ids []string, hasDoc func(string) b
 		}
 		folded -= strings.Count(line, "</details>")
 	}
-	if shown > bodyLineMax || runes > bodyRuneMax {
-		problems = append(problems, fmt.Sprintf("畳む欄の外が %d 行・%d 字ある。空行を除いて %d 行・%d 字までにする（長い説明は <details> に畳む）", shown, runes, bodyLineMax, bodyRuneMax))
+	if shown > bodyLineMax || runes > r.runeMax {
+		problems = append(problems, fmt.Sprintf("畳む欄の外が %d 行・%d 字ある。空行を除いて %d 行・%d 字までにする（長い説明は <details> に畳む）", shown, runes, bodyLineMax, r.runeMax))
 	}
 	return problems
 }
 
-func sectionProblems(lines []string, left int) []string {
+func (r bodyRules) sectionProblems(lines []string, left int) []string {
 	var problems []string
 	var at []int
-	for _, mark := range pullBodySections {
+	for _, mark := range r.sections {
 		i := slices.IndexFunc(lines, func(l string) bool {
 			return strings.TrimSpace(l) == mark || strings.HasPrefix(mark, "<") && strings.Contains(l, mark)
 		})
@@ -73,10 +105,10 @@ func sectionProblems(lines []string, left int) []string {
 		return problems
 	}
 	if !slices.IsSorted(at) || len(slices.Compact(slices.Clone(at))) < len(at) {
-		return []string{"節の順が違う。節ごとに行を分け、" + strings.Join(pullBodySections, " → ") + " の順にする"}
+		return []string{"節の順が違う。節ごとに行を分け、" + strings.Join(r.sections, " → ") + " の順にする"}
 	}
 	at = append(at, len(lines))
-	for n, mark := range pullBodySections {
+	for n, mark := range r.sections {
 		var said []string
 		bullets := 0
 		for _, line := range lines[at[n]+1 : at[n+1]] {
@@ -87,17 +119,17 @@ func sectionProblems(lines []string, left int) []string {
 				bullets++
 			}
 		}
-		if only := strings.Trim(strings.Join(said, ""), "-* 。."); only == "" || only == "なし" {
-			problems = append(problems, "節 "+mark+" が空か「なし」だけ。書くことが無ければ、無いことと理由を文で書く")
+		if only := strings.Trim(strings.Join(said, ""), "-* 。."); only == "" || strings.EqualFold(only, r.nothing) {
+			problems = append(problems, "節 "+mark+" が空か「"+r.nothing+"」だけ。書くことが無ければ、無いことと理由を文で書く")
 		}
-		if mark == pullBodyRemaining && bullets < left {
+		if mark == r.remaining && bullets < left {
 			problems = append(problems, fmt.Sprintf("節 %s の箇条が %d 件で、依頼文の残した指摘は %d 件。1件につき行頭が - の箇条を1つ書く（多ければ <details> に畳む）", mark, bullets, left))
 		}
 	}
 	return problems
 }
 
-func bannedProblems(text string, ids []string) []string {
+func (r bodyRules) bannedProblems(text string, ids []string) []string {
 	var found []string
 	found = append(found, bodyPaths.FindAllString(text, -1)...)
 	for _, h := range bodyHex.FindAllString(text, -1) {
@@ -105,10 +137,10 @@ func bannedProblems(text string, ids []string) []string {
 			found = append(found, h)
 		}
 	}
-	found = append(found, bodyJudged.FindAllString(text, -1)...)
+	found = append(found, r.judged.FindAllString(text, -1)...)
 	for _, id := range ids {
 		// WHY: 数字だけの id は本文のふつうの数と、見出しの字に含まれる id は必ず書く見出しと見分けられない
-		if strings.Trim(id, "0123456789") == "" || strings.Contains(strings.Join(pullBodySections, "\n"), id) {
+		if strings.Trim(id, "0123456789") == "" || strings.Contains(strings.Join(r.sections, "\n"), id) {
 			continue
 		}
 		if regexp.MustCompile(`(^|[^0-9A-Za-z_-])` + regexp.QuoteMeta(id) + `($|[^0-9A-Za-z_-])`).MatchString(text) {
@@ -208,5 +240,9 @@ func (w *work) pullBodyProblems(a *result.Accept) []string {
 	}
 	left := len(LeftOf(w.entries, progress.ThemeLane(w.o.Round, w.o.Theme)))
 	a.PullBodyText = text
-	return PullBodyProblems(text, left, ids, func(doc string) bool { return w.d.Worktree.Committed(w.o.Cwd, doc) })
+	check := PullBodyProblems
+	if w.d.Language == message.English {
+		check = EnglishPullBodyProblems
+	}
+	return check(text, left, ids, func(doc string) bool { return w.d.Worktree.Committed(w.o.Cwd, doc) })
 }

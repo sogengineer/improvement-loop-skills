@@ -14,6 +14,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -47,6 +48,7 @@ type Deps struct {
 	Wait        func(context.Context, domain.Span) error
 	FreeSlot    func()
 	MinFree     int64
+	Language    message.Language
 }
 
 const engineStepUsage = "engine_step"
@@ -186,11 +188,11 @@ func startName(entries []domain.Entry, lane string) string {
 // WHY: 用意と実装の後の確かめが同じ取り込みをする。後では、エージェントが衝突を解いて取り込んでいれば済んでいて何もせず、解いていなければ同じ衝突が返る（用意の時の衝突を写すと、解いた直しまで断る）
 func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 	for _, from := range w.from {
-		message := "main を取り込んだ"
+		note := "main を取り込んだ"
 		if from == w.added {
-			message = "PR に足されたコミットを取り込んだ"
+			note = "PR に足されたコミットを取り込んだ"
 		}
-		conflicts, err := w.d.Worktree.MergeInto(ctx, w.o.Cwd, from, message)
+		conflicts, err := w.d.Worktree.MergeInto(ctx, w.o.Cwd, from, note)
 		if err != nil {
 			return nil, fmt.Errorf("%s を取り込めない: %w", from, err)
 		}
@@ -360,11 +362,11 @@ func (w *work) joinSlice(ctx context.Context, impl *result.Implement, declared b
 	if err != nil {
 		return fmt.Errorf("テーマの作業の場所を探せない: %w", err)
 	}
-	message := "スライス " + w.o.Slice + " を取り込んだ"
+	note := "スライス " + w.o.Slice + " を取り込んだ"
 	if !declared {
-		message = "main の取り込みの直しを取り込んだ"
+		note = "main の取り込みの直しを取り込んだ"
 	}
-	if impl.Conflicts, err = w.d.Worktree.MergeInto(ctx, theme, SliceBranch(w.o), message); err != nil {
+	if impl.Conflicts, err = w.d.Worktree.MergeInto(ctx, theme, SliceBranch(w.o), note); err != nil {
 		return fmt.Errorf("スライスをテーマのブランチへ取り込めない: %w", err)
 	}
 	impl.Merged = len(impl.Conflicts) == 0

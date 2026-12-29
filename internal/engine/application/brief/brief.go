@@ -21,6 +21,9 @@ const (
 	taskStep         = domain.StepImplement
 )
 
+// WHY: 雛形のフォルダ text/ は数の上限があるので、英語の見本は別のフォルダの名で引く
+const EnglishPullBodyTemplate = "english/pull_body"
+
 type TemplateSource interface {
 	Text(name string) (string, error)
 }
@@ -66,11 +69,13 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 		"language": writingLanguage(in.Language), "rethink_choice": reply.QuestionRethinkChoice(in.Language),
 	}
 	if id == domain.StepAccept {
-		sample, err := in.Templates.Text(pullBodyTemplate)
+		body := pullBodyWriting(in.Language)
+		sample, err := in.Templates.Text(body.template)
 		if err != nil {
-			return "", fmt.Errorf("雛形 %s を読めない: %w", pullBodyTemplate, err)
+			return "", fmt.Errorf("雛形 %s を読めない: %w", body.template, err)
 		}
 		values["pull_body"] = strings.TrimRight(sample, "\n")
+		values["body_style"], values["body_runes"] = body.style, body.runes
 	}
 	if in.Quota > 0 {
 		values["quota"] = strconv.Itoa(in.Quota)
@@ -96,6 +101,15 @@ func writingLanguage(l message.Language) string {
 		return "英語"
 	}
 	return "日本語"
+}
+
+type bodyWriting struct{ template, style, runes string }
+
+func pullBodyWriting(l message.Language) bodyWriting {
+	if l == message.English {
+		return bodyWriting{EnglishPullBodyTemplate, "平易な英語の短い文", "4,000"}
+	}
+	return bodyWriting{pullBodyTemplate, "です・ます調の短い文", "2,000"}
 }
 
 func templateOf(id domain.StepID) (string, bool) {

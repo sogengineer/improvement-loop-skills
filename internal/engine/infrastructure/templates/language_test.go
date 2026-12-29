@@ -3,12 +3,14 @@
 package templates
 
 import (
+	"io/fs"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/brief"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/reply"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
@@ -38,7 +40,10 @@ func TestAnEnglishBriefDiffersOnlyInTheLanguageLines(t *testing.T) {
 		jaSketch, _ := reply.Sketch(id)
 		enSketch, _ := reply.SketchIn(id, message.English)
 		want := strings.Replace(ja, jaSketch, enSketch, 1)
-		for _, pair := range [][2]string{{"。日本語で書く。", "。英語で書く。"}, {"コミットメッセージは日本語で", "コミットメッセージは英語で"}, {"label が「作りを見直す」", "label が「Rework the design」"}} {
+		if id == domain.StepAccept {
+			want = strings.Replace(want, sampleOf(t, "pull_body"), sampleOf(t, brief.EnglishPullBodyTemplate), 1)
+		}
+		for _, pair := range [][2]string{{"。日本語で書く。", "。英語で書く。"}, {"コミットメッセージは日本語で", "コミットメッセージは英語で"}, {"label が「作りを見直す」", "label が「Rework the design」"}, {"です・ます調の短い文", "平易な英語の短い文"}, {"2,000字まで", "4,000字まで"}} {
 			want = strings.Replace(want, pair[0], pair[1], 1)
 		}
 		if got := languageBrief(t, id, message.English); got != want {
@@ -53,6 +58,44 @@ func TestTheJapaneseBriefKeepsItsLanguageLines(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("%q が無い", want)
 		}
+	}
+}
+
+func sampleOf(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := New().Text(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimRight(raw, "\n")
+}
+
+func TestTheJapaneseAcceptBriefKeepsItsBodyLines(t *testing.T) {
+	text := languageBrief(t, domain.StepAccept, message.Japanese)
+	for _, want := range []string{"- です・ます調の短い文と箇条で書く。表は使わない。", "空行を除いて30行・2,000字までにする。\n", "## 残した指摘\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q が無い", want)
+		}
+	}
+}
+
+func TestTheEnglishPullBodySampleIsTheOnlyEnglishTemplateAndHasNoJapanese(t *testing.T) {
+	entries, err := fs.ReadDir(files, "english")
+	if err != nil || len(entries) != 1 || entries[0].Name() != "pull_body.md" {
+		t.Fatalf("english/ には見本1つだけを置く: %v %v", entries, err)
+	}
+	if found := regexp.MustCompile(`[\p{Han}\p{Hiragana}\p{Katakana}、。「」（）]`).FindAllString(sampleOf(t, brief.EnglishPullBodyTemplate), -1); len(found) > 0 {
+		t.Errorf("英語の見本に日本語がある: %q", found)
+	}
+}
+
+func TestTheSampleInTheEnglishAcceptBriefPassesTheEnglishBodyCheck(t *testing.T) {
+	sample := sampleOf(t, brief.EnglishPullBodyTemplate)
+	if !strings.Contains(languageBrief(t, domain.StepAccept, message.English), sample) {
+		t.Fatal("受け入れの依頼文に英語の見本が無い")
+	}
+	if problems := wrap.EnglishPullBodyProblems(sample, 1, nil, func(string) bool { return true }); len(problems) != 0 {
+		t.Errorf("見本の形が本文の検査に通らない: %q", problems)
 	}
 }
 

@@ -78,6 +78,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		Now:         clock.Now,
 		Wait:        clock.Wait,
 		MinFree:     s.MinFree,
+		Language:    s.Language,
 	}, nil
 }
 
