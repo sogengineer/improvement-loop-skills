@@ -101,11 +101,21 @@ func NewInitializer(repo Repository, folder LoopFolder, finisher Finisher, machi
 	return Initializer{repo: repo, folder: folder, finisher: finisher, machine: machine}
 }
 
-// WHY: 断るときも言語を返さないと、呼ぶ側が、続けているループと違う言語で理由を出す
+// WHY: 言語を先に決めて断るときも返さないと、続けているループと違う言語で理由が出る
 func (in Initializer) Survey(from string, asked message.Language) (Plan, error) {
 	p := Plan{Agent: newAgent, Rounds: newRounds, Themes: newThemes, Language: in.machine}
-	if asked != "" {
+	if from == "" {
+		from = in.repo.Remembered()
+	}
+	prev, found, err := in.folder.Previous(from)
+	switch {
+	case asked != "":
 		p.Language = asked
+	case found:
+		p.Language = prev.Language
+	}
+	if err != nil {
+		return p, err
 	}
 	root, ok := in.repo.Root()
 	if !ok {
@@ -119,7 +129,13 @@ func (in Initializer) Survey(from string, asked message.Language) (Plan, error) 
 		return p, ErrNoClaude
 	}
 	p.Repo, p.Project, p.MainBranch, p.Summary = hosted.Repo, root, hosted.Branch, hosted.Summary
-	if err := in.inherit(&p, from, asked); err != nil {
+	if found {
+		err = in.inherit(&p, prev)
+	} else {
+		p.Missing = from
+		p.Reports, p.Config, err = in.folder.Place(p.Repo)
+	}
+	if err != nil {
 		return p, err
 	}
 	if p.Finishing, err = in.finisher.Needed(p.Language); err != nil {
@@ -160,33 +176,11 @@ func (in Initializer) hosted(root string) (Hosted, error) {
 	return h, nil
 }
 
-func (in Initializer) inherit(p *Plan, from string, asked message.Language) error {
-	if from == "" {
-		from = in.repo.Remembered()
-	}
-	var prev Previous
-	found := false
-	if from != "" {
-		var err error
-		if prev, found, err = in.folder.Previous(from); err != nil {
-			return err
-		}
-		if !found {
-			p.Missing = from
-		}
-	}
-	if !found {
-		var err error
-		p.Reports, p.Config, err = in.folder.Place(p.Repo)
-		return err
-	}
+func (in Initializer) inherit(p *Plan, prev Previous) error {
 	if !strings.EqualFold(prev.Repo, p.Repo) {
 		return message.Errorf("前の設定 %s は%w（%s）の物。--from で今のリポジトリの設定を指して、もう一度 loopctl init を流す",
 			"The previous settings %s belong to %w (%s). Point --from at the settings of this repository, then run loopctl init again.",
 			prev.Config, ErrOtherRepository, prev.Repo)
-	}
-	if asked == "" {
-		p.Language = prev.Language
 	}
 	if prev.Running {
 		return message.Errorf("%w。loopctl runner instruct --config %s halt で止めてから、もう一度 loopctl init を流す",

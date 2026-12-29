@@ -18,7 +18,7 @@
 ### 上げるときにすること
 
 - 動いているランナーを止めてから、`npm install -g improvement-loop@latest && loopctl setup` を流す。
-- 機械の言語が日本語でなくても日本語で使いたいときは、新しいリポジトリで最初に `loopctl init --lang ja` を流す。
+- Mac の表示の言語（Linux は `LANG` など）が日本語でない所では、`loopctl setup` と使い方の文が英語になる。新しく `loopctl init` するループの設定にも `language: en` が入る。日本語のまま使うなら、`loopctl init --lang ja` で作る。前のループを引き継ぐときは、これまでどおり日本語で続く。
 
 ### 互換（古い記録・設定）
 

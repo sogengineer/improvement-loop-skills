@@ -107,8 +107,15 @@ func TestRefusalsAreSaidInTheLanguageOfTheMachine(t *testing.T) {
 func TestRefusingANextLoopIsSaidInTheLanguageOfThePreviousOne(t *testing.T) {
 	w := newMachine(t)
 	w.run("", "init", "--yes", "--lang", "en")
-	w.setup("exit 9")
+	w.gh("READ")
 	code, out, errOut := w.run("", "init", "--yes")
+	onlyEnglish(t, out+errOut, "You have no write access to you/my-app.")
+	if code != 1 {
+		t.Fatal(code)
+	}
+	w.gh("WRITE")
+	w.setup("exit 9")
+	code, out, errOut = w.run("", "init", "--yes")
 	onlyEnglish(t, out+errOut, "Cannot tell whether setup is needed.")
 	if code != 1 {
 		t.Fatal(code)
