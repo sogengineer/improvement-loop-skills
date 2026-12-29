@@ -4,7 +4,6 @@ package source
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,6 +15,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/worktree"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
@@ -75,7 +75,7 @@ func (s *Source) Read() (boardview.Snapshot, error) {
 func (s *Source) pinned() (settings.Settings, error) {
 	pinned, err := settings.Read(settings.Pinned(s.Loop))
 	if err != nil {
-		err = fmt.Errorf("ループを始めたときの設定の写しを読めない: %w", err)
+		err = message.Errorf("ループを始めたときの設定の写しを読めない: %w", "Cannot read the settings copy taken when the loop started: %w", err)
 	}
 	return pinned, err
 }

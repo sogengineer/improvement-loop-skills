@@ -23,6 +23,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/publish"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -35,7 +36,7 @@ const (
 
 var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
-var errArgument = errors.New("gh に渡せない形の引数")
+var errArgument = message.Errorf("gh に渡せない形の引数", "Arguments that can't be passed to gh")
 
 type writer struct {
 	read    *source.GitHub
@@ -83,7 +84,7 @@ func run(ctx context.Context, stdin []byte, name string, args ...string) ([]byte
 	if err := cmd.Run(); err != nil {
 		// WHY: 改行を残すと、ログの1件が何行にも割れる
 		said := strings.Join(strings.Fields(errOut.String()), " ")
-		return nil, commandError{fmt.Errorf("%s %s が落ちた: %w: %s", name, strings.Join(args, " "), err, said), said}
+		return nil, commandError{message.Errorf("%s %s が落ちた: %w: %s", "%s %s failed: %w: %s", name, strings.Join(args, " "), err, said), said}
 	}
 	return out.Bytes(), nil
 }

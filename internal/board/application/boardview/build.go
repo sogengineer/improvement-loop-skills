@@ -8,6 +8,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -21,6 +22,8 @@ type Snapshot struct {
 	// WHY: 独立の席がモデルを受けないコマンドのときの名。空なら記録のモデルが動いた物の名
 	Reviewer string
 	Inbox    []Queued
+	// WHY: 空なら日本語。言語を渡さない呼び出しは今と同じ字になる
+	Language message.Language
 }
 
 type folded struct {

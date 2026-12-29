@@ -11,6 +11,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/pulls"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -112,7 +113,7 @@ func (s *Server) settings(body []byte) (int, string) {
 	return answered(s.Flow.SwitchApprove(asked.Repo, func() error {
 		err := s.SetApprove(asked.Repo, asked.Approve)
 		if err != nil {
-			s.say(err.Error())
+			s.sayError(err)
 		}
 		return err
 	}))
@@ -133,7 +134,7 @@ func (s *Server) Held(loop, lane string) (pullflow.Theme, bool) {
 	if !ok {
 		return pullflow.Theme{}, false
 	}
-	view, err := s.view(source)
+	view, err := s.view(source, message.Japanese)
 	if err != nil {
 		return pullflow.Theme{}, false
 	}

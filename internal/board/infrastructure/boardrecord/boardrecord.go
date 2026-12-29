@@ -5,7 +5,6 @@ package boardrecord
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/pulls"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/userstate"
@@ -35,7 +35,7 @@ type line struct {
 func recordPath() (string, error) {
 	dir, err := userstate.Dir()
 	if err != nil {
-		return "", fmt.Errorf("ボードの記録の場所を引けない: %w", err)
+		return "", message.Errorf("ボードの記録の場所を引けない: %w", "Cannot resolve where the Board record is: %w", err)
 	}
 	return filepath.Join(dir, "board.jsonl"), nil
 }
@@ -51,7 +51,7 @@ func (jsonl) Marks() ([]pulls.Mark, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ボードの記録を読めない: %w", err)
+		return nil, message.Errorf("ボードの記録を読めない: %w", "Cannot read the Board record: %w", err)
 	}
 	var out []pulls.Mark
 	for _, text := range strings.Split(string(raw), "\n") {
@@ -71,10 +71,10 @@ func (jsonl) Append(m pulls.Mark) error {
 	}
 	raw, err := json.Marshal(line{At: int64(m.At()), Repo: m.Repo(), Number: m.Number(), Kind: m.Kind(), Base: m.Base(), Head: m.Head(), Patch: m.Patch()})
 	if err != nil {
-		return fmt.Errorf("ボードの記録の行を組み立てられない: %w", err)
+		return message.Errorf("ボードの記録の行を組み立てられない: %w", "Cannot assemble a Board record line: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("ボードの記録のフォルダを作れない: %w", err)
+		return message.Errorf("ボードの記録のフォルダを作れない: %w", "Cannot create the Board record folder: %w", err)
 	}
 	lock, err := oslock.Hold(path + ".lock")
 	if err != nil {
@@ -84,7 +84,7 @@ func (jsonl) Append(m pulls.Mark) error {
 		_ = lock.Close() // WHY: 閉じられなくても、プロセスが終われば OS がロックを外す
 	}()
 	if err := appendLine(path, raw); err != nil {
-		return fmt.Errorf("ボードの記録を書けない: %w", err)
+		return message.Errorf("ボードの記録を書けない: %w", "Cannot write the Board record: %w", err)
 	}
 	return nil
 }

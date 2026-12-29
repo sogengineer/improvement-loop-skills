@@ -21,6 +21,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -31,12 +32,14 @@ const (
 	userNotices = "user"
 )
 
-var ErrNoLoops = errors.New("並べるループの指定が無い")
+var ErrNoLoops = message.Errorf("並べるループの指定が無い", "No loops to list were given")
 
 // WHY: 読むたびに並べ直すので、前に読めた物と控えは Finder が持ち越す
 type Finder struct {
 	Configs, Dirs []string
 	Log           io.Writer
+	// WHY: 出力に書く知らせの言語。空なら日本語
+	Language message.Language
 
 	mu      sync.Mutex
 	git     gitCache
@@ -72,7 +75,7 @@ func (f *Finder) user() userConfig {
 	user, err := readUserConfig()
 	text := ""
 	if err != nil {
-		text = err.Error()
+		text = message.FromError(err).In(f.Language)
 	}
 	f.noticed.say(f.Log, userNotices, text)
 	return user
@@ -92,7 +95,7 @@ func (f *Finder) Check() error {
 	}
 	for _, dir := range dirs {
 		if _, err := os.ReadDir(dir); err != nil {
-			return fmt.Errorf("ループのフォルダを読めない: %w", err)
+			return message.Errorf("ループのフォルダを読めない: %w", "Cannot read the loop folder: %w", err)
 		}
 	}
 	return nil
@@ -161,7 +164,7 @@ func (f *Finder) scan(dir string, into map[string]bool) {
 	entries, err := os.ReadDir(dir)
 	text := ""
 	if err != nil {
-		text = "ループのフォルダを読めない: " + err.Error()
+		text = message.New("ループのフォルダを読めない: %s", "Cannot read the loop folder: %s", err).In(f.Language)
 	}
 	f.noticed.say(f.Log, dir, text)
 	for _, e := range entries {
@@ -201,7 +204,7 @@ func (f *Finder) list(ctx context.Context, config string, explicit bool, user us
 	given, err := settings.Read(config)
 	if err != nil {
 		if explicit || known != nil {
-			f.noticed.say(f.Log, config, unreadable(config, err))
+			f.noticed.say(f.Log, config, f.unreadable(config, err))
 		}
 		if known == nil {
 			return boardview.LoopSource{}, false
@@ -230,15 +233,15 @@ func (f *Finder) list(ctx context.Context, config string, explicit bool, user us
 		snap, err := from.Read()
 		text := ""
 		if err != nil {
-			text = unreadable(config, err)
+			text = f.unreadable(config, err)
 		}
 		f.noticed.say(f.Log, config, text)
 		return snap, err
 	}}, true
 }
 
-func unreadable(config string, err error) string {
-	return fmt.Sprintf("ループを読めない: %s: %v", config, err)
+func (f *Finder) unreadable(config string, err error) string {
+	return message.New("ループを読めない: %s: %v", "Cannot read the loop: %s: %v", config, err).In(f.Language)
 }
 
 func (f *Finder) head(ctx context.Context, config string, given settings.Settings, user userConfig) boardview.Loop {

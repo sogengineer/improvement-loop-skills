@@ -11,6 +11,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -208,7 +209,7 @@ func (s folded) theme(t theme) Theme {
 	state := s.themeState(t, received)
 	stations := pathStations(t.entries)
 	current := s.currentStep(t, stations, state)
-	view := Theme{Lane: t.lane, Title: wording.Clean(t.info.Name()), Step: string(current), State: state, Lap: 1,
+	view := Theme{Lane: t.lane, Title: wording.Clean(t.info.Name(), s.snap.Language), Step: string(current), State: state, Lap: 1,
 		Turns: s.turnsIn(t.lane), Received: received, PRs: s.prs(t),
 		Human: t.info.Human(), Summary: s.summary(t), Started: len(stations) > 0, Slices: slicesOf(t.info), Pulling: s.pulling(t),
 		Steers: t.info.Steers() - t.info.Heard()}
@@ -220,7 +221,7 @@ func (s folded) theme(t theme) Theme {
 	case stateMerged:
 		view.Steers, view.EndedAt = 0, millis(t.publishedAs)
 	case stateAbandoned:
-		why, at := t.abandoned()
+		why, at := t.abandoned(s.snap.Language)
 		view.Steers, view.AbandonedWhy, view.EndedAt = 0, &why, millis(at)
 	}
 	return view
@@ -231,8 +232,8 @@ func (s folded) summary(t theme) *string {
 	if len(requests) == 0 || strings.TrimSpace(requests[0].Why) == "" {
 		return nil
 	}
-	text := wording.Clean(requests[0].Why)
-	if text == wording.Untitled {
+	text := wording.Clean(requests[0].Why, s.snap.Language)
+	if text == wording.Untitled.In(s.snap.Language) {
 		return nil
 	}
 	if chars := []rune(text); len(chars) > summaryLimit {
@@ -311,17 +312,17 @@ func (s folded) turn(lane string, question bool) Turn {
 	}
 	out := Turn{Lane: lane, At: int64(last.At())}
 	if question {
-		out.Kind, out.Question = "question", questionOf(last, quit)
+		out.Kind, out.Question = "question", questionOf(last, quit, s.snap.Language)
 		return out
 	}
 	out.Kind, out.Escalation = "escalation", s.escalation(lane, quit)
 	return out
 }
 
-func questionOf(e domain.Entry, quit string) *Question {
+func questionOf(e domain.Entry, quit string, l message.Language) *Question {
 	r, ok := result.Decode(e.StepResult())
 	if !ok || len(r.Questions) == 0 || len(r.Questions[0].Choices) == 0 {
-		return &Question{Title: wording.UntitledQuestion, Choices: []Choice{}, Quit: quit}
+		return &Question{Title: wording.UntitledQuestion.In(l), Choices: []Choice{}, Quit: quit}
 	}
 	q := r.Questions[0]
 	out := &Question{ID: q.ID, Title: q.Title, Premise: q.Premise, Recommended: q.Recommended, Why: q.Why, Quit: quit}
@@ -339,5 +340,6 @@ func (s folded) escalation(lane, quit string) *Escalation {
 		return ok && r.Publish != nil && r.Publish.State == prOpen
 	})
 	stuck := wording.NewStuck(l.Cause(), l.Run().Step(), l.LastEnd(), l.Tries(), ready)
-	return &Escalation{Title: stuck.Title(), What: stuck.What(), Retry: stuck.Retry(), Tries: l.Tries(), Quit: quit}
+	said := s.snap.Language
+	return &Escalation{Title: stuck.Title(said), What: stuck.What(said), Retry: stuck.Retry(said), Tries: l.Tries(), Quit: quit}
 }

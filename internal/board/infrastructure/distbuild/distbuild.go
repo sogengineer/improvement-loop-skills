@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 )
 
@@ -38,7 +39,7 @@ func Screen(source, cache string, build func(from, to string) error) (string, er
 		return done, nil
 	}
 	if err := os.MkdirAll(cache, 0o700); err != nil {
-		return "", fmt.Errorf("画面の置き場を作れない: %w", err)
+		return "", message.Errorf("画面の置き場を作れない: %w", "Cannot create the screen cache: %w", err)
 	}
 	lock, err := oslock.Hold(filepath.Join(cache, "build.lock"))
 	if err != nil {
@@ -74,7 +75,7 @@ func read(source string) ([]file, error) {
 			return err
 		})
 		if err != nil {
-			return nil, fmt.Errorf("画面の元を読めない: %w", err)
+			return nil, message.Errorf("画面の元を読めない: %w", "Cannot read the screen sources: %w", err)
 		}
 	}
 	return files, nil
@@ -92,7 +93,7 @@ func key(files []file) string {
 func assemble(files []file, cache, done string, build func(from, to string) error) error {
 	work, err := os.MkdirTemp(cache, "build-")
 	if err != nil {
-		return fmt.Errorf("組み立ての場所を作れない: %w", err)
+		return message.Errorf("組み立ての場所を作れない: %w", "Cannot create the build folder: %w", err)
 	}
 	defer func() {
 		_ = os.RemoveAll(work) // WHY: 残っても次の組み立ては別の名を使う
@@ -101,17 +102,17 @@ func assemble(files []file, cache, done string, build func(from, to string) erro
 	for _, f := range files {
 		path := filepath.Join(from, filepath.FromSlash(f.rel))
 		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, f.body, 0o600)); err != nil {
-			return fmt.Errorf("画面の元を写せない: %w", err)
+			return message.Errorf("画面の元を写せない: %w", "Cannot copy the screen sources: %w", err)
 		}
 	}
 	if err := build(from, to); err != nil {
 		return err
 	}
 	if !built(to) {
-		return errors.New("組み立てた画面に index.html が無い")
+		return message.Errorf("組み立てた画面に index.html が無い", "The built screen has no index.html")
 	}
 	if err := os.Rename(to, done); err != nil {
-		return fmt.Errorf("組み立てた画面を置けない: %w", err)
+		return message.Errorf("組み立てた画面を置けない: %w", "Cannot put the built screen in place: %w", err)
 	}
 	return nil
 }

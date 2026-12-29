@@ -93,7 +93,7 @@ func (s *Server) lookAll(count int, look func(i int)) {
 		})
 	}
 	if err := all.Wait(); err != nil {
-		s.say(err.Error())
+		s.sayError(err)
 	}
 }
 

@@ -17,6 +17,7 @@ const bilingualPackage = "github.com/sogengineer/improvement-loop-skills/interna
 
 var bilingualPlaces = []string{
 	"cmd/loopctl/main.go",
+	"internal/board/",
 	"internal/distribution/",
 	"internal/i18n/",
 }
@@ -25,6 +26,9 @@ var bilingualPlaces = []string{
 var bilingualFixed = map[string][]string{
 	"internal/distribution/infrastructure/loopfolder/draft.go": {"## プロジェクトの例外", "なし"},
 	"internal/distribution/interface/distributioncli/init.go":  {"日本語"},
+
+	// WHY: 画面に出す文でなく、日本語のかっこの中の記号を探す型
+	"internal/board/domain/wording/clean.go": {`（[^（）()]*）|\([^（）()]*\)`},
 }
 
 var (

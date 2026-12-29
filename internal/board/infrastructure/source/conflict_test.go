@@ -64,7 +64,8 @@ func (d diverged) heads() (base, head string) {
 
 func (d diverged) read() boardview.PullConflicts {
 	d.t.Helper()
-	got := d.s.Conflicts(d.heads())
+	base, head := d.heads()
+	got := d.s.Conflicts(base, head, "")
 	if !got.Known {
 		d.t.Fatal("調べられなかった")
 	}
@@ -252,17 +253,17 @@ func TestConflictsAreUnknownForACommitThatCannotBeHad(t *testing.T) {
 	trace := filepath.Join(t.TempDir(), "trace")
 	t.Setenv("GIT_TRACE", trace)
 	for _, bad := range []string{"", "HEAD", "main", "-n1", "--upload-pack=touch", "abc"} {
-		if d.s.Conflicts(bad, head).Known {
+		if d.s.Conflicts(bad, head, "").Known {
 			t.Errorf("取り込む先 %q を調べた", bad)
 		}
-		if d.s.Conflicts(base, bad).Known {
+		if d.s.Conflicts(base, bad, "").Known {
 			t.Errorf("PR の先頭 %q を調べた", bad)
 		}
 	}
 	if raw, err := os.ReadFile(trace); err == nil {
 		t.Fatalf("形の違う番号で git を起こした: %s", raw)
 	}
-	if d.s.Conflicts(strings.Repeat("f", 40), head).Known {
+	if d.s.Conflicts(strings.Repeat("f", 40), head, "").Known {
 		t.Error("origin に無い番号を調べた")
 	}
 }
@@ -293,7 +294,7 @@ func TestConflictsAreUnknownWithAnOldSlowOrMissingGit(t *testing.T) {
 	} {
 		t.Setenv("PATH", at)
 		start := clock.Now()
-		if got := d.s.Conflicts(base, head); got.Known || got.Files == nil || len(got.Files) != 0 {
+		if got := d.s.Conflicts(base, head, ""); got.Known || got.Files == nil || len(got.Files) != 0 {
 			t.Errorf("%s: %+v", name, got)
 		}
 		if spent := clock.Now().Since(start); spent > domain.Span(15*time.Second/time.Millisecond) {

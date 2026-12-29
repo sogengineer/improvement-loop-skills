@@ -8,10 +8,22 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 )
+
+func TestUsageIsSpokenInTheLanguageOfTheTerminal(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for locale, head := range map[string]string{"ja_JP.UTF-8": "使い方: loopctl board", "en_US.UTF-8": "Usage: loopctl board"} {
+		t.Setenv("LC_ALL", locale)
+		var out, log bytes.Buffer
+		if code := Main([]string{"--print"}, nil, &out, &log); code != exitUsage || !strings.HasPrefix(log.String(), head) {
+			t.Errorf("%s: %d %q", locale, code, log.String())
+		}
+	}
+}
 
 func TestPrintShowsEveryLoopAndFailsWhenNoneIsReadable(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()

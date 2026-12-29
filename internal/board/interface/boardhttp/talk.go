@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -25,7 +26,7 @@ type talkAsked struct {
 }
 
 // WHY: 会話は下書きを返すだけ。Run・Place・Cancel を呼ぶと、人が「追加する」を押す前に届く
-func (s *Server) talk(screen context.Context, loop boardview.LoopSource, body []byte) (int, any) {
+func (s *Server) talk(screen context.Context, loop boardview.LoopSource, body []byte, language message.Language) (int, any) {
 	var asked talkAsked
 	if !decode(body, &asked) || asked.Talk == nil || asked.Draft == nil || loop.Talk == nil || !loop.Loop.Talks {
 		return http.StatusBadRequest, said(refused)
@@ -40,11 +41,13 @@ func (s *Server) talk(screen context.Context, loop boardview.LoopSource, body []
 		return http.StatusServiceUnavailable, said(failed)
 	}
 	now := s.Now()
+	snap.Language = language
 	about := struct {
 		talkAsked
-		Loop    *boardview.View        `json:"loop"`
-		Request *boardview.ThemeDetail `json:"request"`
-	}{talkAsked: asked, Loop: kept.view.View(snap, now)}
+		Language message.Language       `json:"language"`
+		Loop     *boardview.View        `json:"loop"`
+		Request  *boardview.ThemeDetail `json:"request"`
+	}{talkAsked: asked, Language: language, Loop: kept.view.View(snap, now)}
 	if asked.Lane != "" {
 		detail, ok := boardview.Detail(snap, now, asked.Lane, loop.Subjects)
 		if !ok {
@@ -62,5 +65,5 @@ func (s *Server) talk(screen context.Context, loop boardview.LoopSource, body []
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return http.StatusGatewayTimeout, said(late)
 	}
-	return http.StatusBadGateway, map[string]string{"result": failed, "why": err.Error()}
+	return http.StatusBadGateway, map[string]string{"result": failed, "why": message.FromError(err).In(language)}
 }
