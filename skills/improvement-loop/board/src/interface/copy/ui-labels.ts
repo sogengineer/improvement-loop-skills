@@ -101,7 +101,7 @@ export const UI = {
   toList: "一覧へ戻る",
   itemMissing: "この要求は見つかりません。",
   gitHub: "GitHub",
-  seeRoute: "たどった道を見る",
+  seeSteps: "進捗で各ステップを見る",
   going: "この要求は、まだ進んでいます。",
   seeProgress: "進捗で見る",
   summary: "概要",
