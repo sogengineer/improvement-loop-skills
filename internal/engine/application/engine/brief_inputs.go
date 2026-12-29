@@ -4,7 +4,6 @@ package engine
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -89,13 +88,10 @@ func adoptedRequest(entries []domain.Entry, round int, theme string) string {
 
 // WHY: 「なぜ」は字数の上限で縮むので、人が書いた条件や範囲は元のファイルにしか残らない
 func (b Briefs) originals(entries []domain.Entry, round int, theme string) string {
-	out := ""
-	for _, q := range Adopted(entries, round, theme) {
-		if progress.NewAdopted(q.Theme, q.Source).Human() {
-			out += "\n- 元の文（無ければ、上の「なぜ」だけで進める）: " + filepath.Join(b.requests, q.ID+".md")
-		}
+	if !slices.ContainsFunc(Adopted(entries, round, theme), func(q result.Request) bool { return progress.NewAdopted(q.Theme, q.Source).Human() }) {
+		return ""
 	}
-	return out
+	return "\n- 人の要求の受け箱（採った要求の元の文を、id か題で探して読む。見つからなければ、上の「なぜ」だけで進める）: " + orText(b.requests)
 }
 
 func designSummary(entries []domain.Entry, lane string) string {
