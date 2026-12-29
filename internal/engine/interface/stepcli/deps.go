@@ -87,7 +87,10 @@ func checksOf(self, project string, s settings.Settings, mainRef string, env []s
 	if !check.HasTable(project) {
 		return check.NewChecks(nil, nil, env, clock.Now, cmds)
 	}
-	planner := func(verb string) []string { return []string{self, "dev", "checkplan", verb, "--stage", "check"} }
+	// WHY: 表の既定は手元の main で、マージの後も進まない。古い main と比べると、触っていない所の検査まで回る
+	planner := func(verb string) []string {
+		return []string{self, "dev", "checkplan", verb, "--stage", "check", "--base", mainRef}
+	}
 	return check.NewChecks(planner("plan"), planner("run"), env, clock.Now, cmds)
 }
 
