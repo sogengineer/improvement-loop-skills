@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardcli"
+	"github.com/sogengineer/improvement-loop-skills/internal/distribution/interface/distributioncli"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform"
 )
 
@@ -22,8 +23,11 @@ func commands() map[string]command {
 		"contract": runContract,
 		"dev":      runDev,
 		"hook":     runHook,
+		"init":     distributioncli.Init,
 		"metrics":  runMetrics,
+		"request":  distributioncli.Request,
 		"runner":   runRunner,
+		"setup":    distributioncli.Setup,
 		"start":    runStart,
 		"status":   runStatus,
 		"steer":    runSteer,
@@ -49,6 +53,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		say(stderr, fmt.Sprintf("loopctl: 知らないサブコマンド %q\n%s", args[0], usage()))
 		return 2
 	}
+	args, code := distributioncli.Complete(args, stderr)
+	if code != 0 {
+		return code
+	}
 	return c(args[1:], stdin, stdout, stderr)
 }
 
@@ -59,7 +67,7 @@ func usage() string {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	return "使い方: loopctl <サブコマンド> [引数]。サブコマンド: " + strings.Join(names, "・")
+	return "使い方: loopctl <サブコマンド> [引数]。サブコマンド: " + strings.Join(names, "・") + "。はじめて使うときは、対象のリポジトリで loopctl init"
 }
 
 //declscope:shared

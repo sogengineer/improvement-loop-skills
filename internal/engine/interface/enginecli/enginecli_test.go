@@ -12,6 +12,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
 
@@ -61,6 +62,48 @@ func TestStartOpensTheGoEngineOnlyOnce(t *testing.T) {
 	}
 }
 
+func TestALoopStoppedBetweenItsCopyAndItsRecordCanStartAgain(t *testing.T) {
+	config, loop := writeConfig(t)
+	if err := os.MkdirAll(loop, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.Pinned(loop), []byte("途中まで書いた写し"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := call(t, start, "--config", config); code != exitOK {
+		t.Fatalf("記録の無いループを始められない %d %s", code, errOut)
+	}
+	want, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(settings.Pinned(loop)); err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("途中の写しが残った %v %s", err, got)
+	}
+}
+
+func TestALoopThatAnotherRunnerIsStartingIsLeftAlone(t *testing.T) {
+	config, loop := writeConfig(t)
+	path := oslock.RunnerLock(loop)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	other, err := oslock.TryLock(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _, _ := call(t, start, "--config", config)
+	if _, err := os.Stat(settings.Pinned(loop)); code == exitOK || err == nil {
+		t.Fatalf("ほかのランナーが始めている間に、写しを書いた %d", code)
+	}
+	if err := other.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := call(t, start, "--config", config); code != exitOK {
+		t.Fatalf("ロックが外れた後も始められない %d %s", code, errOut)
+	}
+}
+
 func TestALoopNotStartedOrWithoutItsFoldersIsRefused(t *testing.T) {
 	config, _ := writeConfig(t)
 	if _, _, ok, err := Open(config); ok || err == nil {
@@ -72,6 +115,14 @@ func TestALoopNotStartedOrWithoutItsFoldersIsRefused(t *testing.T) {
 	}
 	if _, _, ok, err := Open(bare); ok || err == nil {
 		t.Fatalf("要るキーの無い設定を黙って通した %v %v", ok, err)
+	}
+}
+
+func TestStatusOfALoopNotStartedSaysHowToStartIt(t *testing.T) {
+	config, _ := writeConfig(t)
+	code, out, errOut := call(t, status, "--config", config)
+	if code != exitOK || !strings.Contains(out, "loopctl runner --config "+config) || strings.Contains(out, "resume") {
+		t.Fatalf("始めていないループで、始め方を言わない %d %s %s", code, out, errOut)
 	}
 }
 

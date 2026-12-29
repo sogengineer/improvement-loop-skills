@@ -108,7 +108,7 @@ func (g *gitCache) read(project, branch string) (head, base string) {
 	at := [2]string{project, branch}
 	m := g.known[at]
 	if now := clock.Now(); m == nil || now >= m.readAt.Add(gitKept) {
-		m = &mainline{readAt: now, base: pullBase(project)}
+		m = &mainline{readAt: now, base: PullBase(project)}
 		m.head, _ = worktree.NewMainline(project, branch, gitLimit).Head() // WHY: 読めなければ空で、main の取り込み待ちを出さないだけ
 		g.known[at] = m
 	}
@@ -121,7 +121,7 @@ func entriesOf(loop string) ([]domain.Entry, error) {
 }
 
 // WHY: origin には認証の字が入りうるので、持ち主と名だけを取り出して組み直す
-func pullBase(project string) string {
+func PullBase(project string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), gitLimit)
 	defer cancel()
 	out, err := bounded.Command(ctx, "git", "-C", project, "remote", "get-url", "origin").Output()

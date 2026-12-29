@@ -18,7 +18,7 @@ flowchart LR
 |---|---|
 | `script` | 台本（偽のプログラムの振る舞い）と控えのファイルの名前。偽のプログラムと筋書きが共有する |
 | `fakeagent` | 偽のエージェント。`claude`・`claude-headless`・`codex` の名で起き、依頼文の頭の行（本物の雛形の「- ステップ: …」の行も）で何の実行かを知り、スライスの実装は宣言したファイルだけを触る。`claude plugin list・install` はガードの手順の代わり。`check` の名では対象のリポジトリの検査のコマンドになる |
-| `fakegithub` | 偽の GitHub。`gh`（auth status・pr list・pr create・pr view・CI を聞く api・run view）と PR の出し口の名で起きる |
+| `fakegithub` | 偽の GitHub。`gh`（auth status・repo view・pr list・pr create・pr view・CI を聞く api・run view）と PR の出し口の名で起きる |
 | `*_test.go` | 土台（`world`）・観察（`observe`）・系の口（`system`）・替え玉の系（`standin_*`）・筋書き |
 
 ## 決めたこと
@@ -56,6 +56,7 @@ flowchart LR
 | 受け入れで戻った後の直しも、独立レビューを通してから PR にする | `TestScenarioRealFixAfterAcceptIsReviewedBeforeThePull`（`reviewed_test.go`） | 回る |
 | スライスの途中に届いた追加の指定を、直しの1回で取り込み、レビューと受け入れを通してから PR にする | `TestScenarioRealSteeringDuringASliceIsTakenBeforeThePull`（`steering_test.go`） | 回る |
 | 本物の loopctl の通し（L8b が手で回した物） / 全周の後も開いた PR を追う | `TestScenarioRealLoopctlFollowsThePullUntilMerged`（`real_test.go`。本物の loopctl・付属の PR を出すスクリプト・偽の GitHub。ガードは偽の claude と一時の HOME で、本物のプラグインの記録を増やさない） | 回る |
+| 入れた直後の3つのコマンド（`init`・`request`・`runner`）で、設定を手で書かずに draft の PR が1本出る | `TestScenarioRealInitThenRequestThenRunnerOpensOnePullRequest`（`real_init_test.go`。どれも `--config` なし。origin へは偽の ssh でつなぎ、`codex` はつながっていない） | 回る |
 
 `pulled_test.go`・`pulled_slice_test.go`（人が PR を書き換える・足す）と `counted_test.go`（取り込みの直後に落ちても、エージェントのコミットを正しく数える）は筋書きでなく系の口を通りません。本番の git・PR・結果のファイルの口を並べて使うため、層の決まりの外のここに置き、`-short` でも回します。
 

@@ -156,6 +156,9 @@ func TestSetupChangesNothingWithoutClaudeOrWhileARunnerIsRunning(t *testing.T) {
 		"ランナーが動いている": {func(_ *testing.T, s installed) {
 			s.env["FAKE_PS"] = "321 /x/loopctl runner run --config c.yaml"
 		}, "halt"},
+		"ランナーが引数なしで動いている": {func(_ *testing.T, s installed) {
+			s.env["FAKE_PS"] = "321 /x/loopctl runner"
+		}, "321 /x/loopctl runner\n"},
 		"形の版の名で動いている": {func(_ *testing.T, s installed) {
 			s.env["FAKE_PS"] = "321 /x/loopctl-format-3 runner run --config c.yaml"
 		}, "321 /x/loopctl-format-3"},
@@ -332,10 +335,45 @@ func TestSetupLeavesTheAppAloneWithoutOneInThePackage(t *testing.T) {
 	}
 }
 
-func TestSetupTakesNoArguments(t *testing.T) {
+func TestSetupRefusesArgumentsItDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	s := newInstalled(t)
-	if got := s.run(t, s.dir, s.command, "x"); got.code != 2 || !strings.Contains(got.errOut, "使い方") {
-		t.Errorf("引数があれば 2 と使い方を期待する: %+v", got)
+	for _, args := range [][]string{{"x"}, {"--check", "x"}} {
+		if got := s.run(t, s.dir, s.command, args...); got.code != 2 || !strings.Contains(got.errOut, "使い方") {
+			t.Errorf("%q には 2 と使い方を期待する: %+v", args, got)
+		}
 	}
+}
+
+func TestSetupCheckTellsWhetherTheSetupIsNeededAndChangesNothing(t *testing.T) {
+	t.Parallel()
+	s := newInstalled(t)
+	expect := func(when string, code int) {
+		t.Helper()
+		calls := s.logged()
+		if got := s.run(t, s.dir, s.command, "--check"); got != (result{code: code}) {
+			t.Errorf("%sは、何も出さずに %d を期待する: %+v", when, code, got)
+		}
+		if after := s.logged(); !slices.Equal(after, calls) {
+			t.Errorf("%s、claude を呼んだ: %q", when, after)
+		}
+	}
+	expect("仕上げの前", 3)
+	for _, path := range []string{s.binHome, s.app, s.config} {
+		if _, err := os.Stat(path); err == nil {
+			t.Errorf("確かめただけで %s を作った", path)
+		}
+	}
+	if got := s.setup(t); got.code != 0 {
+		t.Fatalf("仕上げが落ちた: %+v", got)
+	}
+	expect("仕上げの後", 0)
+	s.putPrevious(t)
+	expect("前の版の loopctl が残っているとき", 3)
+	script(t, s.loopctl, fakeLoopctl("新しい版", "0"))
+	expect("同じ loopctl に戻したとき", 0)
+	if err := os.RemoveAll(s.config); err != nil {
+		t.Fatal(err)
+	}
+	expect("Claude Code の写しが無いとき", 3)
 }

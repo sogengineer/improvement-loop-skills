@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
@@ -90,7 +89,7 @@ func Open(config string) (loop string, e *engine.Engine, ok bool, err error) {
 		return s.Loop, nil, false, err
 	}
 	if err != nil || len(entries) == 0 || entries[0].Kind() != domain.LoopStarted {
-		return "", nil, false, errors.New("まだ始めていないループは、先に loopctl start --config で始める")
+		return "", nil, false, errors.New("まだ始めていないループ。loopctl runner で始める")
 	}
 	pinned, err := settings.Read(settings.Pinned(s.Loop))
 	if err != nil {
@@ -116,9 +115,4 @@ func say(w io.Writer, text string) {
 func fail(w io.Writer, err error) int {
 	say(w, err.Error())
 	return exitError
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/application/record"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
 
@@ -44,41 +45,46 @@ func Start(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if err := startable(s, store); err != nil {
-		return fail(stderr, err)
-	}
-	raw, err := os.ReadFile(*config)
-	if err == nil {
-		err = os.WriteFile(settings.Pinned(s.Loop), raw, 0o600)
-	}
-	if err != nil {
-		return fail(stderr, fmt.Errorf("設定の写しを置けない: %w", err))
-	}
-	if _, err := store.port.Append(domain.NewLoopStartedEntry(clock.Now(), "go-"+strconv.Itoa(recordfile.LineFormat), s.Digest, s.Rounds)); err != nil {
+	if err := begin(s, store, *config); err != nil {
 		return fail(stderr, err)
 	}
 	say(stdout, fmt.Sprintf("ループを始めた（%d 周）。loopctl runner --config %s で回す", s.Rounds, *config))
 	return exitOK
 }
 
-func startable(s settings.Settings, store recordStore) error {
+func begin(s settings.Settings, store recordStore, config string) error {
 	if s.Rounds < 1 {
 		return errors.New("rounds は1以上にする")
 	}
-	if err := os.MkdirAll(s.Loop, 0o700); err != nil {
+	path := oslock.RunnerLock(s.Loop)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("ループのフォルダを作れない: %w", err)
 	}
-	if exists(settings.Pinned(s.Loop)) {
-		return errors.New("このループはもう始まっている（終わったループは、新しい reports-dir で始める）")
+	// WHY: 2つのランナーが同時に始めると、先に始めたほうが、もう片方の書きかけの写しを読む
+	lock, err := oslock.TryLock(path)
+	if err != nil {
+		return fmt.Errorf("このループを始められない: %w", err)
 	}
+	defer func() {
+		_ = lock.Close() // WHY: 閉じられなくても、プロセスが終われば OS がロックを外す
+	}()
+	// WHY: 設定の写しの有無で見ると、写しを置いた直後に止まったループを、二度と始められない
 	entries, err := store.reader.Entries()
 	if err != nil {
 		return err
 	}
 	if len(entries) > 0 {
-		return errors.New("記録にもう行がある（前のループ）。新しい reports-dir で始める")
+		return errors.New("このループはもう始まっている（終わったループは、新しい reports-dir で始める）")
 	}
-	return nil
+	raw, err := os.ReadFile(config)
+	if err == nil {
+		err = os.WriteFile(settings.Pinned(s.Loop), raw, 0o600)
+	}
+	if err != nil {
+		return fmt.Errorf("設定の写しを置けない: %w", err)
+	}
+	_, err = store.port.Append(domain.NewLoopStartedEntry(clock.Now(), "go-"+strconv.Itoa(recordfile.LineFormat), s.Digest, s.Rounds))
+	return err
 }
 
 func Answer(args []string, stdout, stderr io.Writer) int {

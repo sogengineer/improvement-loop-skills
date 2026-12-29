@@ -124,8 +124,17 @@ func mainArgs(args []string) (string, options, error) {
 		_, _, err = instruction(opts)
 	case sub == "service":
 		err = serviceAction(opts)
+	case len(opts.rest) > 0:
+		err = fmt.Errorf("loopctl runner に %s は無い", opts.rest[0])
 	}
 	return sub, opts, err
+}
+
+// WHY: 別の読み方で決めると、--help や打ち間違いでも、ほかの値に書いた設定のループでも始まってしまう
+func Runs(args []string) (config string, runs, foreground bool) {
+	sub, opts, err := mainArgs(args)
+	foreground = err == nil && sub == "run"
+	return opts.config, foreground || err == nil && sub == "service" && opts.rest[0] == "install", foreground
 }
 
 //declscope:shared
@@ -239,7 +248,7 @@ type loop struct {
 	engine GoEngine
 }
 
-var errNoLoop = errors.New("ループを開けない（Go のエンジンの loopctl init が済んでいないか、設定にループの場所が無い）")
+var errNoLoop = errors.New("まだ始めていないループ。loopctl runner で始める")
 
 func open(o options, choose EngineChoice) (loop, error) {
 	g, ok, err := choose(o.config)
