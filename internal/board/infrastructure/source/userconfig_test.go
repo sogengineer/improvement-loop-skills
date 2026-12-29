@@ -6,12 +6,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"golang.org/x/sync/errgroup"
@@ -78,9 +78,13 @@ func TestAddLoopsTellsALockItCannotOpenInEnglish(t *testing.T) {
 	if err == nil {
 		t.Fatal("ロックを開けないのに足した")
 	}
-	got := message.FromError(err).In(message.English)
-	if !strings.HasPrefix(got, "Cannot open the lock file: ") || !strings.HasPrefix(err.Error(), "ロックのファイルを開けない: ") {
-		t.Fatalf("%q / %q", got, err)
+	var cause *fs.PathError
+	if !errors.As(err, &cause) {
+		t.Fatalf("原因のファイルの誤りが残らない: %v", err)
+	}
+	want := message.New("ロックのファイルを開けない: %v", "Cannot open the lock file: %v", cause)
+	if got := message.FromError(err); got != want {
+		t.Fatalf("%q（期待 %q）", got, want)
 	}
 }
 
