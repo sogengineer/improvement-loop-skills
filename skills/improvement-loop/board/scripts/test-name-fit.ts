@@ -6,17 +6,17 @@ import { z } from "zod";
 import { captureGuarded, PROFILE_TOKEN } from "./chrome-guard.ts";
 
 const WIDTHS = [1440, 1264, 1024, 768, 390];
+const EN_WIDTHS = [...WIDTHS, 1280, 1100];
 const KANBAN_WIDTHS = [1100, 1016];
 const ENDED_WIDTHS = [1264, 1016, 768, 390];
-const FIXTURE = "test/fixtures/running-round.board.json";
-const ENDED_FIXTURE = "test/fixtures/scene6.board.json";
 const FEEDS: Readonly<Record<string, string>> = {
-  "/board.json": FIXTURE,
-  "/theme.json": "test/fixtures/returned.theme.json",
-  "/pulls.json": "test/fixtures/open.pulls.json",
-  "/pull.json": "test/fixtures/open.pull.json",
-  "/conflict.json": "test/fixtures/open.conflict.json",
+  "/board.json": "running-round.board.json",
+  "/theme.json": "returned.theme.json",
+  "/pulls.json": "open.pulls.json",
+  "/pull.json": "open.pull.json",
+  "/conflict.json": "open.conflict.json",
 };
+const ENDED_FEED = "scene6.board.json";
 const NAV_OPEN_MAX = 1264;
 const REVIEW_AT = 5;
 const boardSchema = z.object({
@@ -40,12 +40,16 @@ const boardSchema = z.object({
 /** 新設: 測る画面1つ。nav は狭い幅で左の一覧を、window は開く窓か、答えを替えて配る形（流用しない） */
 type Shot = { readonly route: string; readonly nav: boolean; readonly window?: z.infer<typeof windowKind> };
 
-const windowKind = z.enum(["ask", "modes", "solve", "foot", "pick", "talk", "mute", "lost", "ended"]);
+const windowKind = z.enum(["ask", "modes", "solve", "foot", "pick", "talk", "mute", "lost", "ended", "broken"]);
 const windowSchema = windowKind.optional();
-const WINDOW_WIDTHS: ReadonlySet<number> = new Set([1440, 390]);
+const WINDOW_WIDTHS = [1440, 390];
+const EN_WINDOW_WIDTHS = [...WINDOW_WIDTHS, 1280, 1100];
 const LOST_WIDTHS: ReadonlySet<number> = new Set([1440, 1264]);
 const LINKS = 40;
 const LANGUAGES = ["ja", "en"] as const;
+type Language = (typeof LANGUAGES)[number];
+const LINK_NAMES = { ja: "資料", en: "Docs" };
+const LONG_LINES = { ja: "長い文".repeat(60), en: "A long sentence to wrap. ".repeat(12) };
 const UNHEARD = { ja: "確認できません", en: "Can't check" };
 
 /** 見本の PR は押せない形なので、確かめの窓の回だけ、配る答えを押せる形に替える */
@@ -69,8 +73,11 @@ const conflictedText = (body: string): string =>
     );
 
 /** 下の欄の回だけ、欄がいちばん高くなるコンフリクトの形で、リンクの並ぶ長い本文にする */
-const linkedText = (body: string): string =>
-  conflictedText(body).replace('"body": "', `"body": "${"[資料](https://example.com/notes)\\n\\n".repeat(LINKS)}`);
+const linkedText = (body: string, language: Language): string =>
+  conflictedText(body).replace(
+    '"body": "',
+    `"body": "${`[${LINK_NAMES[language]}](https://example.com/notes)\\n\\n`.repeat(LINKS)}`,
+  );
 
 /** 聞けない回だけ、記録の draft を外す。draft のままだと、聞けないことを示すバッジが出ない */
 const listedText = (body: string): string => body.replaceAll('"state": "draft"', '"state": "open"');
@@ -79,10 +86,10 @@ const listedText = (body: string): string => body.replaceAll('"state": "draft"',
 const muteText = (body: string): string => body.replaceAll('"talks": true', '"talks": false');
 
 /** 会話の回だけ、折れる所の無い語を含む会話を、開く前のタブに残しておく */
-function keptTalk(route: string): string {
+function keptTalk(route: string, language: Language): string {
   const asked = new URLSearchParams(route);
   const key = JSON.stringify([asked.get("loop") ?? "", asked.get("item") ?? ""]);
-  const long = `https://example.com/${"a-very-long-word".repeat(12)}\n${"長い文".repeat(60)}`;
+  const long = `https://example.com/${"a-very-long-word".repeat(12)}\n${LONG_LINES[language]}`;
   const lines = (["human", "ai", "human", "ai"] as const).map((from) => ({ from, text: long }));
   const draft = { title: "", change: "a", criteria: "" };
   const kept = JSON.stringify({ [key]: { lines, input: long, before: draft, mended: ["change", "criteria"] } });
@@ -93,7 +100,7 @@ function keptTalk(route: string): string {
 function routesOf(board: string): readonly string[] {
   const [loop] = boardSchema.parse(JSON.parse(board)).loops;
   if (loop === undefined) {
-    throw new Error(`${FIXTURE} にループが無い`);
+    throw new Error("見本にループが無い");
   }
   const { themes } = loop.view;
   const picks = [
@@ -124,14 +131,15 @@ function progressShots(routes: readonly string[]): readonly { readonly width: nu
 }
 
 /** 一覧を畳む幅だけ、一覧を開いた形も測る。窓は広い幅と狭い幅の1つずつ */
-function shotsOf(width: number, routes: readonly string[]): readonly Shot[] {
+function shotsOf(width: number, routes: readonly string[], windowWidths: readonly number[]): readonly Shot[] {
   const closed = routes.map((route) => ({ route, nav: false }));
   const plain = routes.filter((route) => !route.includes("item="));
   const item = routes.filter((route) => route.includes("view=done&item="));
   const steer = routes.filter((route) => route.includes("view=steer"));
-  const windows: readonly Shot[] = WINDOW_WIDTHS.has(width)
+  const windows: readonly Shot[] = windowWidths.includes(width)
     ? [
         ...(["ask", "modes"] as const).map((window) => ({ route: "view=done", nav: false, window })),
+        { route: "", nav: false, window: "broken" as const },
         ...item.flatMap((route) => (["solve", "foot"] as const).map((window) => ({ route, nav: false, window }))),
         ...steer.flatMap((route) =>
           (["pick", "talk", "mute"] as const).map((window) => ({ route, nav: false, window })),
@@ -173,7 +181,7 @@ setTimeout(() => {
     + ".lb-merge-note, .lb-merge-note *, .lb-pick-bar, .lb-pick-bar *, .lb-pull-actions, .lb-pull-actions *, "
     + ".lb-pull-foot, .lb-pull-foot *, "
     + ".lb-pull-why, .lb-ask, .lb-ask *, .lb-modes, .lb-modes *, "
-    + ".lb-steer, .lb-steer *:not(.lb-steer-picked *)";
+    + ".lb-steer, .lb-steer *:not(.lb-steer-picked *), .lb-notice, .lb-notice *";
   const all = [...document.querySelectorAll(spots)];
   const widthOf = (e) => (e.matches("[data-light]") ? e.firstElementChild : e).scrollWidth;
   const out = all.filter((e) => e.clientWidth > 1 && widthOf(e) > e.clientWidth + 1)
@@ -194,6 +202,20 @@ setTimeout(() => {
     if (column.scrollWidth > column.clientWidth) out.push({ text: column.className, box: column.clientWidth, content: column.scrollWidth });
   }
   const page = document.documentElement;
+  if (page.lang === "en") {
+    for (const e of document.querySelectorAll(".lb-nav-name, .lb-station-name, .lb-rail-label, .lb-chip, .lb-col-head h2")) {
+      const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const word of node.nodeValue.matchAll(/[A-Za-z]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const lines = range.getClientRects().length;
+          if (lines > 1) out.push({ text: "単語の途中で折れた: " + word[0], box: e.clientWidth, content: lines });
+        }
+      }
+    }
+  }
   if (page.scrollWidth > page.clientWidth) out.push({ text: "page", box: page.clientWidth, content: page.scrollWidth });
   const seen = (selector) => (document.querySelector(selector)?.getBoundingClientRect().height ?? 0) > 0;
   const narrow = page.clientWidth < ${String(NAV_OPEN_MAX)};
@@ -208,7 +230,8 @@ setTimeout(() => {
   const ended = seen(".lb-done-row") === (two || !opened) && seen(".lb-pull-body") === (two || opened);
   const form = asked.has("mute") ? [".lb-steer-now h2"] : [".lb-talk-now button", ".lb-talk-log article", ".lb-talk-send"];
   const steered = [".lb-steer-pick", ".lb-steer-fields textarea", ...form].every(seen);
-  const loaded = page.clientWidth === Number(frameElement.width) && seen(".lb-head-title h3") && seen(".lb-nav-toggle") === narrow
+  const broken = asked.has("broken") && seen(".lb-notice button");
+  const loaded = broken || page.clientWidth === Number(frameElement.width) && seen(".lb-head-title h3") && seen(".lb-nav-toggle") === narrow
     && seen(".lb-nav-link") === (!narrow || asked.has("nav"))
     && (asked.has("ended") ? closed : steer ? steered : done ? ended : kanban)
     && (!asked.has("lost") || [...document.querySelectorAll(".lb-card .lb-chip")].some((e) => e.textContent.trim() === (document.documentElement.lang === "en" ? ${JSON.stringify(UNHEARD.en)} : ${JSON.stringify(UNHEARD.ja)})))
@@ -313,40 +336,64 @@ function askedShot(query: URLSearchParams): Shot {
   return { route: query.get("route") ?? "", nav: query.has("nav"), ...(window && { window }) };
 }
 
-const EDITS: Readonly<Partial<Record<z.infer<typeof windowKind>, (body: string) => string>>> = {
+const EDITS: Readonly<Partial<Record<z.infer<typeof windowKind>, (body: string, language: Language) => string>>> = {
   solve: conflictedText,
   foot: linkedText,
   mute: muteText,
   lost: listedText,
 };
 
+/** 英語の回は、記録の字も英語の見本にする */
+const fixtureOf = (name: string, language: Language): string =>
+  `test/fixtures/${language === "en" ? "en-" : ""}${name}`;
+
+const REFUSED: Readonly<Partial<Record<z.infer<typeof windowKind>, string>>> = {
+  lost: "/pulls.json",
+  broken: "/board.json",
+};
+
 /** 終わった周の回だけ、全部がマージ済みの見本を配る */
-const feedOf = (path: string, window: Shot["window"]): string | undefined =>
-  path === "/board.json" && window === "ended" ? ENDED_FIXTURE : FEEDS[path];
+const feedOf = (path: string, window: Shot["window"], language: Language): string | undefined => {
+  const name = path === "/board.json" && window === "ended" ? ENDED_FEED : FEEDS[path];
+  return name === undefined ? undefined : fixtureOf(name, language);
+};
 
 /** EDITS に無い回は、見本のまま配る */
-function feedBody(feed: string, path: string, window: Shot["window"]): string {
+function feedBody(feed: string, path: string, window: Shot["window"], language: Language): string {
   const body = readFileSync(feed, "utf8");
   if (window === "ask") {
     return path.startsWith("/pull") ? mergeableText(body) : body;
   }
-  return window === undefined ? body : (EDITS[window]?.(body) ?? body);
+  return window === undefined ? body : (EDITS[window]?.(body, language) ?? body);
 }
 
 /** 測る言語は、Chrome の言語によらず保存で決める。追加の指定の画面だけ、送る欄の出る頭にする */
-function headOf({ route, window }: Shot, language: (typeof LANGUAGES)[number]): string {
+function headOf({ route, window }: Shot, language: Language): string {
   const kept = `<script>localStorage.setItem("loop-board-language", "${language}")</script>`;
   if (!route.includes("view=steer")) {
     return `<head>${kept}`;
   }
-  return (window === "talk" ? ANSWER_META + keptTalk(route) : ANSWER_META) + kept;
+  return (window === "talk" ? ANSWER_META + keptTalk(route, language) : ANSWER_META) + kept;
+}
+
+/** 1つの言語の見本で測る画面の並び。英語は窓も決めた幅の全部で開く */
+function plannedShots(language: Language): readonly { readonly width: number; readonly shot: Shot }[] {
+  const routes = routesOf(readFileSync(fixtureOf(FEEDS["/board.json"] ?? "", language), "utf8"));
+  const [widths, windowWidths] = language === "en" ? [EN_WIDTHS, EN_WINDOW_WIDTHS] : [WIDTHS, WINDOW_WIDTHS];
+  const progress = progressShots(routes).filter(
+    ({ width, shot }) => shot.window !== undefined || !widths.includes(width),
+  );
+  return [
+    ...widths.flatMap((width) => shotsOf(width, routes, windowWidths).map((shot) => ({ width, shot }))),
+    ...progress,
+  ];
 }
 
 /** 1つの言語で全部の画面を順に測り、収まらなかった画面を返す */
 async function failuresOf(
   chrome: string,
   port: number,
-  language: (typeof LANGUAGES)[number],
+  language: Language,
   shots: readonly { readonly width: number; readonly shot: Shot }[],
 ): Promise<readonly string[]> {
   const failures: string[] = [];
@@ -368,22 +415,21 @@ async function main(): Promise<number> {
     process.stdout.write("名前の収まりの測定: Chrome が無いので飛ばした（CHROME_BIN で指せる）\n");
     return 0;
   }
-  const board = readFileSync(FIXTURE, "utf8");
   const page = readFileSync("dist/index.html", "utf8").replace("</body>", `${MEASURE}</body>`);
   let opening: Shot["window"];
   let head = "<head>";
-  let language: (typeof LANGUAGES)[number] = "ja";
+  let language: Language = "ja";
   const server = createServer((req, res) => {
     const { pathname: path, searchParams: query } = new URL(req.url ?? "/", "http://x");
     const send = (type: string, body: string | Buffer): void => {
       res.writeHead(200, { "content-type": type });
       res.end(body);
     };
-    const feed = feedOf(path, opening);
-    if (path === "/pulls.json" && opening === "lost") {
+    const feed = feedOf(path, opening, language);
+    if (opening !== undefined && REFUSED[opening] === path) {
       res.writeHead(503).end();
     } else if (feed !== undefined) {
-      send("application/json", feedBody(feed, path, opening));
+      send("application/json", feedBody(feed, path, opening, language));
     } else if (path === "/frame") {
       const shot = askedShot(query);
       opening = shot.window;
@@ -403,14 +449,12 @@ async function main(): Promise<number> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : 0;
-  const routes = routesOf(board);
-  const shots = [
-    ...WIDTHS.flatMap((width) => shotsOf(width, routes).map((shot) => ({ width, shot }))),
-    ...progressShots(routes),
-  ];
+  let measured = 0;
   const failures: string[] = [];
   for (const one of LANGUAGES) {
     language = one;
+    const shots = plannedShots(one);
+    measured += shots.length;
     failures.push(...(await failuresOf(chrome, port, one, shots)));
   }
   server.close();
@@ -418,7 +462,7 @@ async function main(): Promise<number> {
     process.stderr.write(`名前の収まりの測定: ${String(failures.length)} 件\n${failures.join("\n")}\n`);
     return 1;
   }
-  process.stdout.write(`名前の収まりの測定: ${String(shots.length * LANGUAGES.length)} 通りで収まった\n`);
+  process.stdout.write(`名前の収まりの測定: ${String(measured)} 通りで収まった\n`);
   return 0;
 }
 

@@ -22,7 +22,7 @@ export type Given = {
   readonly shown?: Partial<
     Pick<
       ReturnType<typeof initialState>,
-      "picked" | "ask" | "modesOpen" | "answering" | "steering" | "canceling" | "talk"
+      "picked" | "ask" | "modesOpen" | "answering" | "steering" | "canceling" | "talk" | "language"
     >
   >;
   readonly onAsk?: () => void;

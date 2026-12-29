@@ -138,6 +138,10 @@
   gap: var(--spacing-1);
 }
 
+.lb-nav-line:lang(en) {
+  flex-wrap: wrap;
+}
+
 .lb-nav-note {
   display: block;
   color: var(--color-text-secondary);
