@@ -29,7 +29,7 @@ var bilingualFixed = map[string][]string{
 
 var (
 	bilingualJapanese    = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}、。「」（）・]`)
-	bilingualPlaceholder = regexp.MustCompile(`%[-+#0]*(?:\[([1-9]\d*)\])?[0-9.]*([a-zA-Z])`)
+	bilingualPlaceholder = regexp.MustCompile(`%(?:\[([1-9]\d*)\])?([a-zA-Z])`)
 )
 
 func bilingualText(e ast.Expr) (string, bool) {
@@ -80,7 +80,7 @@ func bilingualPairProblem(call *ast.CallExpr) string {
 	case bilingualJapanese.MatchString(en):
 		return "英語の文に日本語が混じる"
 	case !closed || !alsoClosed:
-		return "% の後ろに種類の字が無い（% そのものは %% と書く）"
+		return "埋める所は %s か %[1]s の形だけで書く（% そのものは %% と書く）"
 	case !slices.Equal(inJapanese, inEnglish):
 		return fmt.Sprintf("埋める所が2つの文で違う（日本語 %v・英語 %v）", inJapanese, inEnglish)
 	case len(values) != given || (given > 0 && values[given-1] != given):
@@ -167,7 +167,11 @@ func TestBrokenPairsAndJapaneseOnlySentencesAreFound(t *testing.T) {
 		{`message.New("%s", "%s", message.New("要求", "requests"))`, ""},
 		{`message.New("a", "a"), "Cannot read"`, ""},
 		{`message.Errorf("読めない: %v", "Cannot read: %v", args...)`, "1つずつ渡す"},
-		{`message.New("%[0]s", "%[0]s", a)`, "種類の字が無い"},
+		{`message.New("%[0]s", "%[0]s", a)`, "の形だけで書く"},
+		{`message.New("%[01]s", "%[01]s", a)`, "の形だけで書く"},
+		{`message.New("%[1]2s", "%[1]2s", a)`, "の形だけで書く"},
+		{`message.New("%5d", "%5d", a)`, "の形だけで書く"},
+		{`message.New("%.1f", "%.1f", a)`, "の形だけで書く"},
 		{`message.New("%[2]s", "%[2]s", a)`, "渡す値は 1 個"},
 		{`message.New("%[2]s", "%[2]s", a, b)`, "渡す値は 2 個"},
 		{`message.New(ja, "x")`, "字の定数で書く"},
