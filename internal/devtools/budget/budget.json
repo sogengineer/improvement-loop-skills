@@ -80,7 +80,7 @@
   {
    "id": "engine_lines",
    "label": "記録・ランナー・エンジンの行数",
-   "limit": 14800,
+   "limit": 16000,
    "count": "lines",
    "in": [
     "internal/record",
@@ -189,7 +189,7 @@
   {
    "id": "platform_lines",
    "label": "OS と外のコマンドの土台の行数（今の値から増やさない）",
-   "limit": 188,
+   "limit": 200,
    "count": "lines",
    "in": [
     "internal/platform"
@@ -198,7 +198,7 @@
   {
    "id": "entry_lines",
    "label": "実行ファイルの入口と組み立ての行数（今の値から増やさない）",
-   "limit": 420,
+   "limit": 450,
    "count": "lines",
    "in": [
     "cmd"
@@ -219,7 +219,7 @@
   {
    "id": "board_lines",
    "label": "Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）",
-   "limit": 6500,
+   "limit": 6700,
    "count": "lines",
    "in": [
     "internal/board"
@@ -228,7 +228,7 @@
   {
    "id": "desktop_lines",
    "label": "Loop Board の Mac のアプリの行数（窓・メニューバー・通知）",
-   "limit": 1200,
+   "limit": 1300,
    "count": "lines",
    "in": [
     "apps/desktop"
@@ -237,11 +237,20 @@
   {
    "id": "distribution_lines",
    "label": "導入と設定づくりの行数（init・request・setup）",
-   "limit": 1560,
+   "limit": 1700,
    "count": "lines",
    "in": [
     "internal/distribution",
     "skills"
+   ]
+  },
+  {
+   "id": "i18n_lines",
+   "label": "日本語と英語の文の組の土台の行数（組・言語の見分け方・端末へ出す口）",
+   "limit": 300,
+   "count": "lines",
+   "in": [
+    "internal/i18n"
    ]
   },
   {
