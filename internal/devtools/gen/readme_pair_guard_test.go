@@ -119,6 +119,18 @@ func TestReadmeCommentedLanguageLinkIsReported(t *testing.T) {
 	readmePairGuardDrift(t, link, "<!-- "+link+" -->", "HTML のコメント")
 }
 
+func TestReadmeInvalidClosingFenceIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\n```bash\nloopctl status\n```bash\n", "閉じる行")
+}
+
+func TestReadmeEscapedLanguageLinkIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "[日本語](", `\[日本語](`, "バックスラッシュ")
+}
+
+func TestReadmeSingleQuotedLinkIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\n<a href='CONTRIBUTING.md'>Contributing</a>\n", "HTML の属性")
+}
+
 func TestReadmePipelessTableRowIsReported(t *testing.T) {
 	readmePairGuardDrift(t, "| failed | retried |\n", "| failed | retried |\nOffline | Use the local copy\n", "の表 が違う")
 }

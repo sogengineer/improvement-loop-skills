@@ -76,6 +76,9 @@ var (
 	readmePairLabels  = regexp.MustCompile(`"[^"]*"|\|[^|]*\|`)
 	readmePairIndent  = regexp.MustCompile(`^(?: {4}| {0,3}\t)`)
 	readmePairAllowed = strings.NewReplacer("日本語", "", "進捗", "", "あなたの対応待ち", "", "追加で指定する", "", "マージと完了", "")
+	readmePairEscape  = regexp.MustCompile(`\\[\[\]()<]`)
+	readmePairURLAttr = regexp.MustCompile(`(?i)(?:^|\s)(?:src|srcset|href)\s*=\s*.?`)
+	readmePairQuoted  = regexp.MustCompile(`^\s?(?:src|srcset|href)="$`)
 )
 
 // WHY: 参照形式は定義が別の節にあるので、行き先を使う所へ先に移さないと節ごとに比べられない。
@@ -302,13 +305,30 @@ func readmePairOutline(all []readmePairSection) []string {
 // WHY: 本文に混ざる書き方・閉じていない囲み・画面に出ないコメントは比べ損ねるので、書き方ごと止める。
 func readmePairUnread(path, text string) []string {
 	var out []string
-	prev, fenced, opened := "", false, 0
+	prev, fenced, opened, depth := "", false, 0, ""
 	for i, line := range strings.Split(text, "\n") {
+		mark, isFence := strings.CutPrefix(strings.TrimSpace(line), "```")
+		indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+		bare := readmePairCode.ReplaceAllString(line, "")
+		otherAttr := slices.ContainsFunc(readmePairURLAttr.FindAllString(bare, -1), func(v string) bool { return !readmePairQuoted.MatchString(v) })
 		switch {
-		case strings.HasPrefix(strings.TrimSpace(line), "```"):
-			fenced, opened = !fenced, i+1
+		// WHY: 閉じる行に字が続くか深さがずれると画面では囲みが閉じず、後ろの節がコードになる。
+		case isFence && fenced && (mark != "" || indent != depth):
+			out = append(out, fmt.Sprintf("%s:%d: 囲みの閉じる行は、開く行と同じ字下げの ``` だけにする", path, i+1))
+			fenced = false
+		case isFence && !fenced && strings.HasPrefix(mark, "`"):
+			out = append(out, fmt.Sprintf("%s:%d: 囲みは ``` の3つで開く", path, i+1))
+			fenced, opened, depth = true, i+1, indent
+		case isFence:
+			fenced, opened, depth = !fenced, i+1, indent
 		case fenced:
-		case strings.Contains(readmePairCode.ReplaceAllString(line, ""), "<!--"):
+		// WHY: 打ち消した括弧は画面でリンクにならないのに、行き先に数えてしまう。
+		case readmePairEscape.MatchString(bare):
+			out = append(out, fmt.Sprintf("%s:%d: 括弧の前にバックスラッシュを置かない。字として見せるなら ` で囲む", path, i+1))
+		// WHY: 行き先を拾えない書き方の属性があると、片方の版だけのリンクが比べから漏れる。
+		case otherAttr:
+			out = append(out, fmt.Sprintf("%s:%d: HTML の属性は href=\"…\" の形で、小文字と二重引用符で書く", path, i+1))
+		case strings.Contains(bare, "<!--"):
 			out = append(out, fmt.Sprintf("%s:%d: HTML のコメントは使わない。要らない文は消す", path, i+1))
 		case readmePairTilde.MatchString(line):
 			out = append(out, fmt.Sprintf("%s:%d: ~~~ の囲みは使わない。``` で囲む", path, i+1))
