@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -116,7 +117,7 @@ func TestATaggedReplyIsRefusedWithTheRealFenceLines(t *testing.T) {
 
 func TestCheckAtTakesOnlyTheGivenDesignDocument(t *testing.T) {
 	const want = "/Users/someone/agent-reports/a-project-name-that-is-rather-long-loop-core-13/r12-r12------------------------------0123456789-design.md"
-	check := CheckAt(want, "/loop/pull-body.md")
+	check := CheckAt(want, "/loop/pull-body.md", message.Japanese)
 	design := func(document string) string {
 		return fenced(`{"design":{"document":"` + document + `","premises":[],"criteria":[{"id":"c1","text":"t","verify":"v"}],"slices":[{"id":"s1","title":"s","files":["a.go"],"criteria":["c1"]}]}}`)
 	}
@@ -133,7 +134,7 @@ func TestCheckAtTakesOnlyTheGivenDesignDocument(t *testing.T) {
 }
 
 func TestAcceptNeedsThePullBodyAtTheGivenPlaceWhenEveryCriterionIsMet(t *testing.T) {
-	check := CheckAt("/loop/design.md", "/loop/pull-body.md")
+	check := CheckAt("/loop/design.md", "/loop/pull-body.md", message.Japanese)
 	accept := func(verdict, body string) string {
 		return fenced(`{"accept":{"criteria":[{"id":"c1","verdict":"` + verdict + `","evidence":"e.txt"}]` + body + `}}`)
 	}

@@ -47,6 +47,27 @@ func plainIsHash(token string) bool {
 
 //declscope:shared
 func plainProblems(label, sentence string) []string {
+	return plainFindings(label, sentence, plainPathPattern.FindString, true)
+}
+
+// WHY: 英語は true/false・v2・Read-only が普通の語で、日本語の見方だと問いが人に届かない
+//
+//declscope:shared
+func plainEnglishProblems(label, sentence string) []string {
+	return plainFindings(label, sentence, plainEnglishPath, false)
+}
+
+func plainEnglishPath(sentence string) string {
+	for _, word := range strings.Fields(sentence) {
+		bare := strings.TrimLeft(word, "([{<\"'*“‘（「『")
+		if (len(bare) > 1 && bare[0] == '/') || strings.Count(bare, "/") > 1 {
+			return bare
+		}
+	}
+	return ""
+}
+
+func plainFindings(label, sentence string, findPath func(string) string, symbols bool) []string {
 	plain := plainHalfWidth(sentence)
 	var problems []string
 	add := func(what, found string) {
@@ -55,7 +76,7 @@ func plainProblems(label, sentence string) []string {
 	if strings.Contains(plain, "`") {
 		add("コードの囲み", "`")
 	}
-	if found := plainPathPattern.FindString(plain); found != "" {
+	if found := findPath(plain); found != "" {
 		add("パス", strings.TrimSpace(found))
 	} else if found := plainFilePattern.FindString(plain); found != "" {
 		add("ファイルの名前", found)
@@ -68,6 +89,9 @@ func plainProblems(label, sentence string) []string {
 	}
 	if found := plainNumberPattern.FindString(plain); found != "" {
 		add("番号の記号", found)
+	}
+	if !symbols {
+		return problems
 	}
 	for _, token := range plainTokenPattern.FindAllString(plain, -1) {
 		if plainIsSymbolToken(token) && (!plainHashPattern.MatchString(token) || !plainIsHash(token)) {

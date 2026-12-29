@@ -11,6 +11,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/reply"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -39,6 +40,7 @@ type Inputs struct {
 	Refused   string
 	ReplyPath string
 	Quota     int
+	Language  message.Language
 }
 
 func Render(id domain.StepID, in Inputs) (string, error) {
@@ -52,7 +54,7 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 	if err := checkInputs(id, in); err != nil {
 		return "", err
 	}
-	sketch, known := reply.Sketch(id)
+	sketch, known := reply.SketchIn(id, in.Language)
 	if !known {
 		return "", fmt.Errorf("ステップ %s の返答の形が無い", id)
 	}
@@ -61,6 +63,7 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 		"attempt": strconv.Itoa(in.Attempt), "task": in.Task, "inputs": in.Documents, "decisions": in.Decisions,
 		"answers": answerLines(in.Answers), "handoff": in.Handoff, "redo": bulletLines(in.Redo), "refused": in.Refused,
 		"reply_shape": sketch, "reply_path": in.ReplyPath, "quota": "",
+		"language": writingLanguage(in.Language), "rethink_choice": reply.QuestionRethinkChoice(in.Language),
 	}
 	if id == domain.StepAccept {
 		sample, err := in.Templates.Text(pullBodyTemplate)
@@ -85,6 +88,14 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 		parts = append(parts, strings.TrimRight(filled, "\n"))
 	}
 	return strings.Join(parts, "\n\n") + "\n", nil
+}
+
+// WHY: 依頼文の指示は日本語のままなので、message の組でなく、書かせる言語の名だけを選ぶ
+func writingLanguage(l message.Language) string {
+	if l == message.English {
+		return "英語"
+	}
+	return "日本語"
 }
 
 func templateOf(id domain.StepID) (string, bool) {
