@@ -372,7 +372,7 @@ GLOSSARY.md                       term definitions (ubiquitous language)
 tools/                            check table, ledgers, Go lint
 ```
 
-The rules for changing these skills are in [CONTRIBUTING.md](CONTRIBUTING.md). This repository can select just the checks of its own that are relevant to a diff (`go run ./cmd/loopctl dev checkplan plan`).
+The rules for changing these skills are in [CONTRIBUTING.md](CONTRIBUTING.md). For this repository's own checks, you can select and run only the ones relevant to a diff (`go run ./cmd/loopctl dev checkplan plan`).
 
 ### How the code is divided
 
@@ -485,12 +485,12 @@ flowchart LR
 |---|---|---|
 | lint | Own rules (`tools/gorules`), golangci-lint, and declscope, which keeps declarations private to their file. Runs on all 3 platforms: darwin, linux, and windows | [CONTRIBUTING.md, "Go lint"](CONTRIBUTING.md#go-の-lint) |
 | lint rule ledger | For each rule, records the commit with the original bug and the commit that fixed it, and a test verifies the rule fires there | ["lint rule ledger"](CONTRIBUTING.md#lint-の規則の台帳) |
-| property ledger and mutation | A fixed bug is held by a randomized test with a fixed seed. If breaking the protected code does not fail a test, it is rejected | ["property ledger"](CONTRIBUTING.md#性質の台帳) |
+| property ledger and mutation | Each fixed bug is covered by a randomized test with a fixed seed, which fails if the bug comes back. A change is rejected if every test still passes after the protected code is deliberately broken | ["property ledger"](CONTRIBUTING.md#性質の台帳) |
 | spec (TLA+) | Verifies the runner's state transitions over every state of a chosen size | ["spec (TLA+)"](CONTRIBUTING.md#仕様tla) |
 | budget | Limits on the number of steps, gates, and record line types, and on lines of code. Only a person may raise them | `go run ./cmd/loopctl dev budget` |
 | check selection | A table that selects checks from the diff (`tools/check-plan.json`) | ["how checks are selected"](CONTRIBUTING.md#検査の選び方) |
 
-The loop treats serious findings it fixes in your repository the same way. It must add a test or lint rule (a fix guard) that fails if the fix is reverted. The engine runs it both before and after the fix to verify.
+The loop treats serious findings it fixes in your repository the same way. It has the agent add a test or lint rule (a fix guard) that fails if the fix is reverted, and the engine verifies the guard by running it both before and after the fix.
 
 ## License
 
