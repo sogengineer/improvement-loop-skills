@@ -3,7 +3,6 @@ package stepfile
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
@@ -45,7 +44,7 @@ func EncodeOutcome(o Outcome) ([]byte, error) {
 	o.Format = Format
 	out, err := json.MarshalIndent(o, "", " ")
 	if err != nil {
-		return nil, fmt.Errorf("結果のファイルを作れない: %w", err)
+		return nil, message.Errorf("結果のファイルを作れない: %w", "Cannot build the result file: %w", err)
 	}
 	return out, nil
 }

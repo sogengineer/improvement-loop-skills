@@ -22,6 +22,9 @@ var bilingualPlaces = []string{
 	"internal/engine/application/wrap/space.go",
 	"internal/engine/domain/step/judge.go",
 	"internal/engine/domain/step/reason.go",
+	"internal/engine/infrastructure/orderfile/",
+	"internal/engine/infrastructure/outcomefile/",
+	"internal/engine/infrastructure/stepfile/",
 	"internal/i18n/",
 }
 

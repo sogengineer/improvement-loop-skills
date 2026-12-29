@@ -35,6 +35,8 @@ func TestAnEnglishQuestionWithCodeNamesIsRefused(t *testing.T) {
 		"番号":       "Fix #12 now?",
 		"コードの囲み":   "Keep `a` now?",
 		"全角のハッシュ":  "Revert １ｆ０ｃ３ｄｅ now?",
+		"大文字のハッシュ": "Revert 1F0C3DE now?",
+		"js のファイル": "Remove config.js now?",
 	} {
 		if _, problems := CheckEnglish(domain.StepDesign, languageQuestion("decision", title, "Keep it")); len(problems) == 0 {
 			t.Errorf("%s: %q を受けた", name, title)

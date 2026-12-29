@@ -78,18 +78,39 @@ func (r bodyRules) problems(text string, left int, ids []string, hasDoc func(str
 			problems = append(problems, fmt.Sprintf("本文が指す %s がブランチに無い。ある文書を指すか、指すのをやめる", doc))
 		}
 	}
-	shown, runes, folded := 0, 0, 0
-	for _, line := range lines {
-		folded += strings.Count(line, "<details")
-		if folded == 0 && strings.TrimSpace(line) != "" {
-			shown, runes = shown+1, runes+utf8.RuneCountInString(line)
-		}
-		folded -= strings.Count(line, "</details>")
-	}
-	if shown > bodyLineMax || runes > r.runeMax {
+	if shown, runes := r.shownOutside(lines); shown > bodyLineMax || runes > r.runeMax {
 		problems = append(problems, fmt.Sprintf("畳む欄の外が %d 行・%d 字ある。空行を除いて %d 行・%d 字までにする（長い説明は <details> に畳む）", shown, runes, bodyLineMax, r.runeMax))
 	}
 	return problems
+}
+
+// WHY: 英語は行の途中やコードの囲みの <details> を畳む欄と数えると、見えている行が上限を抜ける
+func (r bodyRules) shownOutside(lines []string) (shown, runes int) {
+	folded, fenced := 0, false
+	for _, line := range lines {
+		t := strings.TrimSpace(line)
+		opens, closes := strings.Count(line, "<details"), strings.Count(line, "</details>")
+		if r.markdown {
+			if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+				fenced = !fenced
+			}
+			if fenced || !strings.HasPrefix(t, "<details") {
+				opens = 0
+			}
+			if fenced {
+				closes = 0
+			}
+		}
+		folded += opens
+		if folded == 0 && t != "" {
+			shown, runes = shown+1, runes+utf8.RuneCountInString(line)
+		}
+		folded -= closes
+		if r.markdown {
+			folded = max(folded, 0)
+		}
+	}
+	return shown, runes
 }
 
 func (r bodyRules) sectionProblems(lines []string, left int) []string {

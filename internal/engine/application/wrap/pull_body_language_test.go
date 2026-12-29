@@ -92,6 +92,15 @@ func TestAnEnglishPullBodyHasALongerLimitAndTheSameLineLimit(t *testing.T) {
 	}
 }
 
+func TestWritingAboutFoldingDoesNotHideLinesFromTheLimit(t *testing.T) {
+	for _, about := range []string{"Use `<details>` for long examples.", "```\n<details>\n```", "Close it with `</details>`."} {
+		body := englishGood + "\n" + about + strings.Repeat("\n- visible", 31)
+		if got := englishProblems(body); !strings.Contains(got, "畳む欄の外") {
+			t.Errorf("%q の後の行を数えない: %q", about, got)
+		}
+	}
+}
+
 func TestAnEnglishPullBodyAllowsTheWordMetButNotTheOtherVerdictWords(t *testing.T) {
 	if got := englishProblems(englishGood + " We met the goal."); got != "" {
 		t.Errorf("met を含む本文: %q", got)

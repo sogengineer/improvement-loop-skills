@@ -106,7 +106,8 @@ func (e *Engine) mainHead() string {
 func (e *Engine) InstallGuards(ctx context.Context) error {
 	if e.ready != nil {
 		if err := e.ready(); err != nil {
-			return err
+			// WHY: ランナーは Error() の字を note に残すので、ここでループの言語の字にする
+			return message.Localize(err, e.opts.Language)
 		}
 	}
 	return e.guards.Install(ctx)

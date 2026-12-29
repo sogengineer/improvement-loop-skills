@@ -15,6 +15,9 @@ var (
 	plainCamelPattern  = regexp.MustCompile(`[a-z][A-Z]`)
 	plainLetterPattern = regexp.MustCompile(`[A-Za-z]`)
 	plainDigitPattern  = regexp.MustCompile(`[0-9]`)
+	// WHY: 英語は記号の検査を通さないので、大文字のハッシュと日本語で挙げない拡張子もここで止める
+	plainEnglishHashPattern = regexp.MustCompile(`(?i)\b[0-9a-f]{7,64}\b`)
+	plainEnglishFilePattern = regexp.MustCompile(`(?i)[A-Za-z0-9_-]+\.(go|md|py|ts|tsx|js|jsx|mjs|cjs|json|yaml|yml|toml|txt|sh|tla|lean|css|scss|html|sql|rs|java|kt|rb|php|swift|cpp|vue|xml|ini|env|mod|sum|lock|csv|log|proto|cfg|conf)\b`)
 )
 
 var plainCommonWords = map[string]bool{
@@ -47,14 +50,29 @@ func plainIsHash(token string) bool {
 
 //declscope:shared
 func plainProblems(label, sentence string) []string {
-	return plainFindings(label, sentence, plainPathPattern.FindString, true)
+	return plainFindings(label, sentence, plainLookup{plainPathPattern.FindString, plainFilePattern.FindString, plainHashPattern}, true)
 }
 
 // WHY: 英語は true/false・v2・Read-only が普通の語で、日本語の見方だと問いが人に届かない
 //
 //declscope:shared
 func plainEnglishProblems(label, sentence string) []string {
-	return plainFindings(label, sentence, plainEnglishPath, false)
+	return plainFindings(label, sentence, plainLookup{plainEnglishPath, plainEnglishFile, plainEnglishHashPattern}, false)
+}
+
+func plainEnglishFile(sentence string) string {
+	for _, name := range plainEnglishFilePattern.FindAllString(sentence, -1) {
+		if !plainCommonWords[name] {
+			return name
+		}
+	}
+	return ""
+}
+
+// WHY: パス・ファイルの名・ハッシュの見分け方は言語で違うので、組にして渡す
+type plainLookup struct {
+	path, file func(string) string
+	hash       *regexp.Regexp
 }
 
 func plainEnglishPath(sentence string) string {
@@ -67,7 +85,7 @@ func plainEnglishPath(sentence string) string {
 	return ""
 }
 
-func plainFindings(label, sentence string, findPath func(string) string, symbols bool) []string {
+func plainFindings(label, sentence string, look plainLookup, symbols bool) []string {
 	plain := plainHalfWidth(sentence)
 	var problems []string
 	add := func(what, found string) {
@@ -76,12 +94,12 @@ func plainFindings(label, sentence string, findPath func(string) string, symbols
 	if strings.Contains(plain, "`") {
 		add("コードの囲み", "`")
 	}
-	if found := findPath(plain); found != "" {
+	if found := look.path(plain); found != "" {
 		add("パス", strings.TrimSpace(found))
-	} else if found := plainFilePattern.FindString(plain); found != "" {
+	} else if found := look.file(plain); found != "" {
 		add("ファイルの名前", found)
 	}
-	for _, hit := range plainHashPattern.FindAllString(plain, -1) {
+	for _, hit := range look.hash.FindAllString(plain, -1) {
 		if plainIsHash(hit) {
 			add("ハッシュ", hit)
 			break

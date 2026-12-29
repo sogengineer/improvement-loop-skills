@@ -91,8 +91,10 @@ func baselineQuestion(l message.Language, failure string) result.Question {
 	return result.Question{
 		ID: BaselineQuestion, Kind: "decision",
 		Title: say(message.New("main の検査が落ちている（基本の検証）", "The checks of main are failing (baseline check)")),
+		// WHY: 検査の出力はパスやハッシュを含むので、英語の問いには載せない
 		Premise: say(message.New("壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。%s",
-			"To avoid building on a broken main, the checks ran on the contents of main and failed. %s", failure)),
+			"To avoid building on a broken main, the checks ran on the contents of main and failed. %s",
+			message.Rendered(failure, "Run the checks on main to see the output."))),
 		Choices: []result.Choice{
 			{ID: baselineRetry, Label: say(message.New("main を直したので、もう一度回す", "main is fixed, run again")),
 				Effect: say(message.New("同じステップで基本の検証から回し直す", "Runs the same step again from the baseline check"))},

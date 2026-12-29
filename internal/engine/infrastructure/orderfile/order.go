@@ -4,27 +4,26 @@ package orderfile
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/stepfile"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
-var ErrFormat = errors.New("入力の形の版がこの実行ファイルと違う")
+var ErrFormat = message.Errorf("入力の形の版がこの実行ファイルと違う", "The input format version differs from this executable")
 
 func Read(path string) (shape.Order, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return shape.Order{}, fmt.Errorf("入力のファイルを読めない: %w", err)
+		return shape.Order{}, message.Errorf("入力のファイルを読めない: %w", "Cannot read the input file: %w", err)
 	}
 	var head struct {
 		Format int `json:"format"`
 	}
 	if err := json.Unmarshal(raw, &head); err != nil {
-		return shape.Order{}, fmt.Errorf("入力のファイルを読めない: %w", err)
+		return shape.Order{}, message.Errorf("入力のファイルを読めない: %w", "Cannot read the input file: %w", err)
 	}
 	if head.Format != stepfile.Format {
 		return shape.Order{}, ErrFormat

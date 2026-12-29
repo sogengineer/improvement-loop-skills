@@ -98,7 +98,11 @@ func TestARefusedReplyIsReadBackWhole(t *testing.T) {
 }
 
 func TestWriteFailsWhenTheFolderIsMissing(t *testing.T) {
-	if err := NewWriter().Write(filepath.Join(t.TempDir(), "no", "out.json"), shape.Outcome{}); err == nil {
+	err := NewWriter().Write(filepath.Join(t.TempDir(), "no", "out.json"), shape.Outcome{})
+	if err == nil {
 		t.Fatal("置き場が無いのに成功した")
+	}
+	if got := message.FromError(err).In(message.English); regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}]`).MatchString(got) {
+		t.Errorf("英語の誤りに日本語が残る: %s", got)
 	}
 }

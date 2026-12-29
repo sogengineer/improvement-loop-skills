@@ -11,6 +11,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -62,6 +63,11 @@ func TestPreflightRefusesWithoutAWayToCheck(t *testing.T) {
 	f.guardErr = errors.New("ガードまで進んだ")
 	if err := e.InstallGuards(context.Background()); !errors.Is(err, noWay) {
 		t.Fatalf("検査の決め方の無い事前点検 %v", err)
+	}
+	spoken := testEngine(f).WithReady(func() error { return message.Errorf("検査の決め方が無い", "There is no way to check") })
+	spoken.opts.Language = message.English
+	if err := spoken.InstallGuards(context.Background()); err == nil || err.Error() != "There is no way to check" {
+		t.Errorf("英語の事前点検の理由 %v", err)
 	}
 	f.guardErr = nil
 	if err := testEngine(f).WithReady(func() error { return nil }).InstallGuards(context.Background()); err != nil {
