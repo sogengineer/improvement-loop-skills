@@ -16,6 +16,9 @@ import (
 const bilingualPackage = "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 var bilingualPlaces = []string{
+	"cmd/loopctl/hook.go",
+	"internal/platform/",
+	"internal/record/",
 	"cmd/loopctl/main.go",
 	"internal/distribution/",
 	"internal/i18n/",
@@ -23,6 +26,9 @@ var bilingualPlaces = []string{
 
 // WHY: 決まりのファイルの節は読むフックとエージェントが日本語の字で探し、言語の名はどちらの文でもその言語で書く
 var bilingualFixed = map[string][]string{
+	// WHY: 性質の試験が日本語の字で見分けるので、定数は日本語のまま持ち、英語のループには別の定数を書く
+	"internal/record/domain/limit.go": {"テーマ全体の上限（テーマのレーンと下のレーンの合計の試行・実行中の時間・トークン）に当たった。「もう一度」で合計を0に戻すか、「やめる」で閉じる"},
+
 	"internal/distribution/infrastructure/loopfolder/draft.go": {"## プロジェクトの例外", "なし"},
 	"internal/distribution/interface/distributioncli/init.go":  {"日本語"},
 }

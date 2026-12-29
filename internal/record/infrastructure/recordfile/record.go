@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/application/record"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
@@ -21,7 +21,8 @@ const (
 )
 
 // WHY: 別の版の記録を読めない行として寄せると前のループが消えるので、1字も書かずに断る
-var ErrRecordOtherFormat = errors.New("古い形のループで、この版では進めない（記録には何も書かない）")
+var ErrRecordOtherFormat = message.Errorf("古い形のループで、この版では進めない（記録には何も書かない）",
+	"this loop uses an old format that this version cannot run (nothing is written to the record)")
 
 type recordStore struct {
 	path  string
@@ -125,10 +126,10 @@ func (s *recordStore) setAside(scan recordLines, refused []int) (domain.Record, 
 	}
 	tmp := s.path + ".tmp"
 	if err := os.WriteFile(tmp, recordJoin(append(kept, line)), 0o600); err != nil {
-		return domain.NewRecord(), nil, fmt.Errorf("寄せた後の記録を書けない: %w", err)
+		return domain.NewRecord(), nil, message.Errorf("寄せた後の記録を書けない: %w", "cannot write the record after setting lines aside: %w", err)
 	}
 	if err := os.Rename(tmp, s.path); err != nil {
-		return domain.NewRecord(), nil, fmt.Errorf("寄せた後の記録に入れ替えられない: %w", err)
+		return domain.NewRecord(), nil, message.Errorf("寄せた後の記録に入れ替えられない: %w", "cannot swap in the record after setting lines aside: %w", err)
 	}
 	keptEntries = append(keptEntries, notice)
 	rec, _ := domain.FoldRecord(keptEntries)
@@ -171,7 +172,7 @@ func ReadRecordFormat(path string) (format int, ok bool, err error) {
 		return 0, false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("記録を開けない: %w", err)
+		return 0, false, message.Errorf("記録を開けない: %w", "cannot open the record: %w", err)
 	}
 	defer func() {
 		_ = f.Close() // WHY: 読むだけのファイル。閉じる誤りで失う物は無い
@@ -200,14 +201,14 @@ type recordLines struct {
 func recordScan(path string) (recordLines, error) {
 	var out recordLines
 	if format, ok, err := ReadRecordFormat(path); err == nil && ok && format != LineFormat {
-		return out, fmt.Errorf("%w: 記録の形の版 %d（この版は %d）", ErrRecordOtherFormat, format, LineFormat)
+		return out, message.Errorf("%w: 記録の形の版 %d（この版は %d）", "%w: record format version %d (this version uses %d)", ErrRecordOtherFormat, format, LineFormat)
 	}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return out, nil
 	}
 	if err != nil {
-		return out, fmt.Errorf("記録を読めない: %w", err)
+		return out, message.Errorf("記録を読めない: %w", "cannot read the record: %w", err)
 	}
 	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	scanner.Buffer(make([]byte, 0, recordLineStart), recordLineMax)
@@ -224,18 +225,18 @@ func recordScan(path string) (recordLines, error) {
 		out.entries, out.good = append(out.entries, *e), append(out.good, line)
 	}
 	if err := scanner.Err(); err != nil {
-		return recordLines{}, fmt.Errorf("記録を行に分けられない: %w", err)
+		return recordLines{}, message.Errorf("記録を行に分けられない: %w", "cannot split the record into lines: %w", err)
 	}
 	return out, nil
 }
 
 func recordLock(path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, fmt.Errorf("記録のフォルダを作れない: %w", err)
+		return nil, message.Errorf("記録のフォルダを作れない: %w", "cannot create the record folder: %w", err)
 	}
 	f, err := oslock.Hold(path + ".lock")
 	if err != nil {
-		return nil, fmt.Errorf("記録のロックを取れない: %w", err)
+		return nil, message.Errorf("記録のロックを取れない: %w", "cannot take the record lock: %w", err)
 	}
 	return func() {
 		_ = f.Close() // WHY: 閉じればロックが外れる。閉じる誤りは、プロセスが終われば OS が外すので返さない
@@ -254,16 +255,16 @@ func recordJoin(lines [][]byte) []byte {
 func recordAppendLines(path string, lines [][]byte) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fmt.Errorf("記録を開けない: %w", err)
+		return message.Errorf("記録を開けない: %w", "cannot open the record: %w", err)
 	}
 	defer func() {
 		_ = f.Close() // WHY: 書いた行は Sync で確かめる。その後に閉じる誤りで失う物は無い
 	}()
 	if _, err := f.Write(recordJoin(lines)); err != nil {
-		return fmt.Errorf("記録に書けない: %w", err)
+		return message.Errorf("記録に書けない: %w", "cannot write to the record: %w", err)
 	}
 	if err := f.Sync(); err != nil {
-		return fmt.Errorf("記録を同期できない: %w", err)
+		return message.Errorf("記録を同期できない: %w", "cannot sync the record: %w", err)
 	}
 	return nil
 }

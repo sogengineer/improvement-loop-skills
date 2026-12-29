@@ -7,9 +7,10 @@ package bounded
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"syscall"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 // WHY: 子を別の組に分けないと、時間切れで子だけが止まり、孫が親を失って残る
@@ -22,7 +23,7 @@ func GroupCommand(ctx context.Context, name string, args ...string) *Cmd {
 		case errors.Is(err, syscall.ESRCH):
 			return os.ErrProcessDone
 		case err != nil:
-			return fmt.Errorf("子の組 %d を止められない: %w", cmd.Process.Pid, err)
+			return message.Errorf("子の組 %d を止められない: %w", "cannot stop child process group %d: %w", cmd.Process.Pid, err)
 		}
 		return nil
 	}

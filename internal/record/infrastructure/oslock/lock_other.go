@@ -6,11 +6,12 @@
 package oslock
 
 import (
-	"errors"
 	"os"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
-var ErrLockHeld = errors.New("この OS ではランナーのロックを取れない")
+var ErrLockHeld = message.Errorf("この OS ではランナーのロックを取れない", "the runner lock cannot be taken on this OS")
 
 func TryLock(string) (*os.File, error) {
 	return nil, ErrLockHeld

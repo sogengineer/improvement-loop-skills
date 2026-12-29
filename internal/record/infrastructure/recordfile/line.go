@@ -2,10 +2,10 @@ package recordfile
 
 import (
 	"encoding/json"
-	"fmt"
 	"slices"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -83,7 +83,7 @@ func EncodeLine(e domain.Entry) ([]byte, error) {
 	}
 	out, err := json.Marshal(l)
 	if err != nil {
-		return nil, fmt.Errorf("記録の行を作れない: %w", err)
+		return nil, message.Errorf("記録の行を作れない: %w", "cannot build a record line: %w", err)
 	}
 	return out, nil
 }
@@ -91,10 +91,10 @@ func EncodeLine(e domain.Entry) ([]byte, error) {
 func DecodeLine(raw []byte) (*domain.Entry, error) {
 	var l line
 	if err := json.Unmarshal(raw, &l); err != nil {
-		return nil, fmt.Errorf("記録の行を読めない: %w", err)
+		return nil, message.Errorf("記録の行を読めない: %w", "cannot read a record line: %w", err)
 	}
 	if l.Format != LineFormat {
-		return nil, fmt.Errorf("知らない形の版 %d", l.Format)
+		return nil, message.Errorf("知らない形の版 %d", "unknown format version %d", l.Format)
 	}
 	at := lineInstant(l.At)
 	stamp := domain.NewStamp(at, l.Round, l.Lane, l.Token)
@@ -126,7 +126,7 @@ func DecodeLine(raw []byte) (*domain.Entry, error) {
 	case domain.Steered:
 		return lineEntry(domain.NewSteeredEntry(stamp, l.Note)), nil
 	}
-	return nil, fmt.Errorf("知らない記録の行の種類 %q", l.Kind)
+	return nil, message.Errorf("知らない記録の行の種類 %q", "unknown record line kind %q", l.Kind)
 }
 
 func lineEntry(e domain.Entry) *domain.Entry {
@@ -148,7 +148,7 @@ func lineRunEnded(stamp domain.Stamp, l line) (*domain.Entry, error) {
 		return nil, err
 	}
 	if string(e.Outcome()) != l.Outcome {
-		return nil, fmt.Errorf("通過判定の値 %q と実行の終わり方 %q が食い違う", l.Decision, l.Outcome)
+		return nil, message.Errorf("通過判定の値 %q と実行の終わり方 %q が食い違う", "gate decision %q does not match run outcome %q", l.Decision, l.Outcome)
 	}
 	return lineEntry(e.WithSeat(l.Model, l.Seat).WithUsage(*usage).WithNote(l.Note).WithMovedTree(l.Tree)), nil
 }
@@ -158,7 +158,7 @@ func lineEnd(stamp domain.Stamp, run domain.Run, l line) (*domain.Entry, error) 
 	case l.Decision != "":
 		e, err := domain.NewJudgedEntry(stamp, run, domain.GateDecision(l.Decision), l.Closes, string(l.StepResult))
 		if err != nil {
-			return nil, fmt.Errorf("実行の終わりの行を読めない: %w", err)
+			return nil, message.Errorf("実行の終わりの行を読めない: %w", "cannot read a run-ended line: %w", err)
 		}
 		return &e, nil
 	case domain.Outcome(l.Outcome) == domain.Deferred:
@@ -166,7 +166,7 @@ func lineEnd(stamp domain.Stamp, run domain.Run, l line) (*domain.Entry, error) 
 	case domain.Outcome(l.Outcome) == domain.Reaped:
 		return lineEntry(domain.NewReapedEntry(stamp, run, domain.Reason(l.Reason), l.Occupied)), nil
 	}
-	return nil, fmt.Errorf("通過判定の値の無い実行の終わりの終わり方 %q は読めない", l.Outcome)
+	return nil, message.Errorf("通過判定の値の無い実行の終わりの終わり方 %q は読めない", "cannot read run outcome %q on a run-ended line without a gate decision", l.Outcome)
 }
 
 func lineUsageValue(l line) (*domain.Usage, error) {
@@ -178,12 +178,12 @@ func lineUsageValue(l line) (*domain.Usage, error) {
 		usage := domain.NewMissingUsage(l.UsageMissing)
 		return &usage, nil
 	}
-	return nil, fmt.Errorf("実行の終わりの行に、モデルとトークンか、取れない訳のどちらかが無い")
+	return nil, message.Errorf("実行の終わりの行に、モデルとトークンか、取れない訳のどちらかが無い", "a run-ended line has neither the model and tokens nor the reason they are missing")
 }
 
 func lineRun(l line) (*domain.Run, error) {
 	if !slices.Contains(domain.StepIDs(), domain.StepID(l.Step)) {
-		return nil, fmt.Errorf("実行の行のステップ %q は表に無い", l.Step)
+		return nil, message.Errorf("実行の行のステップ %q は表に無い", "step %q on a run line is not in the step table", l.Step)
 	}
 	run := domain.NewRun(domain.StepID(l.Step), domain.NewTarget(l.Theme, l.Slice), l.Attempt)
 	return &run, nil
