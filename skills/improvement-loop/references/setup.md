@@ -60,6 +60,7 @@ loopctl init
 | `--yes` | 聞かずに作る |
 | `--check`・`--build`・`--prepare` | 候補の代わりに使うコマンド |
 | `--from <config.yaml>` | 引き継ぐ設定を名指しする |
+| `--lang ja`・`--lang en` | 端末に出す文の言語。設定の `language` に残る。付けなければ、前のループの言語を引き継ぐ。前のループが無ければこの機械の言語で、日本語のほかは英語になる。機械の言語は、`LC_ALL`、Mac の OS の言語の設定、`LC_MESSAGES`、`LANG` の順に見る |
 
 全部の周が終わった後は、もう一度 `loopctl init` を流して次のループを作る。前の設定の値とコメントを引き継ぎ、ループのフォルダだけを新しくする。リポジトリを動かした後や、別の場所の clone で流すと、`project-dir` などの場所も今の物に替わる。途中のループがあっても作れる。前のループは残り、これからの `loopctl runner` は新しい方を回す。
 
@@ -250,6 +251,7 @@ loopctl board --loops /path/to/agent-reports
 
 | キー | 意味 | 書かないとき |
 |---|---|---|
+| `language` | このループが人に見せる文の言語（`ja` か `en`）。いま英語で出るのは `loopctl` の `init`・`request`・`setup` だけで、ほかは日本語のまま | `ja` |
 | `prepare-command` | テーマ・スライスの作業の場所を用意するたびに（取り込みの後、エージェントと検査の前に）、その場所で回す準備のコマンド。エンジンが作る作業の場所には依存（`node_modules` など）が無く、取り込んだ `<main-branch>` で依存が変わることもあるので、依存を入れるコマンドを書く。毎回回すので、済んでいれば何もしないコマンドにする（例: `bun install --frozen-lockfile`）。落ちたら、そのステップは進まない | 回さない（依存の要らない対象） |
 | `harness.follow.fetch-seconds` | GitHub から `<main-branch>` を取る間の下限（秒）。手元の `<main-branch>` の ref は進めない | 300 秒（0 以下も既定） |
 | `harness.follow.pull-seconds` | ループが出した開いている PR の状態を聞き直す間（秒）。全周の後も、PR がどれもマージか閉じるまで（最後の周から7日まで）聞き直す | 900 秒（0 以下も既定） |
