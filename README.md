@@ -1,5 +1,7 @@
 <div align="center">
 
+English | [日本語](README.ja.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
   <img src="docs/images/logo-light.svg" alt="Improvement Loop" width="400">
@@ -7,146 +9,141 @@
 
 # improvement-loop-skills
 
-**困りごとを置いておけば、AI が「選ぶ、確かめる、作る、PR を出す」まで無人で進めるスキル集です。**
+**Leave your problems, and AI picks, verifies, builds, and opens the PR, all unattended.**
 
-![版 1.29.0](https://img.shields.io/badge/版-1.29.0-3e481d?style=flat-square)
-![Claude Code のプラグイン](https://img.shields.io/badge/Claude_Code-プラグイン-74834a?style=flat-square)
-![ライセンス MIT](https://img.shields.io/badge/ライセンス-MIT-74834a?style=flat-square)
-![無人で回す](https://img.shields.io/badge/動かし方-無人で定時実行-f0ad0a?style=flat-square)
+![version 1.29.1](https://img.shields.io/badge/version-1.29.1-3e481d?style=flat-square)
+![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-74834a?style=flat-square)
+![License MIT](https://img.shields.io/badge/license-MIT-74834a?style=flat-square)
+![Runs unattended](https://img.shields.io/badge/runs-unattended_on_a_schedule-f0ad0a?style=flat-square)
 
-[導入手順](#導入手順)・[画面](#画面)・[仕組み](#仕組み)・[言葉](GLOSSARY.md)・[変更履歴](CHANGELOG.md)
+[Getting started](#getting-started) · [Screens](#screens) · [How it works](#how-it-works) · [Glossary](GLOSSARY.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img src="docs/images/hero-light.png" alt="困りごとを置けば、PR まで進む。選ぶ、確かめる、作る、PR を出すまでを AI が無人で進め、マージはあなたが決める。" width="838">
-</picture>
+You file requests, then review the finished PR and its evidence and decide whether to merge.
 
-人は要求を置き、できあがった PR と証拠を見てマージするかどうかを決めます。
+The Loop Board screens, command-line messages, detailed guides, and the pull request text the loop writes are currently in Japanese.
 
-*Agent skills that run an unattended improvement loop, from finding what to improve to opening a pull request with evidence. The documents are written in Japanese.*
-
-| 読み手 | 最初に読むところ |
+| Reader | Start here |
 |---|---|
-| 初めて見る人 | [なぜこの形か](#なぜこの形か) → [画面](#画面) |
-| 入れて回す人 | [導入手順](#導入手順) → [あなたはいつ呼ばれる？](#あなたはいつ呼ばれる) |
-| このスキル集を直す人 | [仕組み](#仕組み) → [付録](#付録) → [CONTRIBUTING.md](CONTRIBUTING.md) |
+| New here | [Why it is built this way](#why-it-is-built-this-way) → [Screens](#screens) |
+| Installing and running it | [Getting started](#getting-started) → [When will you be called?](#when-will-you-be-called) |
+| Changing these skills | [How it works](#how-it-works) → [Appendix](#appendix) → [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-## なぜこの形か
+## Why it is built this way
 
-| AI に任せると起きがちなこと | このスキル集の答え |
+| What tends to happen when you hand work to AI | What these skills do about it |
 |---|---|
-| 起こすたびに違うステップへ進み、理由が残らない | 次のステップと通過判定は、エンジンのコードが記録から決める |
-| 「できました」の申告だけで、満たしたかが分からない | 検査はエンジンが自分で回し、受け入れの条件は証拠で確かめる |
-| 弱い案を何度も直して通してしまう | 優先度が低い AI の案や、前提が成り立たない案は採らない |
-| 途中で落ちると、どこから続けるか分からない | 記録から状態を作り直し、止まったステップから続ける |
+| Each run jumps to a different step, and nobody records why | The engine's code decides the next step and the gate from the record |
+| It says it is done, but you cannot tell whether it is | The engine runs the checks itself, and acceptance criteria are verified with evidence |
+| A weak idea gets patched again and again until it passes | Low-priority AI ideas, and ideas whose premise does not hold, are rejected |
+| After a crash, nobody knows where to resume | The state is rebuilt from the record, and work resumes from the step where it stopped |
 
-## 画面
+## Screens
 
-進み具合を見て、答えと指示を送る画面が Loop Board です。Mac の[アプリ](apps/desktop/README.md)か、ブラウザで開けます。
+The Loop Board is where you watch progress and send answers and instructions. Open it in the [Mac app](apps/desktop/README.md) or in a browser.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/progress-dark.png">
-  <img src="docs/images/progress-light.png" alt="進捗の画面。受け付け・設計・実装・検査とレビュー・マージ待ちの5列に、要求のカードが並ぶ。" width="838">
+  <img src="docs/images/progress-light.png" alt="Progress screen. Request cards are laid out in 5 columns: intake, design, implementation, checks and review, and waiting for merge." width="838">
 </picture>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/question-dark.png">
-    <img src="docs/images/question-light.png" alt="問いの画面。何が起きたか・選択肢・推す理由を読み、選んだ答えを送る。" width="49%">
+    <img src="docs/images/question-light.png" alt="Question screen. Read what happened, the choices, and why one is recommended, then send your answer." width="49%">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/approve-dark.png">
-    <img src="docs/images/approve-light.png" alt="PR の画面。概要・検査の結果・本文を見て、Approve とマージをする。" width="49%">
+    <img src="docs/images/approve-light.png" alt="PR screen. Look at the summary, check results, and body, then Approve and merge." width="49%">
   </picture>
 </p>
 
-| したいこと | 画面の場所 |
+| What you want to do | Where on the screen |
 |---|---|
-| 要求がどこまで進んだかを見る。カードを押すと、たどった道と受け渡しが分かる | 「進捗」 |
-| 問いに答える。失敗が続いたテーマに指示を選ぶ | 「あなたの対応待ち」 |
-| 進行中の要求に追加の指定を送る。次の周への要求を出す | 「追加で指定する」 |
-| PR の概要・検査・本文を見る。Approve とマージは Mac のアプリから行う | 「マージと完了」 |
+| See how far each request has got. Click a card to see the steps it went through and its handoffs | Progress (進捗) |
+| Answer questions. Choose an instruction for a theme that kept failing | Your turn (あなたの対応待ち) |
+| Send steering to a request in progress. File a request for the next round | Add steering (追加で指定する) |
+| Look at the PR summary, checks, and body. Approve and merge from the Mac app | Merge and done (マージと完了) |
 
-見方は [Loop Board の README](skills/improvement-loop/board/README.md) にあります。
+To learn how to read the screens, see the [Loop Board README](skills/improvement-loop/board/README.md).
 
-## 導入手順
+## Getting started
 
-要るのは、[Node.js](https://nodejs.org/)（18 以上）・Claude Code・[GitHub CLI](https://cli.github.com/)（`gh`）と、書き込める GitHub のリポジトリです。Mac と Linux で動きます。
+You need [Node.js](https://nodejs.org/) (18 or later), Claude Code, the [GitHub CLI](https://cli.github.com/) (`gh`), and a GitHub repository you can write to. It runs on Mac and Linux.
 
-### 1. 入れる
+### 1. Install
 
 ```bash
 npm install -g improvement-loop
 ```
 
-### 2. 対象のリポジトリで準備する
+### 2. Set up the target repository
 
 ```bash
 cd my-app
 loopctl init
 ```
 
-リポジトリを読んで、設定の案を見せます。確かめるのは、検査のコマンドが合っているかだけです。違えば `n` で書き直せます。
+It reads the repository and proposes settings. You only need to check that the check command is right. If it is wrong, answer `n` and rewrite it. The output is in Japanese. Here is a translation:
 
 ```text
-対象: you/my-app（main）  ~/my-app
-準備: npm ci（package-lock.json から）
-検査: npm run check（package.json から）
-ビルド: npm run build（package.json から）
-独立レビュー: codex exec --sandbox read-only
-エージェント: claude -p --permission-mode auto（編集とコマンドは、Claude Code の自動の確認を通る）
-回す量: 3周（1周に2件まで）
-場所: ~/agent-reports/my-app-1
-入れる物: Claude Code のスキルとフック・Loop Board（~/Applications）
+Target: you/my-app (main)  ~/my-app
+Prepare: npm ci (from package-lock.json)
+Check: npm run check (from package.json)
+Build: npm run build (from package.json)
+Independent review: codex exec --sandbox read-only
+Agent: claude -p --permission-mode auto (edits and commands go through Claude Code's automatic review)
+Amount: 3 rounds (up to 2 per round)
+Folder: ~/agent-reports/my-app-1
+Installs: Claude Code skills and hooks, Loop Board (~/Applications)
 
-この内容で作りますか？ [Y/n]
+Create it with these settings? [Y/n]
 ```
 
-### 3. 困りごとを置いて、回す
+### 3. Leave your problems and run it
 
 ```bash
-loopctl request "読み取りに失敗したとき、理由が分からない"
+loopctl request "When a read fails, I cannot tell why"
 loopctl runner
 ```
 
-何も置かなければ、AI が直す所を自分で探します。3周（1周に PR 2本まで）を終えるか、Ctrl+C で止めるまで動き続けます。
+If you do not file any requests, the AI looks for things to fix on its own. It keeps running until it finishes 3 rounds (up to 2 PRs per round) or you stop it with Ctrl+C.
 
-### 4. PR を見て決める
+### 4. Look at the PR and decide
 
 ```bash
 open ~/Applications/"Loop Board.app"
 ```
 
-進み具合が見え、問いが来たら答えます。PR ができたら、見てマージするかを決めます。Linux では `loopctl status` か、[ブラウザの画面](skills/improvement-loop/references/setup.md#loop-board-を起こす任意)で見ます。
+Watch the progress and answer questions as they come. When a PR is ready, read it and decide whether to merge. On Linux, use `loopctl status` or the [browser screen](skills/improvement-loop/references/setup.md#loop-board-を起こす任意).
 
-| したいこと | すること |
+| What you want to do | What to do |
 |---|---|
-| 端末を閉じても、夜の間も回し続ける | [無人で回し続ける](skills/improvement-loop/references/setup.md#5-無人で回し続ける) |
-| 全部の周が終わった後に、続きを回す | もう一度 `loopctl init` を流す。前の設定を引き継ぐ |
-| 新しい版にする | ランナーを止めて、`npm install -g improvement-loop@latest && loopctl setup`（[気をつけること](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換)） |
-| 設定を細かく決める | [作った設定を見直す](skills/improvement-loop/references/setup.md#作った設定を見直す) |
-| スキルを1つだけ使う・ソースから入れる | [ほかの入れ方](skills/improvement-loop/references/setup.md#ほかの入れ方) |
-| うまく進まない | [1周目の後に確かめること](skills/improvement-loop/references/setup.md#1周目の後に確かめること) |
+| Keep running overnight, even after closing the terminal | [Run unattended](skills/improvement-loop/references/setup.md#5-無人で回し続ける) |
+| Continue after all rounds have finished | Run `loopctl init` again. It carries over the previous settings |
+| Upgrade | Stop the runner, then `npm install -g improvement-loop@latest && loopctl setup` ([what to watch out for](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換)) |
+| Fine-tune the settings | [Review the generated settings](skills/improvement-loop/references/setup.md#作った設定を見直す) |
+| Use just one skill, or install from source | [Other ways to install](skills/improvement-loop/references/setup.md#ほかの入れ方) |
+| Something is not working | [What to check after the first round](skills/improvement-loop/references/setup.md#1周目の後に確かめること) |
 
-## あなたはいつ呼ばれる？
+## When will you be called?
 
 ```mermaid
 flowchart LR
-  A0(["始める<br/>最初に1回、自分で"])
-  subgraph L["ループが進めて、あなたを呼ぶ場面"]
-    Q["問い<br/>AI が判断を要る"]
-    E["エスカレーション<br/>失敗が続いて上限に当たった"]
-    P["PR ができた"]
+  A0(["Start<br/>once, by yourself"])
+  subgraph L["The loop moves on and calls you when"]
+    Q["Question<br/>AI needs a decision"]
+    E["Escalation<br/>failures hit a limit"]
+    P["A PR is ready"]
   end
-  N["知らせ<br/>通知のコマンド・Loop Board<br/>loopctl status"]
-  YA(["答える"])
-  YI(["指示を選ぶ<br/>もう一度・このテーマをやめる・ループを止める"])
-  YM(["マージするか決める<br/>Mac のアプリか GitHub で"])
-  GO["そのテーマが続く<br/>ほかのテーマは止まらない"]
+  N["Notice<br/>notification command, Loop Board<br/>loopctl status"]
+  YA(["Answer"])
+  YI(["Choose an instruction<br/>retry, abandon this theme, halt the loop"])
+  YM(["Decide whether to merge<br/>in the Mac app or on GitHub"])
+  GO["That theme continues<br/>other themes do not stop"]
 
-  A0 -->|ループが進む| L
+  A0 -->|the loop runs| L
   Q --> N --> YA --> GO
   E --> N --> YI --> GO
   P --> YM
@@ -155,101 +152,101 @@ flowchart LR
   class A0,YA,YI,YM you
 ```
 
-| 場面 | すること |
+| Situation | What to do |
 |---|---|
-| 始める | `loopctl runner` |
-| 次の周への要求を足す | `loopctl request "<困りごと>"` |
-| 問いに答える | `loopctl answer --lane <レーン> --question <問い> --choice <選択肢>` |
-| 進行中の要求に、追加の指定を送る | `loopctl steer --lane <レーン> --text <文>` |
-| 指示を選ぶ | `loopctl runner instruct --lane <レーン> retry`（もう一度）か `abandon`（やめる）。もう一度のときに決めたことは、`--text '<決めたこと>'` を足すと、後のエージェントの依頼文に必ず載る。ループごと止めるのは `loopctl runner instruct halt` |
-| あなたの対応待ちを見る | Loop Board か、`loopctl status`。問いと指示は画面からも送れる |
-| マージ | Mac のアプリの「マージと完了」か、GitHub で。ループは既定ではマージしない |
+| Start | `loopctl runner` |
+| Add a request for the next round | `loopctl request "<your problem>"` |
+| Answer a question | `loopctl answer --lane <lane> --question <question> --choice <choice>` |
+| Send steering to a request in progress | `loopctl steer --lane <lane> --text <text>` |
+| Choose an instruction | `loopctl runner instruct --lane <lane> retry` (try again) or `abandon` (give up). To record what you decided when retrying, add `--text '<what you decided>'`; it is always included in later agents' prompts. To halt the whole loop, `loopctl runner instruct halt` |
+| See your turn | The Loop Board, or `loopctl status`. You can also send answers and instructions from the screen |
+| Merge | "Merge and done" in the Mac app, or on GitHub. By default the loop does not merge |
 
-どれも、対象のリポジトリの中で打ちます。ほかの場所から打つときは、`--config <設定>` を付けます。
+Type all of these inside the target repository. From anywhere else, add `--config <config>`.
 
-PR はループの知らせを通らず、GitHub の通知で分かります。答えは、そのステップが通るまで、毎回の依頼文に入ります。知らせのコマンドの書き方は [setup.md の「問いと予期せぬ停止の通知」](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意)にあります。
+The loop does not send notices for PRs. GitHub notifications tell you about them. Your answer goes into every prompt until that step passes. To write the notification command, see [setup.md, "Notifications for questions and unexpected stops"](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意).
 
-## 仕組み
+## How it works
 
-読み手の問いごとに、1つの図で答えます。細目はリンク先にあります。
+Each diagram answers one question. Follow the links for details.
 
-### 読む前に
+### Before you read
 
-| 言葉 | 意味 |
+| Term | Meaning |
 |---|---|
-| ループ | 1つのリポジトリに対して回す改善の仕組みと、その記録・設定のフォルダ |
-| 周 | 要求を選んでから振り返るまでの1回り |
-| テーマ | 周で採った要求1つ。PR 1本になる |
-| ステップ | 1周の中の処理。8つある |
-| エンジン | 記録を読み、次のステップと通過判定を決める部分。判断はしない |
-| ランナー | エンジンに次を聞き、エージェントを起こし、結果を記録に書く、を繰り返すプログラム |
-| エージェント | 1つのステップの仕事を、新しい文脈でする AI |
-| 通過判定 | 次へ進んでよいかを、エンジンが記録だけから決めるもの |
-| 記録 | 1行ずつ足すだけのファイル1本。状態は毎回ここから作り直す |
-| エスカレーション | 失敗が続いて上限に当たったとき、自動で直すのをやめて人に渡すこと。渡したテーマ（かループ全体）は予期せぬ停止になる |
+| loop | The improvement process run against one repository, plus the folder holding its record and settings |
+| round | One cycle from picking requests to looking back |
+| theme | One request selected in a round. It becomes 1 PR |
+| step | A piece of work within a round. There are 8 |
+| engine | The part that reads the record and decides the next step and the gate. It makes no judgment calls |
+| runner | A program that repeatedly asks the engine what is next, starts an agent, and writes the result to the record |
+| agent | An AI that does the work of one step in a fresh context |
+| gate | The engine's decision, from the record alone, on whether to move on |
+| record | A single append-only file, one line at a time. The state is rebuilt from it every time |
+| escalation | When failures hit a limit, the loop stops trying to fix them and hands over to a person. The theme handed over (or the whole loop) is then in an unexpected stop |
 
-ほかの言葉は [GLOSSARY.md](GLOSSARY.md) にあります。
+Other terms are in the [glossary](GLOSSARY.md).
 
-### 全体はどう動く？
+### How does the whole thing work?
 
 ```mermaid
 flowchart LR
-  YOU(["あなた"])
-  subgraph LOOP["loopctl（実行ファイル1本）"]
-    RUN["ランナー<br/>ずっと動く・時間を見張る"]
-    ENG["エンジン<br/>次を決める・通過判定"]
-    REC[("記録<br/>1行ずつ足す")]
-    STEP["1回の実行の子プロセス<br/>用意・後の確かめ"]
+  YOU(["You"])
+  subgraph LOOP["loopctl (a single executable)"]
+    RUN["Runner<br/>always running, watches time"]
+    ENG["Engine<br/>decides what is next, gates"]
+    REC[("Record<br/>append one line at a time")]
+    STEP["Child process per run<br/>prepare and verify"]
   end
-  AG["エージェント<br/>AI が仕事をする"]
-  GIT[("git・GitHub")]
-  BOARD["Loop Board<br/>ブラウザか Mac のアプリ"]
+  AG["Agent<br/>AI does the work"]
+  GIT[("git and GitHub")]
+  BOARD["Loop Board<br/>browser or Mac app"]
 
-  YOU -->|始める| RUN
-  YOU -->|答える・指示する| REC
-  RUN -->|次は？| ENG
-  ENG -->|読む| REC
-  RUN -->|書く| REC
-  RUN -->|起こす| STEP
-  STEP -->|起こす| AG
-  STEP -->|作業の場所・draft の PR| GIT
-  AG -->|コードを書く| GIT
-  YOU -->|見る・押す| BOARD
-  BOARD -->|読む| REC
-  BOARD -->|答え・指示| REC
-  BOARD -->|再開| RUN
+  YOU -->|start| RUN
+  YOU -->|answer and instruct| REC
+  RUN -->|what next?| ENG
+  ENG -->|read| REC
+  RUN -->|write| REC
+  RUN -->|start| STEP
+  STEP -->|start| AG
+  STEP -->|workspace, draft PR| GIT
+  AG -->|write code| GIT
+  YOU -->|view and click| BOARD
+  BOARD -->|read| REC
+  BOARD -->|answers and instructions| REC
+  BOARD -->|resume| RUN
 
   classDef you fill:#fff3b0,stroke:#b59b00,color:#000
   class YOU you
 ```
 
-- ランナーとエンジンは同じプロセスで動きます。ランナーは落ちても OS が起こし直します。
-- エンジンのコードは2か所で動きます。
-  - ランナーと同じプロセスの中: 記録を読み、次のステップと通過判定を決める。
-  - 1回の実行ごとに起こす子プロセス（`loopctl step`）の中: 作業の場所を用意し、エージェントを起こし、返答を確かめて結果のファイルに書く。検査と PR は、エージェントでなくここのコードがする。
-- 子プロセスは記録に書きません。結果のファイルをランナーが読み、エンジンが記録の行にします。
-- 記録に書くのは、ランナーとあなたのコマンド（答え・指示・再開）だけです。
-- Loop Board は記録には直に書かず、端末で打つのと同じコマンドを起こします。
+- The runner and the engine run in the same process. If the runner crashes, the OS restarts it.
+- Engine code runs in 2 places.
+  - In the same process as the runner: it reads the record and decides the next step and the gate.
+  - In the child process started for each run (`loopctl step`): it prepares the workspace, starts the agent, verifies the reply, and writes it to a result file. Checks and PRs are done by this code, not by the agent.
+- The child process does not write to the record. The runner reads the result file, and the engine turns it into a record line.
+- Only the runner and your commands (answer, instruct, resume) write to the record.
+- The Loop Board does not write to the record directly. It runs the same commands you would type in a terminal.
 
-### 1周はどう流れる？
+### How does one round flow?
 
 ```mermaid
 flowchart TB
-  S1["① 要求の採否<br/>AI が採点して採るものを決める"]
-  subgraph TH["テーマごと（いくつも同時に進む）"]
+  S1["① Intake<br/>AI scores requests and decides which to select"]
+  subgraph TH["Per theme (many run at once)"]
     direction LR
-    S2["② 要件と設計<br/>AI"] --> S3["③ スライスの実装<br/>AI"]
-    S3 --> S4["④ 機械の検査<br/>エンジン"]
-    S4 --> S5["⑤ 独立レビューと直し<br/>別系統の AI"]
-    S5 --> S6["⑥ 受け入れの確かめ<br/>AI が動かす"]
-    S6 --> S7["⑦ PR の公開<br/>エンジン"]
-    S4 & S5 & S6 & S7 -.->|戻す| S3
-    S3 -.->|戻す| S2
+    S2["② Requirements and design<br/>AI"] --> S3["③ Slice implementation<br/>AI"]
+    S3 --> S4["④ Mechanical checks<br/>engine"]
+    S4 --> S5["⑤ Independent review and fixes<br/>a different AI"]
+    S5 --> S6["⑥ Acceptance<br/>AI runs it"]
+    S6 --> S7["⑦ Publish PR<br/>engine"]
+    S4 & S5 & S6 & S7 -.->|back| S3
+    S3 -.->|back| S2
   end
-  S8["⑧ 数字と振り返り<br/>エンジンが数え、AI が振り返る"]
-  S1 -->|採った要求1つがテーマ1つ| TH
-  TH -->|どのテーマも閉じたら| S8
-  S8 -.->|次の周| S1
+  S8["⑧ Numbers and retrospective<br/>engine counts, AI reflects"]
+  S1 -->|each selected request becomes one theme| TH
+  TH -->|once every theme is closed| S8
+  S8 -.->|next round| S1
 
   classDef eng fill:#fff4e5,stroke:#d9822b,color:#000
   classDef ai fill:#e8f0fe,stroke:#4a6fd1,color:#000
@@ -257,38 +254,38 @@ flowchart TB
   class S1,S2,S3,S5,S6 ai
 ```
 
-- 通過判定は①〜⑧のどのステップにも1つずつ、合わせて8つです。どれも記録だけから、次の5つの値のどれかを返します。
+- Each of the steps ① to ⑧ has one gate, 8 in all. Every gate returns one of these 5 values from the record alone.
 
-  | 値 | 中身 |
+  | Value | Meaning |
   |---|---|
-  | 通す | 次のステップへ進む |
-  | やり直す | 同じステップをもう一度。理由を次の依頼文に入れる |
-  | 戻す | 前のステップへ戻す。④〜⑦で落ちたら③へ、③で要件が事実と合わないと分かったら②へ。直しのコミットが入ったら、前に通った⑤と⑥ももう一度通す |
-  | 問う | あなたに問いを出し、そのテーマは答え待ちになる |
-  | 打ち切る | 採ったテーマをやめる |
+  | pass | Go on to the next step |
+  | redo | Run the same step again, with the reason added to the next prompt |
+  | back | Return to an earlier step. A failure in ④ to ⑦ goes back to ③; if ③ finds that a requirement does not match the facts, it goes back to ②. Once a fix is committed, ⑤ and ⑥, which had passed, run again |
+  | ask | Ask you a question; the theme waits for your answer |
+  | abandon | Give up a theme that had been selected |
 
-- ④はエンジンが検査のコマンドを回します。⑥はエージェントがアプリを実際に動かし、受け入れの条件ごとに満たすかを証拠つきで返します。
-- ③はスライス（受け入れの条件の一部を受け持つ小さな単位）ごとに走り、テーマのブランチへ取り込みます。触るファイルが重ならないスライスは同時に進みます。
-- ⑦は draft の PR を出し、マージを待たずに⑧へ進みます。
-- ステップの表の正本は [`internal/engine/domain/step/table.go`](internal/engine/domain/step/table.go) で、`go run ./cmd/loopctl contract` が同じ名前を出します。
+- In ④ the engine runs the check commands. In ⑥ an agent actually runs the app and reports, with evidence, whether each acceptance criterion is met.
+- ③ runs per slice (a small unit covering part of the acceptance criteria) and merges into the theme's branch. Slices that touch different files proceed at the same time.
+- ⑦ opens a draft PR and moves on to ⑧ without waiting for the merge.
+- The step table is defined in [`internal/engine/domain/step/table.go`](internal/engine/domain/step/table.go), and `go run ./cmd/loopctl contract` prints the same names.
 
-### 失敗したら・止まったら何が起きる？
+### What happens when something fails or stops?
 
 ```mermaid
 flowchart TB
-  F["実行が通らなかった"] --> K{"何が起きた？"}
-  K -->|返答が無い・形が違う・時間切れ| R1["同じステップをやり直す"]
-  K -->|検査・レビュー・受け入れ・PR の前の検査で落ちた| R2["実装へ戻す"]
-  K -->|使用量の上限・提供元につながらない| R3["明けの時刻まで待つ<br/>試行に数えない"]
-  K -->|ランナーや PC が落ちた| R4["OS がランナーを起こし直す<br/>記録から続ける"]
-  K -->|権限に断られた| R5["断りの文を渡してやり直す"]
-  R1 & R2 & R3 & R4 & R5 --> LIM{"上限に当たった？"}
-  LIM -->|まだ| GO["ループが自分で続ける"]
-  LIM -->|当たった| ESC["エスカレーション<br/>そのテーマだけ止める"]
-  STUCK["エンジンが次を決められない<br/>状態が続いた"] --> ESCL["ループ全体の<br/>エスカレーション"]
-  ESC --> NOTE["あなたへ知らせる"]
+  F["A run did not pass"] --> K{"What happened?"}
+  K -->|no reply, wrong shape, timed out| R1["Redo the same step"]
+  K -->|failed checks, review, acceptance, or pre-PR checks| R2["Back to implementation"]
+  K -->|usage limit, provider unreachable| R3["Wait until it lifts<br/>not counted as an attempt"]
+  K -->|runner or PC went down| R4["OS restarts the runner<br/>continue from the record"]
+  K -->|permission denied| R5["Retry with the denial message"]
+  R1 & R2 & R3 & R4 & R5 --> LIM{"Hit a limit?"}
+  LIM -->|not yet| GO["The loop continues by itself"]
+  LIM -->|yes| ESC["Escalation<br/>only that theme stops"]
+  STUCK["The engine stayed unable<br/>to decide what is next"] --> ESCL["Escalation of<br/>the whole loop"]
+  ESC --> NOTE["Notify you"]
   ESCL --> NOTE
-  NOTE --> YOU(["指示を選ぶ"])
+  NOTE --> YOU(["Choose an instruction"])
 
   classDef bad fill:#fde8e8,stroke:#c0392b,color:#000
   classDef you fill:#fff3b0,stroke:#b59b00,color:#000
@@ -296,205 +293,205 @@ flowchart TB
   class YOU you
 ```
 
-ループが黙って止まることはありません。止まるのは、全部の周が終わった・あなたの答え待ち・エスカレーション（予期せぬ停止）のどれかで、後ろの2つは必ず知らせます。
+The loop never stops silently. It stops only when all rounds are finished, when it is waiting for your answer, or on an escalation (unexpected stop). You are always notified of the last 2.
 
-| 上限（当たるとエスカレーション） | 値 |
+| Limit (hitting it escalates) | Value |
 |---|---|
-| 1回の実行の時間 | 実装90分、検査と受け入れの確かめ60分、ほか20分。過ぎたら止めてやり直す |
-| 同じステップの試行 | 3回。実装は5回 |
-| レビューと直しの往復 | 2往復。後に中の指摘だけ残れば PR の本文に書いて進む。高が残ればエスカレーション。テーマに「もう一度」を選ぶと0から数え直す |
-| 待つ（再スケジュール） | 1つのステップで6回か、合わせて6時間 |
-| 同じ断り（権限に断られた） | 2回続いたら。始める前の事前点検で断られたら、その場で |
-| テーマ全体 | 試行の合計100回・実行中の時間の合計10時間・トークン150M |
-| ランナーの起こし直し | 1時間に4回目で |
+| Time per run | 90 minutes for implementation, 60 minutes for checks and acceptance, 20 minutes for others. Past that, it is stopped and redone |
+| Attempts at the same step | 3. Implementation gets 5 |
+| Review and fix round trips | 2. If only medium findings remain after that, they are written in the PR body and it proceeds. If high ones remain, it escalates. Choosing retry for the theme restarts the count from 0 |
+| Waiting (reschedule) | 6 times in one step, or 6 hours in total |
+| Same denial (permission denied) | 2 times in a row. If the preflight check before starting is denied, immediately |
+| Whole theme | 100 attempts in total, 10 hours of running time in total, 150M tokens |
+| Runner restarts | On the 4th within 1 hour |
 
-正本は [`internal/record/domain/limit.go`](internal/record/domain/limit.go) とステップの表です。ランナーの状態の移りは仕様（TLA+）の [`internal/runner/spec/Runner.tla`](internal/runner/spec/Runner.tla) で、全状態の検査で確かめます。
+The limits are defined in [`internal/record/domain/limit.go`](internal/record/domain/limit.go) and the step table. The runner's state transitions are written as a spec (TLA+) in [`internal/runner/spec/Runner.tla`](internal/runner/spec/Runner.tla). A model check verifies them.
 
-## 安全の守り
+## Safety guards
 
-| 守り | 中身 |
+| Guard | What it does |
 |---|---|
-| マージ | 既定ではしない。人が Mac のアプリか GitHub で決める。ループのエージェントによるマージと draft の解除は、ガードのフックが断る |
-| push と PR | エージェントは push しない。PR はエンジンが draft で出す。ガードのフックが確認を省くのは、決めた接頭辞のブランチへの push と PR の操作だけ |
-| 守るファイル | 性質の台帳・性質のテスト・通過判定のコードを黙って弱める編集は、フック（`loopctl hook property-guard`）が断る |
-| 本番と秘密情報 | デプロイ・本番のデータベースの操作はしない。鍵やトークンを記録・PR・ログに書かない |
+| Merge | Not done by default. A person decides in the Mac app or on GitHub. The guard hook refuses merges and un-drafting by the loop's agents |
+| push and PR | Agents do not push. The engine opens PRs as drafts. The guard hook skips confirmation only for push and PR operations on branches with the agreed prefixes |
+| Protected files | The hook (`loopctl hook property-guard`) refuses edits that would quietly weaken the property ledger, property tests, or gate code |
+| Production and secrets | No deploys or production database operations. Keys and tokens are not written to records, PRs, or logs |
 
-決まりの全体と止め方は [setup.md の「安全のための決まりと止め方」](skills/improvement-loop/references/setup.md#安全のための決まりと止め方)にあります。
+All the rules and how to stop the loop are in [setup.md, "Safety rules and how to stop"](skills/improvement-loop/references/setup.md#安全のための決まりと止め方).
 
-## 入っているスキル
+## Included skills
 
-`skills/` の下に、10個のスキルと、ループ全体の資料のフォルダ `improvement-loop` があります。ループの順に並べると次のとおりです。
+Under `skills/` there are 10 skills and a folder of loop-wide material, `improvement-loop`. In loop order:
 
-| ステップ | スキル | ひとことで |
+| Step | Skill | In short |
 |---|---|---|
-| 全体 | `improvement-loop`（資料のフォルダ） | 導入の手順（[setup.md](skills/improvement-loop/references/setup.md)）・設定の例・[Loop Board](skills/improvement-loop/board/README.md) を持つ |
-| 集める | [`improvement-candidates`](skills/improvement-candidates/SKILL.md) | コードと市場の情報から、改善の候補と新しい施策を洗い出す |
-| 集める・要件 | [`requirement-definition`](skills/requirement-definition/SKILL.md) | 要求を同じ形の要求票に揃え、採った要求の要件定義書を書く |
-| 選ぶ・確かめる | [`requirement-impact-review`](skills/requirement-impact-review/SKILL.md) | 要求票に優先度を付けて採否を決め、採ったものの前提をコードで確かめて前提確認票に書く |
-| 選ぶ・確かめる | [`ui-audit`](skills/ui-audit/SKILL.md) | 画面の整理がテーマの周だけ、画面を基準に照らして審査し、直し方を出す |
-| 設計 | [`improvement-design`](skills/improvement-design/SKILL.md) | 要件定義書と前提確認票から、設計とテストの設計書を書く |
-| 作る・PR | [`implement-with-evidence`](skills/implement-with-evidence/SKILL.md) | テーマごとの worktree で実装し、証拠（テストの結果や動かした記録）付きの PR を出す |
-| 確かめる | [`diff-second-opinion`](skills/diff-second-opinion/SKILL.md) | 差分を別系統の AI（例: codex）に1回レビューさせる（独立レビュー） |
-| 単体用 | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | PR 本文の書き方の正本。ループは `implement-with-evidence` にある写しを使う |
-| 単体用 | [`design-review`](skills/design-review/SKILL.md) | 設計書を、論理・要件・法務・別系統の AI の4方向からレビューする |
-| 単体用 | [`design-revise`](skills/design-revise/SKILL.md) | レビューで残った直せる指摘だけで、設計書を直す |
+| Overall | `improvement-loop` (material folder) | Holds the setup guide ([setup.md](skills/improvement-loop/references/setup.md)), sample settings, and the [Loop Board](skills/improvement-loop/board/README.md) |
+| Collect | [`improvement-candidates`](skills/improvement-candidates/SKILL.md) | Finds improvement candidates and new initiatives from the code and market information |
+| Collect and define | [`requirement-definition`](skills/requirement-definition/SKILL.md) | Shapes requests into uniform request tickets and writes requirement definitions for the selected ones |
+| Pick and verify | [`requirement-impact-review`](skills/requirement-impact-review/SKILL.md) | Prioritizes request tickets, decides which to select, checks their premises against the code, and writes a premise check |
+| Pick and verify | [`ui-audit`](skills/ui-audit/SKILL.md) | Only in rounds themed on screen cleanup: reviews screens against criteria and proposes fixes |
+| Design | [`improvement-design`](skills/improvement-design/SKILL.md) | Writes a design and test design from the requirement definition and premise check |
+| Build and PR | [`implement-with-evidence`](skills/implement-with-evidence/SKILL.md) | Implements each theme in its own worktree and opens a PR with evidence (test results and run logs) |
+| Verify | [`diff-second-opinion`](skills/diff-second-opinion/SKILL.md) | Has a different AI (e.g. codex) review the diff once (independent review) |
+| Standalone | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | The original guide to writing PR bodies. The loop uses the copy in `implement-with-evidence` |
+| Standalone | [`design-review`](skills/design-review/SKILL.md) | Reviews a design document from 4 angles: logic, requirements, legal, and a different AI |
+| Standalone | [`design-revise`](skills/design-revise/SKILL.md) | Revises the design using only the fixable findings left after review |
 
-「単体用」の3つは、ループからは呼ばれません。設計書のレビューだけを頼みたいときなどに、そのまま使えます。
+The 3 "Standalone" skills are not called by the loop. You can use them on their own, for example to ask for just a design review.
 
-## 付録
+## Appendix
 
-### 資料の地図
+### Map of the documents
 
-| 知りたいこと | 読むもの |
+| What you want to know | What to read |
 |---|---|
-| 導入から定時実行まで | [setup.md](skills/improvement-loop/references/setup.md) |
-| 言葉の定義・ステップと通過判定の値・記録の行の種類 | [GLOSSARY.md](GLOSSARY.md) |
-| ステップごとの依頼文の雛形 | [`internal/engine/infrastructure/templates/text/`](internal/engine/infrastructure/templates/text) |
-| 通しの筋書きの試験 | [`internal/scenario/README.md`](internal/scenario/README.md) |
-| 開発の道具（検査の選び方・台帳・予算・生成） | [`internal/devtools/checkplan/README.md`](internal/devtools/checkplan/README.md)・[`internal/devtools/ledger/README.md`](internal/devtools/ledger/README.md) |
-| フックの配り方 | [`plugins/improvement-loop-guards/bin/README.md`](plugins/improvement-loop-guards/bin/README.md) |
-| 進み具合の画面 | [Loop Board の README](skills/improvement-loop/board/README.md) |
-| 画面を Mac のアプリで開く | [アプリの README](apps/desktop/README.md) |
-| 版ごとの変更 | [CHANGELOG.md](CHANGELOG.md) |
-| 更新するとき、古い記録・設定との互換 | [setup.md の「スキル集を更新するとき」](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換) |
-| このスキル集を直す・テストする | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| From installation to scheduled runs | [setup.md](skills/improvement-loop/references/setup.md) |
+| Term definitions, steps, gate values, record line types | [GLOSSARY.md](GLOSSARY.md) |
+| Prompt templates for each step | [`internal/engine/infrastructure/templates/text/`](internal/engine/infrastructure/templates/text) |
+| End-to-end scenario tests | [`internal/scenario/README.md`](internal/scenario/README.md) |
+| Development tools (check selection, ledger, budget, generation) | [`internal/devtools/checkplan/README.md`](internal/devtools/checkplan/README.md) · [`internal/devtools/ledger/README.md`](internal/devtools/ledger/README.md) |
+| How the hooks are distributed | [`plugins/improvement-loop-guards/bin/README.md`](plugins/improvement-loop-guards/bin/README.md) |
+| Progress screen | [Loop Board README](skills/improvement-loop/board/README.md) |
+| Open the screen as a Mac app | [App README](apps/desktop/README.md) |
+| Changes per version | [CHANGELOG.md](CHANGELOG.md) |
+| Upgrading and compatibility with old records and settings | [setup.md, "When you update the skills"](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換) |
+| Changing and testing these skills | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-### リポジトリの構成
+### Repository layout
 
 ```text
-.claude-plugin/                   プラグインの一覧とスキル集のプラグイン
-skills/<name>/                    各スキルの SKILL.md と references/
-skills/improvement-loop/board/    Loop Board の画面（TypeScript）
-plugins/improvement-loop-guards/  ガードのフック（判定は loopctl hook）
-apps/desktop/                     Loop Board の Mac アプリ
-cmd/loopctl/                      実行ファイルの入口
-internal/                         エンジン・記録・ランナー・Loop Board の配る側・フック・開発の道具・通しの筋書き
-testdata/                         返答・フックなどの固めた見本
-docs/images/                      この README の絵
-GLOSSARY.md                       言葉の定義（ユビキタス言語）
-tools/                            検査の表・台帳・Go の lint
+.claude-plugin/                   plugin list and the skills plugin
+skills/<name>/                    each skill's SKILL.md and references/
+skills/improvement-loop/board/    Loop Board screens (TypeScript)
+plugins/improvement-loop-guards/  guard hooks (decisions made by loopctl hook)
+apps/desktop/                     Loop Board Mac app
+cmd/loopctl/                      executable entry point
+internal/                         engine, record, runner, Loop Board server, hooks, dev tools, end-to-end scenarios
+testdata/                         fixed samples of replies, hooks, and more
+docs/images/                      images for this README
+GLOSSARY.md                       term definitions (ubiquitous language)
+tools/                            check table, ledgers, Go lint
 ```
 
-このスキル集を直すときの決まりは [CONTRIBUTING.md](CONTRIBUTING.md) にあります。このリポジトリ自身の検査は、差分に関係するものだけを選んで回せます（`go run ./cmd/loopctl dev checkplan plan`）。
+The rules for changing these skills are in [CONTRIBUTING.md](CONTRIBUTING.md). For this repository's own checks, you can select and run only the ones relevant to a diff (`go run ./cmd/loopctl dev checkplan plan`).
 
-### コードの分け方
+### How the code is divided
 
 ```mermaid
 flowchart TB
-  subgraph OUT["Frameworks and Drivers：git・GitHub・claude・codex・OS・記録のファイル"]
-    subgraph ADP["Interface Adapters（interface・infrastructure・cmd）"]
-      CMD["Command<br/>loopctl のサブコマンド"]
-      CTL["Controller<br/>ランナーを回す・1回の実行を起こす"]
-      PRE["Presenter<br/>記録の1行・対応待ちの文"]
-      GW["Gateway<br/>インターフェースを満たす実装"]
-      INF["Infrastructure<br/>外のコマンドを起こす"]
-      subgraph UC["UseCase（application）"]
-        UCN["エンジン：次を決める<br/>1回の実行の手順<br/>ランナー：起こす・見張る"]
-        subgraph EN["Entity（domain）"]
-          ENN["ステップの表・上限<br/>記録の行の型・レーンの状態"]
+  subgraph OUT["Frameworks and Drivers: git, GitHub, claude, codex, OS, record file"]
+    subgraph ADP["Interface Adapters (interface, infrastructure, cmd)"]
+      CMD["Command<br/>loopctl subcommands"]
+      CTL["Controller<br/>drives the runner, starts each run"]
+      PRE["Presenter<br/>record lines, your-turn text"]
+      GW["Gateway<br/>implements interfaces"]
+      INF["Infrastructure<br/>runs external commands"]
+      subgraph UC["UseCase (application)"]
+        UCN["Engine: decides what is next<br/>procedure for one run<br/>Runner: start and watch"]
+        subgraph EN["Entity (domain)"]
+          ENN["step table, limits<br/>record line types, lane state"]
         end
       end
     end
   end
   CMD --> CTL --> UCN --> ENN
-  UCN -.->|インターフェースを通して呼ぶ| GW
-  UCN -.->|インターフェースを通して呼ぶ| PRE
+  UCN -.->|called through interfaces| GW
+  UCN -.->|called through interfaces| PRE
   GW --> INF
 ```
 
-矢印は呼ぶ向きです。内の層は外の層を知りません。点線は、UseCase の側に置いたインターフェースを外の層が満たすので、import の向きが呼ぶ向きと逆になります。import の向きは、層の検査（[`internal/archrule`](internal/archrule)。向きの表は `tools/gorules/rules.go` の `AllowedImports`）が `go test` で止めます。
+Arrows show the direction of calls. Inner layers know nothing about outer ones. A dotted line means the outer layer implements an interface that the UseCase side defines, so the import runs opposite to the call. The layer check ([`internal/archrule`](internal/archrule); the direction table is `AllowedImports` in `tools/gorules/rules.go`) enforces import direction in `go test`.
 
-| 層 | 場所 | 中身の例 |
+| Layer | Location | Examples |
 |---|---|---|
-| Entity | `internal/*/domain` | ステップの表（`engine/domain/step`）・上限と記録の行の型（`record/domain`） |
-| UseCase | `internal/*/application` | 次を決める（`engine/application/engine`）・1回の実行の手順（`engine/application/wrap`）・ランナー（`runner/application`） |
-| Gateway・Infrastructure | `internal/*/infrastructure` | git（`worktree`）・検査（`check`）・PR（`publish`）・エージェント（`agent`）・事前点検（`preflight`）・知らせ（`notice`）・記録のファイル（`recordfile`） |
-| Controller・Presenter・Command | `internal/*/interface`・`cmd/loopctl` | ランナーの入口（`runnercli`）・1回の実行の入口（`stepcli`）・start・status・answer（`enginecli`） |
+| Entity | `internal/*/domain` | step table (`engine/domain/step`), limits and record line types (`record/domain`) |
+| UseCase | `internal/*/application` | deciding what is next (`engine/application/engine`), procedure for one run (`engine/application/wrap`), runner (`runner/application`) |
+| Gateway and Infrastructure | `internal/*/infrastructure` | git (`worktree`), checks (`check`), PRs (`publish`), agents (`agent`), preflight check (`preflight`), notices (`notice`), record file (`recordfile`) |
+| Controller, Presenter, Command | `internal/*/interface` and `cmd/loopctl` | runner entry (`runnercli`), single-run entry (`stepcli`), start, status, answer (`enginecli`) |
 
-#### Gateway と Infrastructure の関係
+#### Gateway and Infrastructure
 
-UseCase は、自分が要るインターフェースを自分の側に置いて呼びます。Gateway はそのインターフェースに合わせた実装で、中で外のコマンドを起こします（そこが Infrastructure）。つなぐのは入口で、起動のときに実装を差し込みます。git の例を1本たどると次のとおりです。
+A UseCase defines the interfaces it needs and calls them. A Gateway implements such an interface and runs external commands (that part is Infrastructure). The entry point connects the two by injecting implementations at startup. Here is the git example:
 
 ```mermaid
 flowchart TB
-  ENTRY["入口（interface）<br/>起動のときに組み立てる"]
-  subgraph APP["UseCase（application）"]
-    U["1回の実行の手順"]
-    I["git のインターフェース<br/>UseCase の側に置く"]
-    U -->|呼ぶ| I
+  ENTRY["Entry point (interface)<br/>assembles at startup"]
+  subgraph APP["UseCase (application)"]
+    U["procedure for one run"]
+    I["git interface<br/>placed on the UseCase side"]
+    U -->|calls| I
   end
-  subgraph INFRA["infrastructure の git のパッケージ"]
-    G["Gateway<br/>インターフェースを満たす"]
-    T["Infrastructure<br/>時間の上限つきで<br/>git を起こす"]
-    G -->|中で使う| T
+  subgraph INFRA["git package in infrastructure"]
+    G["Gateway<br/>implements the interface"]
+    T["Infrastructure<br/>runs git<br/>with a time limit"]
+    G -->|uses| T
   end
   GIT[("git")]
 
-  ENTRY -->|差し込む| U
-  ENTRY -->|作る| G
-  G -.->|満たす| I
-  T -->|起こす| GIT
+  ENTRY -->|injects| U
+  ENTRY -->|creates| G
+  G -.->|satisfies| I
+  T -->|runs| GIT
 
   classDef ext fill:#eeeeee,stroke:#777,color:#000
   class GIT ext
 ```
 
-- UseCase から Gateway へは import しません。矢印が逆向き（点線）なのは、Gateway が UseCase の側のインターフェースを知っているからです。
-- 試験では、同じインターフェースに替え玉を差し込みます。外のコマンドを起こさずに手順を確かめられます。
+- The UseCase does not import the Gateway. The arrow points the other way (dotted) because the Gateway knows the interface on the UseCase side.
+- Tests inject stand-ins through the same interfaces, so they can verify procedures without running external commands.
 
-| 図の箱 | 型・場所 |
+| Box in the diagram | Type and location |
 |---|---|
-| git のインターフェース | `WorktreePort`（[`internal/engine/application/wrap/ports.go`](internal/engine/application/wrap/ports.go)） |
-| Gateway | `NewWorktree` が返す型（[`internal/engine/infrastructure/worktree/git.go`](internal/engine/infrastructure/worktree/git.go)） |
-| Infrastructure | `bounded.Command`（[`internal/platform/infrastructure/bounded`](internal/platform/infrastructure/bounded)）。時間切れで孫まで待たずに戻る |
-| 入口 | `productionDeps`（[`internal/engine/interface/stepcli/deps.go`](internal/engine/interface/stepcli/deps.go)） |
+| git interface | `WorktreePort` ([`internal/engine/application/wrap/ports.go`](internal/engine/application/wrap/ports.go)) |
+| Gateway | the type returned by `NewWorktree` ([`internal/engine/infrastructure/worktree/git.go`](internal/engine/infrastructure/worktree/git.go)) |
+| Infrastructure | `bounded.Command` ([`internal/platform/infrastructure/bounded`](internal/platform/infrastructure/bounded)). On timeout it returns without waiting for grandchildren |
+| Entry point | `productionDeps` ([`internal/engine/interface/stepcli/deps.go`](internal/engine/interface/stepcli/deps.go)) |
 
-ほかのインターフェースも同じ形です。どの実装のパッケージも、インターフェースを満たす型（Gateway）と、外のコマンドを起こす所（Infrastructure）を1つのパッケージの中に持ちます。
+The other interfaces follow the same shape. Every implementation package holds both the type that satisfies the interface (Gateway) and the place that runs external commands (Infrastructure).
 
-| インターフェース（場所） | 実装のパッケージ | 起こす外のもの |
+| Interface (location) | Implementation package | External thing it runs |
 |---|---|---|
-| `CheckPort`（`engine/application/wrap`） | `engine/infrastructure/check` | 検査のコマンド（`loopctl dev checkplan` か設定の `check-command`） |
-| `PublishPort`（同上） | `engine/infrastructure/publish` | `gh` と PR を出すスクリプト |
-| `AgentPort`（同上） | `engine/infrastructure/agent` | claude・codex など設定のコマンド |
-| `PreflightPort`（`runner/application`） | `runner/infrastructure/preflight` | git・gh・ガードのフックの空打ち |
-| `NoticePort`（同上） | `runner/infrastructure/notice` | 設定の通知のコマンド |
-| `ProcessPort`（同上） | `runner/infrastructure/process` | OS のプロセスの組 |
-| `RecordPort`（`record/application/record`） | `record/infrastructure/recordfile` | 記録のファイルと OS のロック |
-| `EnginePort`（`runner/application`） | `cmd/loopctl/runner.go` がエンジンを渡す | 同じプロセスのエンジン（ランナーとエンジンは互いの実装を import しないので、両方を知る入口がつなぐ） |
+| `CheckPort` (`engine/application/wrap`) | `engine/infrastructure/check` | check commands (`loopctl dev checkplan` or the `check-command` setting) |
+| `PublishPort` (same) | `engine/infrastructure/publish` | `gh` and the script that opens PRs |
+| `AgentPort` (same) | `engine/infrastructure/agent` | the configured command, such as claude or codex |
+| `PreflightPort` (`runner/application`) | `runner/infrastructure/preflight` | dry runs of git, gh, and the guard hook |
+| `NoticePort` (same) | `runner/infrastructure/notice` | the configured notification command |
+| `ProcessPort` (same) | `runner/infrastructure/process` | OS process groups |
+| `RecordPort` (`record/application/record`) | `record/infrastructure/recordfile` | the record file and OS locks |
+| `EnginePort` (`runner/application`) | `cmd/loopctl/runner.go` passes in the engine | the engine in the same process (the runner and engine do not import each other's implementation, so the entry point that knows both connects them) |
 
-ランナーの側の組み立ては [`internal/runner/interface/runnercli/run.go`](internal/runner/interface/runnercli/run.go) です。
+The runner side is assembled in [`internal/runner/interface/runnercli/run.go`](internal/runner/interface/runnercli/run.go).
 
-### 品質をどう守る？
+### How is quality protected?
 
-決定論的にする、とは、まず lint で止めることです。見つけた穴は、止められる中でいちばん手前の機械に移します。
+Making something deterministic starts with enforcing it through lint. When we find a gap, we hand it to the earliest automated check that can catch it.
 
 ```mermaid
 flowchart LR
-  D["差分"] --> SEL["回す検査を選ぶ<br/>差分から"]
-  SEL --> L1["1. lint<br/>自前の規則・golangci-lint<br/>宣言の範囲"]
-  L1 --> L2["2. 層の検査<br/>import の向き"]
-  L2 --> L3["3. テスト・性質のテスト"]
-  L3 --> L4["4. 変異<br/>守るコードを壊すと落ちるか"]
-  L4 --> L5["5. 仕様（TLA+）<br/>全状態の検査"]
-  L5 --> L6["6. 予算<br/>数と行数の上限"]
-  LR1[("lint の規則の台帳<br/>本物の不具合を止めた規則だけ")] -.-> L1
-  LR2[("性質の台帳")] -.-> L3
+  D["Diff"] --> SEL["Select checks<br/>from the diff"]
+  SEL --> L1["1. lint<br/>own rules, golangci-lint<br/>declaration scope"]
+  L1 --> L2["2. layer check<br/>import direction"]
+  L2 --> L3["3. tests and property tests"]
+  L3 --> L4["4. mutation<br/>breaking protected code fails tests"]
+  L4 --> L5["5. spec (TLA+)<br/>model check"]
+  L5 --> L6["6. budget<br/>limits on counts and lines"]
+  LR1[("lint rule ledger<br/>only rules that stopped real bugs")] -.-> L1
+  LR2[("property ledger")] -.-> L3
   LR2 -.-> L4
-  G["守るファイル<br/>エージェントは黙って弱められない<br/>変えたら人のマージ"] -.-> LR1
+  G["Protected files<br/>agents cannot quietly weaken them<br/>changes need a human merge"] -.-> LR1
   G -.-> LR2
 ```
 
-| 守り | 中身 | 詳しく |
+| Guard | What it does | Details |
 |---|---|---|
-| lint | 自前の規則（`tools/gorules`）・golangci-lint・宣言をファイルに閉じる declscope。darwin・linux・windows の3つで回す | [CONTRIBUTING.md の「Go の lint」](CONTRIBUTING.md#go-の-lint) |
-| lint の規則の台帳 | 規則ごとに、元の不具合のコミットと直したコミットを書き、そこで鳴ることを試験が確かめる | [「lint の規則の台帳」](CONTRIBUTING.md#lint-の規則の台帳) |
-| 性質の台帳と変異 | 直したバグを、種を固定した乱択のテストで止める。守るコードを壊してもテストが落ちなければ不合格 | [「性質の台帳」](CONTRIBUTING.md#性質の台帳) |
-| 仕様（TLA+） | ランナーの状態の移りを、決めた大きさの全部の状態で確かめる | [「仕様（TLA+）」](CONTRIBUTING.md#仕様tla) |
-| 予算 | ステップ・通過判定・記録の行の種類の数と、コードの行数の上限。上げるのは人だけ | `go run ./cmd/loopctl dev budget` |
-| 検査の選び方 | 差分から回す検査を選ぶ表（`tools/check-plan.json`） | [「検査の選び方」](CONTRIBUTING.md#検査の選び方) |
+| lint | Own rules (`tools/gorules`), golangci-lint, and declscope, which keeps declarations private to their file. Runs on all 3 platforms: darwin, linux, and windows | [CONTRIBUTING.md, "Go lint"](CONTRIBUTING.md#go-の-lint) |
+| lint rule ledger | For each rule, records the commit with the original bug and the commit that fixed it, and a test verifies the rule fires there | ["lint rule ledger"](CONTRIBUTING.md#lint-の規則の台帳) |
+| property ledger and mutation | Each fixed bug is covered by a randomized test with a fixed seed, which fails if the bug comes back. A change is rejected if every test still passes after the protected code is deliberately broken | ["property ledger"](CONTRIBUTING.md#性質の台帳) |
+| spec (TLA+) | Verifies the runner's state transitions over every state of a chosen size | ["spec (TLA+)"](CONTRIBUTING.md#仕様tla) |
+| budget | Limits on the number of steps, gates, and record line types, and on lines of code. Only a person may raise them | `go run ./cmd/loopctl dev budget` |
+| check selection | A table that selects checks from the diff (`tools/check-plan.json`) | ["how checks are selected"](CONTRIBUTING.md#検査の選び方) |
 
-ループが対象のリポジトリで直す重大な指摘も同じ考えで、直しを戻すと落ちる試験か lint の規則（直しのガード）を付けさせ、エンジンが直す前と後の両方で回して確かめます。
+The loop treats serious findings it fixes in your repository the same way. It has the agent add a test or lint rule (a fix guard) that fails if the fix is reverted, and the engine verifies the guard by running it both before and after the fix.
 
-## ライセンス
+## License
 
-MIT（[`LICENSE`](LICENSE)）
+MIT ([`LICENSE`](LICENSE))
