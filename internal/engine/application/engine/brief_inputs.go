@@ -4,6 +4,7 @@ package engine
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -19,7 +20,7 @@ func (b Briefs) documents(id domain.StepID, in wrap.BriefInputs) string {
 	case domain.StepIntake:
 		return "- 人の要求の受け箱: " + orText(b.requests) + retroRequests(in.Entries, o.Round-1) + pulls(in.Entries)
 	case domain.StepDesign:
-		return adoptedRequest(in.Entries, o.Round, o.Theme)
+		return adoptedRequest(in.Entries, o.Round, o.Theme) + b.originals(in.Entries, o.Round, o.Theme)
 	case domain.StepRetro:
 		return FiguresTable(in.Entries, o.Round, nil)
 	}
@@ -84,6 +85,17 @@ func adoptedRequest(entries []domain.Entry, round int, theme string) string {
 		return "- 採った要求: 記録に無い"
 	}
 	return strings.Join(lines, "\n")
+}
+
+// WHY: 「なぜ」は字数の上限で縮むので、人が書いた条件や範囲は元のファイルにしか残らない
+func (b Briefs) originals(entries []domain.Entry, round int, theme string) string {
+	out := ""
+	for _, q := range Adopted(entries, round, theme) {
+		if progress.NewAdopted(q.Theme, q.Source).Human() {
+			out += "\n- 元の文（無ければ、上の「なぜ」だけで進める）: " + filepath.Join(b.requests, q.ID+".md")
+		}
+	}
+	return out
 }
 
 func designSummary(entries []domain.Entry, lane string) string {
