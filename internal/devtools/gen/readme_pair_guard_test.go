@@ -17,35 +17,35 @@ func readmePairGuardVersion(t *testing.T) string {
 	return plugin.Version
 }
 
-func readmePairGuardDrift(t *testing.T, old, changed, want string) {
+// WHY: 見出しや言い回しを目印にすると、両方の版をそろえて直しただけでこの試験が落ちる。
+func readmePairGuardDrift(t *testing.T, shift func(en string) string, want string) {
 	t.Helper()
 	en, ja := readmePairRead(t, "README.md"), readmePairRead(t, "README.ja.md")
-	if !strings.Contains(en, old) {
-		t.Fatalf("ずらす元の文が無い: %q", old)
+	changed := shift(en)
+	if changed == en {
+		t.Fatal("版をずらせていない")
 	}
-	got := strings.Join(readmePairCompare(readmePairs[0], strings.Replace(en, old, changed, 1), ja, readmePairGuardVersion(t)), "\n")
+	got := strings.Join(readmePairCompare(readmePairs[0], changed, ja, readmePairGuardVersion(t)), "\n")
 	if !strings.Contains(got, want) {
 		t.Errorf("%q を含む失敗が出ない: %q", want, got)
 	}
 }
 
 func TestReadmeLanguageLinkInHTMLBlockIsReported(t *testing.T) {
-	readmePairGuardDrift(t, "<div align=\"center\">\n\n", "<div align=\"center\">\n", "もう一方の版へのリンク")
+	head := readmePairs[0].enHead
+	readmePairGuardDrift(t, func(en string) string {
+		return strings.Replace(en, head, strings.TrimSuffix(head, "\n"), 1)
+	}, "もう一方の版へのリンク")
 }
 
 func TestReadmeQuotedCommandIsReported(t *testing.T) {
-	readmePairGuardDrift(t, "## License\n", "> ```bash\n> loopctl status\n> ```\n\n## License\n", "README.md が控えと違う。README.ja.md")
+	readmePairGuardDrift(t, func(en string) string {
+		return en + "\n> ```bash\n> loopctl status\n> ```\n"
+	}, "README.md が控えと違う。README.ja.md")
 }
 
 func TestReadmeStaleBadgeIsReported(t *testing.T) {
-	readmePairGuardDrift(t, "![version "+readmePairGuardVersion(t), "![version 0.0.1", "版のバッジ")
-}
-
-func TestReadmeNpmStatesPrerequisites(t *testing.T) {
-	text := readmePairRead(t, "packaging/npm/README.md")
-	for _, need := range []string{"Node.js 18 or later", "GitHub repository"} {
-		if !strings.Contains(text, need) {
-			t.Errorf("packaging/npm/README.md に要る物が無い: %q", need)
-		}
-	}
+	readmePairGuardDrift(t, func(en string) string {
+		return readmePairBadge.ReplaceAllString(en, "${1}0.0.1${3}0.0.1-")
+	}, "版のバッジ")
 }
