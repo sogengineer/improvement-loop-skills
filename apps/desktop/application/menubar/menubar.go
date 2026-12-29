@@ -8,6 +8,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/apps/desktop/application/wording"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardalert"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -37,29 +38,30 @@ type State struct {
 }
 
 // WHY: 1回目の読みの前に「対応待ちはありません」と出すと、読めていないのに無いと伝わる
-func Unread() State { return State{Entries: footer()} }
+func Unread(language message.Language) State { return State{Entries: footer(language)} }
 
-func Of(b boardview.Board) State {
+func Of(b boardview.Board, language message.Language) State {
 	count, turns := boardalert.Count(b), boardalert.Turns(b)
-	out := State{Entries: []Entry{{Label: wording.NoTurns}}}
+	out := State{Entries: []Entry{{Label: wording.NoTurns.In(language)}}}
 	if count > 0 {
 		out.Badge = strconv.Itoa(count)
-		out.Entries[0].Label = wording.Turns(count)
+		out.Entries[0].Label = wording.Turns(count).In(language)
 	}
 	for _, n := range turns[:min(len(turns), listed)] {
-		out.Entries = append(out.Entries, Entry{Label: wording.Subject(n), Action: ActionOpen, Hash: boardalert.Hash(n)})
+		out.Entries = append(out.Entries, Entry{Label: wording.Subject(n, language), Action: ActionOpen, Hash: boardalert.Hash(n)})
 	}
 	if len(turns) > listed {
-		out.Entries = append(out.Entries, Entry{Label: wording.More(len(turns) - listed), Action: ActionShow})
+		out.Entries = append(out.Entries, Entry{Label: wording.More(len(turns) - listed).In(language), Action: ActionShow})
 	}
 	if ready := len(boardalert.Ready(b)); ready > 0 {
-		out.Entries = append(out.Entries, Entry{Action: ActionSeparator}, Entry{Label: wording.Ready(ready), Action: ActionOpen, Hash: doneHash})
+		label := wording.Ready(ready).In(language)
+		out.Entries = append(out.Entries, Entry{Action: ActionSeparator}, Entry{Label: label, Action: ActionOpen, Hash: doneHash})
 	}
 	out.Entries = append(out.Entries, Entry{Action: ActionSeparator})
-	out.Entries = append(out.Entries, footer()...)
+	out.Entries = append(out.Entries, footer(language)...)
 	return out
 }
 
-func footer() []Entry {
-	return []Entry{{Label: wording.OpenBoard, Action: ActionShow}, {Label: wording.QuitShort, Action: ActionQuit}}
+func footer(language message.Language) []Entry {
+	return []Entry{{Label: wording.OpenBoard.In(language), Action: ActionShow}, {Label: wording.QuitShort.In(language), Action: ActionQuit}}
 }
