@@ -63,20 +63,25 @@ func TestTheReviewFixReadsTheEarlierFindingsOfTheSameThemeAfterTheLastOnes(t *te
 	found := func(severity, at, text string) result.Finding {
 		return result.Finding{ID: "f1", Severity: severity, Location: at, Text: text, Evidence: text + "の証拠"}
 	}
-	entries := []domain.Entry{returnedReview(t, 1, movedThemeLane, domain.GateBack, found("high", "a.go:1", "最初の穴"), found("low", "a.go:2", "書き方"))}
-	first := returnedFix(entries)
-	if !strings.HasPrefix(first, reviewFixTask) || !strings.Contains(first, "最初の穴の証拠") || strings.Contains(first, "回前") {
-		t.Errorf("1回目の直しの仕事: %q", first)
-	}
-	entries = append(entries,
+	entries := []domain.Entry{
+		returnedReview(t, 1, movedThemeLane, domain.GateBack, found("high", "a.go:1", "最初の穴"), found("low", "a.go:2", "書き方")),
 		returnedReview(t, 2, movedThemeLane, domain.GatePass, found("low", "a.go:3", "軽い物")),
 		returnedReview(t, 3, movedThemeLane, domain.GateBack, found("medium", "b.go:1", "次の穴")),
 		returnedReview(t, 4, "r1/u", domain.GateBack, found("high", "c.go:1", "よその穴")),
-		returnedReview(t, 5, movedThemeLane, domain.GateBack, found("high", "b.go:2", "今回の穴")))
-	got := returnedFix(entries)
-	now, past, _ := strings.Cut(got, returnedPastHead)
-	if !strings.HasPrefix(now, reviewFixTask) || !strings.Contains(now, "今回の穴の証拠") || !strings.Contains(now, "今回の穴だけを塞がない") || past != "- 1回前 b.go:1: 次の穴\n- 3回前 a.go:1: 最初の穴" {
+		returnedReview(t, 5, movedThemeLane, domain.GateBack, found("high", "b.go:2", "今回の穴")),
+	}
+	first := returnedFix(entries[:1])
+	if !strings.HasPrefix(first, reviewFixTask) || !strings.Contains(first, "最初の穴の証拠") || strings.Contains(first, "回前") || strings.Contains(first, "塞がない") {
+		t.Errorf("1回目の直しの仕事: %q", first)
+	}
+	now, past, _ := strings.Cut(returnedFix(entries), returnedPastHead)
+	if !strings.HasPrefix(now, reviewFixTask) || past != "- 1回前 b.go:1: 次の穴\n- 3回前 a.go:1: 最初の穴" {
 		t.Errorf("今回の分 %q\n前の回までの分 %q", now, past)
+	}
+	for _, want := range []string{"今回の穴の証拠", "今回の穴だけを塞がない", "もっと単純な物に替えて", "設計と違う作りにしてよい", "DB の形は変えず、依存も足さない", "questions で人に問う", "replies に書くのは、上にある今回の指摘だけ"} {
+		if !strings.Contains(now, want) {
+			t.Errorf("同じ作りへの指摘が続いたときの求めに %q が無い: %q", want, now)
+		}
 	}
 }
 
