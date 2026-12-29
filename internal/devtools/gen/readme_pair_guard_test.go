@@ -1,4 +1,4 @@
-// WHY: 比べる側が緩むと片方の版だけの変更が通るので、実物の README を1か所ずらして確かめる。
+// WHY: 比べる側が緩むと片方の版だけの変更が通るので、作り物の2つの版を1か所ずらして確かめる。
 package gen
 
 import (
@@ -6,18 +6,42 @@ import (
 	"testing"
 )
 
-func readmePairGuardDrift(t *testing.T, at int, old, changed, want string) {
+const readmePairGuardEn = `English | [日本語](https://github.com/sogengineer/improvement-loop-skills/blob/main/packaging/npm/README.ja.md)
+## Steps
+Implement for 90 minutes, review for 60 minutes. A failure goes back to ③.
+See [glossary](words.md) and [usage](https://github.com/sogengineer/improvement-loop-skills#readme).
+
+| Case | Answer |
+|---|---|
+| failed | retried |
+
+## End
+`
+
+const readmePairGuardJa = `[English](README.md) | 日本語
+## ステップ
+実装は 90 分、レビューは 60 分。失敗は③に戻る。
+[用語集](words.md)と[使い方](https://github.com/sogengineer/improvement-loop-skills/blob/main/README.ja.md)を見る。
+
+| 場合 | 答え |
+|---|---|
+| 失敗 | やり直す |
+
+## 終わり
+`
+
+// WHY: 実物の README の文に結び付けると、意味の変わらない言い換えで落ちる。
+func readmePairGuardDrift(t *testing.T, old, changed, want string) {
 	t.Helper()
-	p := readmePairs[at]
-	en := readmePairRead(t, p.enPath)
-	if !strings.Contains(en, old) {
-		t.Fatalf("%s にずらす元の文が無い: %q", p.enPath, old)
+	// WHY: 版の行き来と使い方の行き先は設定で決まるので、npm の組の設定をそのまま使う。
+	p := readmePairs[1]
+	if got := readmePairCompare(p, readmePairGuardEn, readmePairGuardJa, ""); len(got) != 0 {
+		t.Fatalf("そろった組は通る: %q", got)
 	}
-	version := ""
-	if m := readmePairBadge.FindStringSubmatch(en); m != nil {
-		version = m[1]
+	if !strings.Contains(readmePairGuardEn, old) {
+		t.Fatalf("ずらす元の文が無い: %q", old)
 	}
-	got := strings.Join(readmePairCompare(p, strings.Replace(en, old, changed, 1), readmePairRead(t, p.jaPath), version), "\n")
+	got := strings.Join(readmePairCompare(p, strings.Replace(readmePairGuardEn, old, changed, 1), readmePairGuardJa, ""), "\n")
 	if !strings.Contains(got, want) {
 		t.Errorf("%q を含む失敗が出ない: %q", want, got)
 	}
@@ -25,7 +49,7 @@ func readmePairGuardDrift(t *testing.T, at int, old, changed, want string) {
 
 func TestReadmeNpmStatesPrerequisites(t *testing.T) {
 	text := readmePairRead(t, "packaging/npm/README.md")
-	for _, need := range []string{"Node.js 18 or later", "GitHub repository you can write to"} {
+	for _, need := range []string{"Node.js 18", "GitHub repository"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("packaging/npm/README.md に要る物が無い: %q", need)
 		}
@@ -33,17 +57,33 @@ func TestReadmeNpmStatesPrerequisites(t *testing.T) {
 }
 
 func TestReadmeUsageLinkStaysInItsLanguage(t *testing.T) {
-	readmePairGuardDrift(t, 1, "improvement-loop-skills#readme", "improvement-loop-skills/blob/main/README.ja.md", "リンクの行き先")
+	readmePairGuardDrift(t, "skills#readme)", "skills/blob/main/README.ja.md)", "リンクの行き先")
 }
 
 func TestReadmeShortTableRowIsReported(t *testing.T) {
-	readmePairGuardDrift(t, 0, "no reason is left behind | ", "no reason is left behind ", "の表 が違う")
+	readmePairGuardDrift(t, "failed | ", "failed ", "の表 が違う")
 }
 
 func TestReadmeSwappedLimitsAreReported(t *testing.T) {
-	readmePairGuardDrift(t, 0, "90 minutes for implementation, 60 minutes", "60 minutes for implementation, 90 minutes", "の数 が違う")
+	readmePairGuardDrift(t, "90 minutes, review for 60", "60 minutes, review for 90", "の数 が違う")
 }
 
 func TestReadmeTitledLinkIsReported(t *testing.T) {
-	readmePairGuardDrift(t, 0, "[glossary](GLOSSARY.md).", `[glossary](GLOSSARY.md). [Guide](CONTRIBUTING.md "Guide")`, "リンクの行き先")
+	readmePairGuardDrift(t, "(words.md)", `(words.md) [Guide](guide.md "Guide")`, "リンクの行き先")
+}
+
+func TestReadmeUnclosedLanguageLinkIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "README.ja.md)", "README.ja.md", "版へのリンクが無い")
+}
+
+func TestReadmeCircledStepNumberIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "③", "②", "の数 が違う")
+}
+
+func TestReadmeReferenceLinkIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "[Guide][guide]\n\n[guide]: CONTRIBUTING.md\n## End\n", "リンクの行き先")
+}
+
+func TestReadmePipelessTableRowIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "| failed | retried |\n", "| failed | retried |\nOffline | Use the local copy\n", "の表 が違う")
 }

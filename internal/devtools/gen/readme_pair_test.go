@@ -14,7 +14,6 @@ import (
 )
 
 type readmePair struct {
-	//declscope:shared
 	enPath, jaPath string
 	toJa, toEn     string
 	jaOnly         []string
@@ -48,26 +47,68 @@ var readmePairs = []readmePair{
 		toJa: readmePairRepo + "/blob/main/packaging/npm/README.ja.md", toEn: "README.md",
 		enUse: readmePairRepo + "#readme", jaUse: readmePairRepo + "/blob/main/README.ja.md",
 		// WHY: 日本語の版は main の文のまま残すので、英語の版だけの条件は比べる前に外す。
-		enOnly: "Node.js 18 or later, a GitHub repository you can write to, ",
+		enOnly: "Node.js 18",
 	},
 }
+
+const readmePairTarget = `\(\s*<?([^)\s>]+)>?(\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)`
 
 var (
 	readmePairHeading = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	readmePairCode    = regexp.MustCompile("`[^`]+`")
-	readmePairMDLink  = regexp.MustCompile(`\]\(\s*<?([^)\s>]+)>?`)
+	// WHY: 閉じ括弧まで無いものは画面でリンクにならないので、行き先に数えない。
+	readmePairMDLink  = regexp.MustCompile(`\]` + readmePairTarget)
+	readmePairBracket = regexp.MustCompile(`\[([^\[\]]*)\](?:` + readmePairTarget + `)?`)
+	readmePairRefDef  = regexp.MustCompile(`^ {0,3}\[([^\[\]]+)\]:\s*<?([^\s>]+)>?.*$`)
+	readmePairRefUse  = regexp.MustCompile("`[^`]+`|\\[([^\\[\\]]*)\\](\\[[^\\[\\]]*\\]|\\(|)")
+	readmePairRule    = regexp.MustCompile(`^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$`)
+	readmePairBlock   = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+[.)]\s|[>#<])`)
 	readmePairAttr    = regexp.MustCompile(`(?:src|srcset|href)="([^"]*)"`)
 	readmePairBare    = regexp.MustCompile(`https?://[^\s)<>"]+`)
 	readmePairAlt     = regexp.MustCompile(`<[^>]*?\salt="([^"]*)"[^>]*>`)
 	readmePairTag     = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
-	readmePairNumber  = regexp.MustCompile(`\d+`)
-	//declscope:shared
+	readmePairNumber  = regexp.MustCompile(`\d+|[①-⑳]`)
 	readmePairBadge   = regexp.MustCompile(`img\.shields\.io/badge/[^-/]+-(\d+\.\d+\.\d+)-`)
 	readmePairItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+\.)\s`)
 	readmePairVaries  = regexp.MustCompile(`<[^<>]*>|"[^"]*"|'[^']*'`)
 	readmePairLabels  = regexp.MustCompile(`"[^"]*"|\|[^|]*\|`)
 	readmePairAllowed = strings.NewReplacer("日本語", "", "進捗", "", "あなたの対応待ち", "", "追加で指定する", "", "マージと完了", "")
 )
+
+// WHY: 参照形式は定義が別の節にあるので、行き先を使う所へ先に移さないと節ごとに比べられない。
+func readmePairInline(text string) string {
+	lines := strings.Split(text, "\n")
+	defs, fenced := map[string]string{}, false
+	label := func(v string) string { return strings.ToLower(strings.Join(strings.Fields(v), " ")) }
+	for i, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fenced = !fenced
+		} else if m := readmePairRefDef.FindStringSubmatch(line); m != nil && !fenced {
+			defs[label(m[1])], lines[i] = m[2], ""
+		}
+	}
+	for i, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fenced = !fenced
+		} else if !fenced {
+			lines[i] = readmePairRefUse.ReplaceAllStringFunc(line, func(found string) string {
+				m := readmePairRefUse.FindStringSubmatch(found)
+				if strings.HasPrefix(found, "`") || m[2] == "(" {
+					return found
+				}
+				ref := strings.Trim(m[2], "[]")
+				if ref == "" {
+					ref = m[1]
+				}
+				if to, ok := defs[label(ref)]; ok {
+					return "[" + m[1] + "](" + to + ")"
+				}
+				return found
+			})
+		}
+	}
+	return strings.Join(lines, "\n")
+}
 
 func readmePairSections(text string) []readmePairSection {
 	out := []readmePairSection{{title: "冒頭"}}
@@ -79,7 +120,8 @@ func readmePairSections(text string) []readmePairSection {
 		case isMark && open == nil:
 			open = &readmePairFence{lang: mark}
 		case isMark:
-			cur.fences, open = append(cur.fences, *open), nil
+			// WHY: 抜いた囲みの後の行が前の表の行に数えられないように、空行を残す。
+			cur.fences, cur.prose, open = append(cur.fences, *open), append(cur.prose, ""), nil
 		case open != nil:
 			open.lines = append(open.lines, line)
 		case readmePairHeading.MatchString(line):
@@ -109,17 +151,27 @@ func readmePairFences(s readmePairSection) []string {
 	return out
 }
 
+// WHY: 表の行は行頭の縦線が無くても続くので、区切りの行から空行か次の塊までを数える。
 func readmePairTables(s readmePairSection) []string {
 	var out []string
 	var cols []int
+	prev := ""
+	cells := func(row string) int {
+		row = strings.ReplaceAll(row, `\|`, "")
+		return strings.Count(strings.TrimSuffix(strings.TrimPrefix(row, "|"), "|"), "|") + 1
+	}
 	for _, line := range append(slices.Clone(s.prose), "") {
 		row := strings.TrimSpace(line)
-		if strings.HasPrefix(row, "|") {
-			cols = append(cols, strings.Count(row, "|")-strings.Count(row, `\|`)-1)
-		} else if len(cols) > 0 {
+		switch {
+		case cols != nil && (strings.HasPrefix(row, "|") || row != "" && !readmePairBlock.MatchString(line)):
+			cols = append(cols, cells(row))
+		case cols != nil:
 			out = append(out, fmt.Sprintf("%d行 列数%v", len(cols), cols))
 			cols = nil
+		case prev != "" && strings.Contains(row, "|") && readmePairRule.MatchString(row):
+			cols = []int{cells(prev), cells(row)}
 		}
+		prev = row
 	}
 	return out
 }
@@ -144,16 +196,26 @@ func readmePairCodes(s readmePairSection) []string {
 	return out
 }
 
-func readmePairDestinations(text string) []string {
-	text = readmePairCode.ReplaceAllString(text, "")
-	var out []string
-	for _, re := range []*regexp.Regexp{readmePairMDLink, readmePairAttr} {
-		for _, m := range re.FindAllStringSubmatch(text, -1) {
-			out = append(out, m[1])
+// WHY: 入れ子のリンクを取りこぼさないように、内側の角括弧から順にほどく。
+func readmePairLinked(text string) (found []string, rest string) {
+	rest = readmePairCode.ReplaceAllString(text, "")
+	for readmePairBracket.MatchString(rest) {
+		for _, m := range readmePairBracket.FindAllStringSubmatch(rest, -1) {
+			if m[2] != "" {
+				found = append(found, m[2])
+			}
 		}
-		text = re.ReplaceAllString(text, "")
+		rest = readmePairBracket.ReplaceAllString(rest, "$1")
 	}
-	return append(out, readmePairBare.FindAllString(text, -1)...)
+	for _, m := range readmePairAttr.FindAllStringSubmatch(rest, -1) {
+		found = append(found, m[1])
+	}
+	return found, readmePairAttr.ReplaceAllString(rest, "")
+}
+
+func readmePairDestinations(text string) []string {
+	found, rest := readmePairLinked(text)
+	return append(found, readmePairBare.FindAllString(rest, -1)...)
 }
 
 func readmePairLinks(s readmePairSection, p readmePair, self, use string) []string {
@@ -230,7 +292,8 @@ func readmePairCompare(p readmePair, en, ja, version string) []string {
 		out = append(out, fmt.Sprintf("%s: 節「%s」の%s が違う: 英語 %q / 日本語 %q", file, section, what, a, b))
 	}
 	for _, v := range []struct{ path, text, to string }{{p.enPath, en, p.toJa}, {p.jaPath, ja, p.toEn}} {
-		if !slices.Contains(readmePairDestinations(v.text), v.to) {
+		// WHY: 裸の URL は閉じ忘れたリンクの残りも拾うので、版の行き来には数えない。
+		if linked, _ := readmePairLinked(readmePairInline(v.text)); !slices.Contains(linked, v.to) {
 			out = append(out, v.path+": もう一方の版へのリンクが無い: "+v.to)
 		}
 		if m := readmePairBadge.FindStringSubmatch(v.text); p.badge && (m == nil || m[1] != version) {
@@ -238,12 +301,13 @@ func readmePairCompare(p readmePair, en, ja, version string) []string {
 		}
 	}
 	for i, line := range strings.Split(en, "\n") {
-		line = readmePairBare.ReplaceAllString(readmePairAttr.ReplaceAllString(readmePairMDLink.ReplaceAllString(line, "]"), ""), "")
+		line = readmePairBare.ReplaceAllString(readmePairAttr.ReplaceAllString(readmePairMDLink.ReplaceAllString(line, "]$2"), ""), "")
 		if strings.IndexFunc(readmePairAllowed.Replace(line), func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) }) >= 0 {
 			out = append(out, fmt.Sprintf("%s:%d: 英語の版に日本語が残っている: %s", p.enPath, i+1, line))
 		}
 	}
-	a, b := readmePairSections(strings.Replace(en, p.enOnly, "", 1)), readmePairSections(ja)
+	a := readmePairSections(readmePairInline(strings.Replace(en, p.enOnly, "", 1)))
+	b := readmePairSections(readmePairInline(ja))
 	depth := func(x, y readmePairSection) bool { return x.level == y.level }
 	if !slices.EqualFunc(a, b, depth) {
 		at := 0
