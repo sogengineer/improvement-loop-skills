@@ -374,7 +374,8 @@ describe("次の周へ回す要求の取り消し", () => {
     await open(run);
     await run.user.click(within(dialog()).getByRole("button", { name: "取り消す" }));
     expect((await screen.findByRole("alert")).textContent).toBe("もう読まれたか、取り消してあります。");
-    const names = within(dialog())
+    const body = dialog().querySelector<HTMLElement>(".lb-confirm");
+    const names = within(body ?? dialog())
       .getAllByRole("button")
       .map(({ textContent }) => textContent);
     expect(names).toEqual(["閉じる"]);

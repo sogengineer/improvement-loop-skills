@@ -2,7 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { ReactNode } from "react";
 import { LANGUAGES, type Language, otherLanguage } from "@/domain/language";
-import { useCopy } from "@/interface/app/CopyContext";
+import { useCopy, useSpoken } from "@/interface/app/CopyContext";
 import { LANGUAGE_NAMES } from "@/interface/copy/ui-labels";
 
 type SwitchProps = { readonly language: Language; readonly onChoose: (language: Language) => void };
@@ -30,11 +30,15 @@ export function LanguageSwitch({ language, onChoose }: SwitchProps): ReactNode {
 }
 
 /** 狭い幅の上の1行に置く、もう一方の言語のボタン。同じ要素のまま字だけを替え、焦点を残す */
-export function OtherLanguage({ language, onChoose }: SwitchProps): ReactNode {
+export function OtherLanguage({
+  language,
+  onChoose,
+  className = "lb-nav-other",
+}: SwitchProps & { readonly className?: string }): ReactNode {
   const other = otherLanguage(language);
   return (
     <Button
-      className="lb-nav-other"
+      className={className}
       variant="ghost"
       size="lg"
       label={LANGUAGE_NAMES[other]}
@@ -44,4 +48,9 @@ export function OtherLanguage({ language, onChoose }: SwitchProps): ReactNode {
       }}
     />
   );
+}
+
+/** 開いた窓の中のボタン。後ろの切り替えは押せないので、幅を問わず出す */
+export function WindowLanguage(): ReactNode {
+  return <OtherLanguage {...useSpoken()} className="lb-window-other" />;
 }

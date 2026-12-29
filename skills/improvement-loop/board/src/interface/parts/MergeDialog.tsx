@@ -1,10 +1,10 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
 import type { ReactNode } from "react";
 import { type Changes, MERGE_KEY } from "@/domain/changes";
 import type { MergeAskRow } from "@/domain/views/merge.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
+import { BoardDialog } from "@/interface/parts/BoardDialog";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { Prose } from "@/interface/parts/Prose";
 import { StatusMark } from "@/interface/parts/StatusMark";
@@ -81,7 +81,7 @@ export function MergeDialog({
   const changing = changes[MERGE_KEY];
   const sending = changing?.kind === "sending";
   return (
-    <Dialog
+    <BoardDialog
       isOpen={rows !== null}
       onOpenChange={(open) => {
         if (!(open || sending)) {
@@ -94,6 +94,6 @@ export function MergeDialog({
       aria-label={rows === null ? "" : mergeAskTitle(rows)}
     >
       {rows !== null && <Ask rows={rows} changing={changing} onAsk={onAsk} onChange={onChange} />}
-    </Dialog>
+    </BoardDialog>
   );
 }

@@ -225,9 +225,13 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
     session.go({ scope, view: "steer", item });
   };
 
+  const chooseLanguage = (language: Language): void => {
+    session.chooseLanguage(dispatch, language);
+  };
+
   return (
     <BoardLocale language={state.language}>
-      <CopyProvider language={state.language}>
+      <CopyProvider language={state.language} onChoose={chooseLanguage}>
         <LoopScreen
           state={state}
           now={now}
@@ -243,9 +247,7 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
             onFold: (project, closed) => {
               dispatch({ type: "folded", project, closed });
             },
-            onLanguage: (language) => {
-              session.chooseLanguage(dispatch, language);
-            },
+            onLanguage: chooseLanguage,
           }}
           onUnfold={(column) => {
             dispatch({ type: "unfolded", column });

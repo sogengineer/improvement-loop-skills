@@ -21,7 +21,7 @@ import {
   fakeSteerSink,
   fakeTalkSink,
 } from "../support/fakes";
-import { choiceRadios, drawerIn, liveLoop, openUrl } from "../support/live-board";
+import { choiceRadios, drawerIn, liveLoop } from "../support/live-board";
 
 afterEach(() => {
   cleanup();
@@ -117,18 +117,33 @@ describe("画面の言語の切り替え", () => {
     expect(run.container.textContent).not.toContain("先に届いた日本語");
   });
 
-  it("書きかけの答えは、引き出しを閉じて切り替えても残る", async () => {
+  it("要求の詳細を開いたまま切り替えられ、開いた要求と書きかけの答えが残る", async () => {
     const run = liveLoop([board], theme.lane);
     await waitFor(() => expect(choiceRadios()).toHaveLength(2));
     await run.user.type(screen.getByRole("textbox", { name: /ひとこと/ }), "残す");
-    await run.user.click(screen.getByRole("button", { name: "閉じる" }));
-    await waitFor(() => expect(drawerIn(run.container)).toBeNull());
-    await run.user.click(english());
-    run.urlHash.change(openUrl(board, theme.lane));
-    await waitFor(() => expect(drawerIn(run.container)).not.toBeNull());
-    expect(within(drawerIn(run.container) ?? document.body).getByRole<HTMLTextAreaElement>("textbox").value).toBe(
-      "残す",
-    );
+    const drawer = drawerIn(run.container);
+    await run.user.click(within(drawer ?? document.body).getByRole("button", { name: "English" }));
+    await waitFor(() => expect(within(drawer ?? document.body).getByRole("button", { name: EN.close })).toBeDefined());
+    expect(drawerIn(run.container)).toBe(drawer);
+    expect(within(drawer ?? document.body).getByRole<HTMLTextAreaElement>("textbox").value).toBe("残す");
+  });
+
+  it("確認の窓を開いたまま切り替えられる", async () => {
+    const run = open(ok, fakeLanguage(), "done", { kind: "ok", pulls: pullsOf() });
+    await run.user.click(await screen.findByRole("button", { name: JA.approveModes }));
+    const dialog = await screen.findByRole("dialog", { name: JA.approveModes });
+    await run.user.click(within(dialog).getByRole("button", { name: "English" }));
+    await waitFor(() => expect(screen.getByRole("dialog", { name: EN.approveModes })).toBe(dialog));
+  });
+
+  it("確認の窓は、切り替えを持つ共通の部品だけで作る", () => {
+    const sources = import.meta.glob<string>("../../src/interface/**/*.tsx", {
+      eager: true,
+      query: "?raw",
+      import: "default",
+    });
+    const direct = Object.entries(sources).filter(([, code]) => code.includes("@astryxdesign/core/Dialog"));
+    expect(direct.map(([path]) => path)).toEqual(["../../src/interface/parts/BoardDialog.tsx"]);
   });
 
   it("保存が無ければブラウザの言語で開き、選んだ言語は開き直しても同じ", async () => {

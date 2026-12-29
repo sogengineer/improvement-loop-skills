@@ -29,12 +29,50 @@ var bilingualFixed = map[string][]string{
 
 	// WHY: 画面に出す文でなく、日本語のかっこの中の記号を探す型
 	"internal/board/domain/wording/clean.go": {`（[^（）()]*）|\([^（）()]*\)`},
+
+	// WHY: 画面に出す文でなく、git と gh の字を読む型と、gh へ送る見出しと問い合わせの字
+	"internal/board/application/boardview/conflict.go":     {`^Merge pull request #([0-9]+) from`},
+	"internal/board/infrastructure/pullwrite/pullwrite.go": {"Something went wrong", "is not mergeable", "Accept: application/vnd.github.diff"},
+	"internal/board/infrastructure/source/pulls.go": {
+		"number url state isDraft mergeable headRefOid baseRefName isMergeQueueEnabled changedFiles createdAt mergedAt closedAt",
+		"baseRef{target{oid ... on Commit{committedDate}}}",
+		"title body additions deletions",
+		"... on CheckRun{name status conclusion} ... on StatusContext{context state}}}}}}}",
+		"}} fragment f on PullRequest{",
+	},
 }
 
 var (
 	bilingualJapanese    = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}、。「」（）・]`)
 	bilingualPlaceholder = regexp.MustCompile(`%(?:\[([1-9]\d*)\])?([a-zA-Z])`)
+	bilingualWord        = regexp.MustCompile(`[A-Za-z]{2}`)
+	bilingualProse       = regexp.MustCompile(`(?:^|[\s(])[A-Za-z][a-z'’]+[,:]?\s+(?:%\S+\s+)?[A-Za-z]{2}|[a-z]{2}: $`)
+	bilingualSinks       = []string{"errors.New", "fmt.Errorf", "fmt.Print", "fmt.Printf", "fmt.Println",
+		"fmt.Fprint", "fmt.Fprintf", "fmt.Fprintln", "http.Error"}
 )
+
+// WHY: 英語だけの文は日本語の字の検査に当たらないので、Board では書く口の字と文の形の英語も落とす
+const bilingualEnglishPlace = "internal/board/"
+
+func bilingualEnglish(text string) bool {
+	return bilingualWord.MatchString(bilingualPlaceholder.ReplaceAllString(text, ""))
+}
+
+func bilingualSinkProblem(call *ast.CallExpr) (string, bool) {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return "", false
+	}
+	if id, ok := sel.X.(*ast.Ident); !ok || !slices.Contains(bilingualSinks, id.Name+"."+sel.Sel.Name) {
+		return "", false
+	}
+	for _, arg := range call.Args {
+		if text, ok := bilingualText(arg); ok && bilingualEnglish(text) && !bilingualProse.MatchString(text) && !bilingualJapanese.MatchString(text) {
+			return text, true
+		}
+	}
+	return "", false
+}
 
 func bilingualText(e ast.Expr) (string, bool) {
 	switch x := e.(type) {
@@ -111,6 +149,7 @@ func bilingualProblems(s checkedFile) []Violation {
 	speaksBoth := slices.ContainsFunc(bilingualPlaces, func(place string) bool {
 		return s.rel == place || strings.HasPrefix(s.dir+"/", place)
 	})
+	checksEnglish := strings.HasPrefix(s.dir+"/", bilingualEnglishPlace)
 	inPair := map[ast.Node]bool{}
 	var out []Violation
 	ast.Inspect(s.file, func(n ast.Node) bool {
@@ -118,7 +157,14 @@ func bilingualProblems(s checkedFile) []Violation {
 			return false
 		}
 		switch x := n.(type) {
+		case *ast.ImportSpec:
+			return false
+		case *ast.Field:
+			return false
 		case *ast.CallExpr:
+			if text, found := bilingualSinkProblem(x); checksEnglish && found {
+				out = append(out, s.at(x.Pos(), "英語だけの文 %q がある。message.New か message.Errorf で、日本語と英語の組にする", text))
+			}
 			sel, ok := x.Fun.(*ast.SelectorExpr)
 			if !ok || (sel.Sel.Name != "New" && sel.Sel.Name != "Errorf") {
 				return true
@@ -134,9 +180,19 @@ func bilingualProblems(s checkedFile) []Violation {
 			}
 		case *ast.BasicLit:
 			text, ok := bilingualText(x)
-			if speaksBoth && ok && bilingualJapanese.MatchString(text) && !slices.Contains(bilingualFixed[s.rel], strings.TrimSpace(text)) {
-				out = append(out, s.at(x.Pos(), "日本語だけの文 %q がある。message.New か message.Errorf で、日本語と英語の組にする", text))
+			if !ok || slices.Contains(bilingualFixed[s.rel], strings.TrimSpace(text)) {
+				return true
 			}
+			only := ""
+			switch {
+			case speaksBoth && bilingualJapanese.MatchString(text):
+				only = "日本語"
+			case checksEnglish && bilingualProse.MatchString(text):
+				only = "英語"
+			default:
+				return true
+			}
+			out = append(out, s.at(x.Pos(), "%sだけの文 %q がある。message.New か message.Errorf で、日本語と英語の組にする", only, text))
 		}
 		return true
 	})
@@ -203,6 +259,25 @@ func TestBrokenPairsAndJapaneseOnlySentencesAreFound(t *testing.T) {
 	}
 }
 
+func TestEnglishOnlySentencesOnTheBoardAreFound(t *testing.T) {
+	for _, c := range []struct{ code, want string }{
+		{`message.New("要求", "Cannot read the board")`, ""},
+		{`message.Errorf("読めない: %w", "Cannot read: %w", err)`, ""},
+		{`fmt.Errorf("%w: %s", err, name)`, ""},
+		{`errors.New(last)`, ""},
+		{`"application/json"`, ""},
+		{`errors.New("Cannot read the board")`, "英語だけの文"},
+		{`errors.New("Unreadable")`, "英語だけの文"},
+		{`fmt.Fprintln(w, "Unreadable")`, "英語だけの文"},
+		{`w.Say("failed: "+a)`, "英語だけの文"},
+	} {
+		found := bilingualFound(t, "internal/board/x.go", c.code)
+		if (len(found) == 0) != (c.want == "") || (len(found) > 0 && !strings.Contains(found[0].Message, c.want)) {
+			t.Errorf("%s: %v（期待 %q）", c.code, found, c.want)
+		}
+	}
+}
+
 func bilingualFound(t *testing.T, rel, code string) []Violation {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -220,7 +295,7 @@ func TestTheWordsLeftInJapaneseAreAllowedOnlyWhereTheyAreNeeded(t *testing.T) {
 			if found := bilingualFound(t, rel, code); len(found) != 0 {
 				t.Errorf("%s で要る語を断る: %v", rel, found)
 			}
-			if found := bilingualFound(t, "internal/distribution/x.go", code); len(found) != 1 {
+			if found := bilingualFound(t, "internal/board/x.go", code); len(found) != 1 {
 				t.Errorf("ほかのファイルの %s を通す: %v", code, found)
 			}
 		}

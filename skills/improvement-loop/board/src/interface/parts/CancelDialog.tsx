@@ -1,9 +1,9 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
 import type { ReactNode } from "react";
 import { type Addition, additionKey, type QueuedRequest, type SteeringState } from "@/domain/steering";
 import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
+import { BoardDialog } from "@/interface/parts/BoardDialog";
 import { Prose } from "@/interface/parts/Prose";
 import { StatusMark } from "@/interface/parts/StatusMark";
 import { keepFocus } from "@/interface/parts/ThemeDrawer";
@@ -70,7 +70,7 @@ export function CancelDialog({
   const adding = addition === null ? undefined : adds[additionKey(addition)];
   const sending = adding?.kind === "sending";
   return (
-    <Dialog
+    <BoardDialog
       isOpen={queued !== null}
       onOpenChange={(open) => {
         if (!(open || sending)) {
@@ -92,6 +92,6 @@ export function CancelDialog({
           }}
         />
       )}
-    </Dialog>
+    </BoardDialog>
   );
 }

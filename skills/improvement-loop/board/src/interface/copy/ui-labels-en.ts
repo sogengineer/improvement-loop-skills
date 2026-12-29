@@ -802,7 +802,10 @@ const mergeAskTitle: Copy["mergeAskTitle"] = (rows) => {
   if (rows.length !== 1 || first === undefined) {
     return `Merge ${String(rows.length)} requests together?`;
   }
-  return first.prs.length === 0 ? "Merge this request?" : `Merge PR ${prsText(first.prs)}?`;
+  if (first.prs.length === 0) {
+    return "Merge this request?";
+  }
+  return `Merge ${first.prs.length === 1 ? "PR" : "PRs"} ${prsText(first.prs)}?`;
 };
 
 const mergeAskBody: Copy["mergeAskBody"] = (rows) => {

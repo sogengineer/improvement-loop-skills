@@ -1,11 +1,11 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
 import { Icon } from "@astryxdesign/core/Icon";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { ReactNode } from "react";
 import type { ApproveProject } from "@/domain/views/approve-modes.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { CLOSE_ICON, FAILED_ICON } from "@/interface/copy/ui-icons";
+import { BoardDialog } from "@/interface/parts/BoardDialog";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
@@ -70,7 +70,7 @@ export function ApproveModes({
           onOpen(true);
         }}
       />
-      <Dialog isOpen={open} onOpenChange={onOpen} width={640} aria-label={UI.approveModes}>
+      <BoardDialog isOpen={open} onOpenChange={onOpen} width={640} aria-label={UI.approveModes}>
         <div className="lb-confirm lb-modes">
           <div className="lb-modes-head">
             <div>
@@ -100,7 +100,7 @@ export function ApproveModes({
           ))}
           <p className="lb-sup">{UI.approveModesFoot}</p>
         </div>
-      </Dialog>
+      </BoardDialog>
     </>
   );
 }

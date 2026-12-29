@@ -41,13 +41,18 @@ var errArgument = message.Errorf("gh に渡せない形の引数", "Arguments th
 type writer struct {
 	read    *source.GitHub
 	log     io.Writer
+	said    message.Language
 	mu      sync.Mutex
 	patches map[string]keptPatch
 }
 
 // WHY: 読む口と同じ source.GitHub を渡す。分けると、聞き直した値が画面の控えに反映されない
-func New(read *source.GitHub, log io.Writer) pullflow.GitHub {
-	return &writer{read: read, log: log}
+func New(read *source.GitHub, log io.Writer, said ...message.Language) pullflow.GitHub {
+	g := &writer{read: read, log: log}
+	if len(said) > 0 {
+		g.said = said[0]
+	}
+	return g
 }
 
 func (g *writer) Fresh(repo string, number int) (boardview.Pull, bool) {
@@ -66,7 +71,12 @@ func validBase(base string) bool {
 }
 
 func (g *writer) say(err error) {
-	_, _ = fmt.Fprintln(g.log, err) // WHY: 書けないときは知らせる先が無い
+	var gh commandError
+	// WHY: 欄に埋めた文の組は外からたどれないので、組そのものを出さないと日本語のままになる
+	if errors.As(err, &gh) {
+		err = gh.error
+	}
+	_, _ = fmt.Fprintln(g.log, message.FromError(err).In(g.said)) // WHY: 書けないときは知らせる先が無い
 }
 
 // WHY: gh が断ったかは標準エラーの字にしか出ないので、誤りの文とは別の欄で持つ

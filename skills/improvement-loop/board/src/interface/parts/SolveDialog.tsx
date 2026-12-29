@@ -1,9 +1,9 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
 import type { ReactNode } from "react";
 import { type SolveView, showsSpots } from "@/domain/views/solve.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
+import { BoardDialog } from "@/interface/parts/BoardDialog";
 import { ConflictSpots } from "@/interface/parts/ConflictSpots";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
@@ -104,7 +104,7 @@ export function SolveDialog({ view, onClose, onTrust }: SolveMoves & { readonly 
   const { solveTitle } = useCopy();
   const sending = view?.sending === true;
   return (
-    <Dialog
+    <BoardDialog
       isOpen={view !== null}
       onOpenChange={(open) => {
         if (!(open || sending)) {
@@ -117,6 +117,6 @@ export function SolveDialog({ view, onClose, onTrust }: SolveMoves & { readonly 
       aria-label={view === null ? "" : solveTitle(view)}
     >
       {view !== null && <Ask view={view} onClose={onClose} onTrust={onTrust} />}
-    </Dialog>
+    </BoardDialog>
   );
 }

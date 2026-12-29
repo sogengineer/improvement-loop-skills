@@ -46,6 +46,22 @@ describe("まとめてマージの英語の字", () => {
     expect(note).not.toContain("none are merged");
   });
 
+  it("要求1件の確認の見出しは、PR が1本なら単数、2本なら複数になる", () => {
+    const row = {
+      key: "k",
+      target: { item: { loop: "l", lane: "r1/t" }, pulls: [] },
+      title: themeOf(loopOf("scene2"), "asking").title,
+      unapproved: false,
+      unchecked: false,
+      intoMain: true,
+    };
+    const titles = [prs.slice(0, 1), prs].map((some) => en.mergeAskTitle([{ ...row, prs: some }]));
+    expect(titles).toEqual([
+      expect.stringMatching(/^Merge PR [^+]*\?$/),
+      expect.stringMatching(/^Merge PRs .*\+.*\?$/),
+    ]);
+  });
+
   it("要求の件数は、PR の本数でなく要求の数として読める", () => {
     const notes = [1, 2].flatMap((total) => [
       en.mergeNoteText({ kind: "confirming", id: 1, total }),

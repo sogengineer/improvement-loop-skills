@@ -13,6 +13,7 @@ import { Criteria } from "@/interface/parts/Criteria";
 import { DetailNotice } from "@/interface/parts/DetailNotice";
 import { EscalationPanel } from "@/interface/parts/EscalationPanel";
 import { HandoffPanel } from "@/interface/parts/HandoffPanel";
+import { WindowLanguage } from "@/interface/parts/LanguageSwitch";
 import { PrLink } from "@/interface/parts/PrLink";
 import { Prose } from "@/interface/parts/Prose";
 import { QuestionPanel } from "@/interface/parts/QuestionPanel";
@@ -314,6 +315,7 @@ function Contents(props: BodyProps): ReactNode {
           </h2>
         </div>
         <div className="lb-drawer-acts">
+          <WindowLanguage />
           {props.answering && view.steer !== null && (
             <Button className="lb-outline" size="lg" label={STEER.openTheme} href={view.steer} />
           )}

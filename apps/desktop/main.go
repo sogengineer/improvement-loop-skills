@@ -78,7 +78,7 @@ func run(args []string) int {
 		},
 	}
 	server.Flow = &pullflow.Flow{
-		GitHub: pullwrite.New(github, log), Record: boardrecord.New(), Theme: server.Held,
+		GitHub: pullwrite.New(github, log, language), Record: boardrecord.New(), Theme: server.Held,
 		Needed: source.ApproveNeeded, Now: clock.Now, Wait: clock.Wait,
 		Confirm: func(ctx context.Context, count int) bool {
 			if err := ownercheck.Ask(ctx, wording.ConfirmMerge(count).In(language)); err != nil {
