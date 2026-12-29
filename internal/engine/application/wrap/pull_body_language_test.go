@@ -105,6 +105,20 @@ func TestAnEnglishPullBodyAllowsTheWordMetButNotTheOtherVerdictWords(t *testing.
 	}
 }
 
+func TestAnEnglishPullBodyRefusesNoneAndVerdictWordsDressedInMarkdown(t *testing.T) {
+	const said = "There is nothing in particular. The change is small."
+	for _, nothing := range []string{"1. None.", "2) none", "_None_", "**None**.", "- _None._", "> `None`", "- None.\n- None."} {
+		if got := englishProblems(strings.Replace(englishGood, said, nothing, 1)); !strings.Contains(got, "節 ## What to look at in review が空か") {
+			t.Errorf("%q だけの節: %q", nothing, got)
+		}
+	}
+	for _, word := range []string{"_unmet_", "__unverifiable__", "**Unmet**"} {
+		if got := englishProblems(strings.Replace(englishGood, said, "The result was "+word+".", 1)); !strings.Contains(got, "本文に") {
+			t.Errorf("%q を含む本文を受けた: %q", word, got)
+		}
+	}
+}
+
 func TestTheLanguageOfTheLoopChoosesThePullBodyCheck(t *testing.T) {
 	japanese := strings.Join(goodPullBody(t), "\n")
 	for language, body := range map[message.Language]string{message.English: englishGood, message.Japanese: japanese, "": japanese} {

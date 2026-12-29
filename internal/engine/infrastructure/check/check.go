@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"regexp"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
@@ -21,6 +22,8 @@ const (
 	failureHead = "失敗: "
 	fullRunHead = "- 判定: すべて回す（"
 )
+
+var failureExit = regexp.MustCompile(`（終了コード (\d+)）$`)
 
 type checks struct {
 	plan, run, env []string
@@ -77,7 +80,7 @@ func (c *checks) Run(ctx context.Context, cwd, check string) (bool, domain.Span,
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.run)
 	return c.timed(cmd, message.New("検査を回せない", "Cannot run the checks"), func(code int) error {
-		return message.Errorf("終了コード %d: %s", "exit code %d: %s", code, failedLine(out.String(), errOut.String()))
+		return message.Errorf("終了コード %d: %s", "exit code %d: %s", code, failedText(out.String(), errOut.String()))
 	})
 }
 
@@ -101,4 +104,18 @@ func failedLine(out, errOut string) string {
 		}
 	}
 	return Excerpt(out + "\n" + errOut)
+}
+
+// WHY: 失敗の行より後ろは checkplan の日本語の表なので、英語では行より前の道具の出力だけを抜き出す
+func failedText(out, errOut string) message.Text {
+	ja, en := failedLine(out, errOut), Excerpt(out+"\n"+errOut)
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(l), failureHead); ok {
+			name = failureExit.ReplaceAllString(name, " (exit code $1)")
+			en = name + "\n" + Excerpt(strings.Join(lines[:i], "\n")+"\n"+errOut)
+			break
+		}
+	}
+	return message.Rendered(ja, en)
 }

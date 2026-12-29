@@ -33,9 +33,10 @@ type bodyRules struct {
 	runeMax   int
 	judged    *regexp.Regexp
 	nothing   string
+	markdown  bool
 }
 
-var japaneseBody = bodyRules{pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし"}
+var japaneseBody = bodyRules{pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし", false}
 
 const englishRemaining = "## Findings left open"
 
@@ -45,8 +46,9 @@ var englishBody = bodyRules{
 		"## What to look at in review", "## How it was checked", englishRemaining},
 	remaining: englishRemaining,
 	runeMax:   englishBodyRuneMax,
-	judged:    regexp.MustCompile(`\b(unmet|unverifiable)\b`),
+	judged:    regexp.MustCompile(`(?i)\b(unmet|unverifiable)\b`),
 	nothing:   "None",
+	markdown:  true,
 }
 
 var (
@@ -56,6 +58,7 @@ var (
 	bodyURL    = regexp.MustCompile(`https?://[^\s)）]+`)
 	bodyDoc    = regexp.MustCompile("(?:[^\\s　（）()「」\\[\\]\"'`、。/*<>]+/)*docs/[^\\s　（）()「」\\[\\]\"'`、。*<>]+?\\.md")
 	bodyBullet = regexp.MustCompile(`^([-*]|\d+\.) `)
+	bodyMarks  = regexp.MustCompile(`^(?:(?:[-*+>]|#+|\d+[.)])\s+)*`)
 )
 
 // WHY: PR は人が読むので記録の写しを出さない。直す所は1回の差し戻しで直せるように全部返す
@@ -119,7 +122,7 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 				bullets++
 			}
 		}
-		if only := strings.Trim(strings.Join(said, ""), "-* 。."); only == "" || strings.EqualFold(only, r.nothing) {
+		if r.saysNothing(said) {
 			problems = append(problems, "節 "+mark+" が空か「"+r.nothing+"」だけ。書くことが無ければ、無いことと理由を文で書く")
 		}
 		if mark == r.remaining && bullets < left {
@@ -127,6 +130,18 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 		}
 	}
 	return problems
+}
+
+// WHY: 行ごとに記号を外さないと、番号付きの箇条や強調で書いた None だけの節が通る
+func (r bodyRules) saysNothing(said []string) bool {
+	if r.markdown {
+		return !slices.ContainsFunc(said, func(line string) bool {
+			word := strings.Trim(bodyMarks.ReplaceAllString(line, ""), "-*_~` .")
+			return word != "" && !strings.EqualFold(word, r.nothing)
+		})
+	}
+	only := strings.Trim(strings.Join(said, ""), "-* 。.")
+	return only == "" || strings.EqualFold(only, r.nothing)
 }
 
 func (r bodyRules) bannedProblems(text string, ids []string) []string {
@@ -137,7 +152,12 @@ func (r bodyRules) bannedProblems(text string, ids []string) []string {
 			found = append(found, h)
 		}
 	}
-	found = append(found, r.judged.FindAllString(text, -1)...)
+	judged := text
+	if r.markdown {
+		// WHY: 下線は単語の一部と数えるので、下線で強調した判定の語が通る
+		judged = strings.ReplaceAll(text, "_", " ")
+	}
+	found = append(found, r.judged.FindAllString(judged, -1)...)
 	for _, id := range ids {
 		// WHY: 数字だけの id は本文のふつうの数と、見出しの字に含まれる id は必ず書く見出しと見分けられない
 		if strings.Trim(id, "0123456789") == "" || strings.Contains(strings.Join(r.sections, "\n"), id) {

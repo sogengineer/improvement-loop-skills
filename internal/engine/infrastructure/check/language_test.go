@@ -96,3 +96,9 @@ func TestCheckFailuresSpeakBothLanguages(t *testing.T) {
 	speaks(t, err, "直しが lint の場所の外で、直す前からあるファイルを変えていない（規則が直す前の中身で見つける物が無い）",
 		"The fix changes no existing file outside the lint paths (the rule has nothing to find in the content before the fix)")
 }
+
+func TestAFailedCheckOfTheTableIsExplainedInTheLanguageOfTheLoop(t *testing.T) {
+	run := script(t, `printf '=== GO1 ===\nboom\n\n失敗: GO1（終了コード 3）\n\n| 検査 | 結果 |\n'; exit 3`)
+	_, _, err := NewChecks(nil, []string{run}, nil, (&tickClock{}).Now, Commands{}).Run(context.Background(), t.TempDir(), "GO1")
+	speaks(t, err, "終了コード 3: GO1（終了コード 3）\n=== GO1 ===", "exit code 3: GO1 (exit code 3)\n=== GO1 ===\nboom")
+}

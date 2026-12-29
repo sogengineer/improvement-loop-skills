@@ -309,6 +309,10 @@ func (w *work) classify(err error) {
 		w.out.Reason, w.out.Denied = domain.PermissionDenied, denied.Operations
 	default:
 		w.out.Reason = domain.NoReply
+		// WHY: 理由を残さないと英語の人に失敗の原因が届かない。ja のループの記録は今のままにする
+		if w.d.Language == message.English {
+			w.out.Refusal = []string{message.FromError(err).In(message.English)}
+		}
 	}
 }
 

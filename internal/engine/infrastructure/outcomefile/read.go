@@ -3,13 +3,13 @@
 package outcomefile
 
 import (
-	"fmt"
 	"os"
 	"time"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/stepfile"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -23,7 +23,7 @@ func NewReader() engine.OutcomeReader {
 func (reader) Read(path string) (shape.Outcome, domain.Instant, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return shape.Outcome{}, 0, fmt.Errorf("結果のファイルを読めない: %w", err)
+		return shape.Outcome{}, 0, message.Errorf("結果のファイルを読めない: %w", "Cannot read the result file: %w", err)
 	}
 	f, err := stepfile.DecodeOutcome(raw)
 	if err != nil {

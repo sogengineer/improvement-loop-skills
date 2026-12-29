@@ -138,6 +138,18 @@ func TestTheReasonsAGuardIsNotAcceptedAreInTheLanguageOfTheLoop(t *testing.T) {
 	languageInEnglish(t, "断り書き", guardNote(message.English, entries, "r1/t"))
 }
 
+func TestTheReasonAnAgentFailedIsKeptForAnEnglishLoop(t *testing.T) {
+	for l, want := range map[message.Language]string{message.English: "The agent failed: exit status 1", message.Japanese: "", "": ""} {
+		r := newRig(nil, nil, nil)
+		r.deps.Language = l
+		r.ag.err = message.Errorf("エージェントが失敗した: %w", "The agent failed: %w", errors.New("exit status 1"))
+		got := mustRun(t, r, orderFor(domain.StepReview))
+		if got.Reason != domain.NoReply || strings.Join(got.Refusal, "\n") != want {
+			t.Errorf("%q の結果: %s %q（期待 %q）", l, got.Reason, got.Refusal, want)
+		}
+	}
+}
+
 func TestTheErrorsOfTheStepAreInTheLanguageOfTheLoop(t *testing.T) {
 	r := newRig(nil, nil, nil)
 	r.wt.failMerge = errors.New("x")

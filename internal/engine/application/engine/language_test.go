@@ -103,6 +103,18 @@ func TestTheNotesAndErrorsOfTheEngineAreInTheLanguageOfTheLoop(t *testing.T) {
 	}
 }
 
+func TestTheReasonOfARunWithoutAReplyReachesTheRecord(t *testing.T) {
+	f := newFakeFiles()
+	e := languageEngine(f, message.English)
+	entries := []domain.Entry{domain.NewLoopStartedEntry(1, "go-2", "d", 1)}
+	got := runTicket(t, e, f, entries, mustTickets(t, e, entries)[0], func(o shape.Order) shape.Outcome {
+		return shape.Outcome{Lane: o.Lane, Token: o.Token, Step: o.Step, Reason: domain.NoReply, Refusal: []string{"The agent failed: exit status 1"}}
+	})
+	if note := got[len(got)-1].Note(); note != "The agent failed: exit status 1" {
+		t.Errorf("記録の note: %q", note)
+	}
+}
+
 func TestTheTextTheEngineAddsToThePullBodyIsInTheLanguageOfTheLoop(t *testing.T) {
 	entries := fallbackRows(SeatFallback, "fable", 1, "r1/t", 1, true)
 	in := wrap.BriefInputs{Order: shape.Order{Round: 1, Theme: "t"}, Entries: entries}

@@ -31,6 +31,11 @@ func New(ja, en string, args ...any) Text {
 	return Text{ja: fmt.Sprintf(ja, spoken(Japanese, args)...), en: fmt.Sprintf(en, spoken(English, args)...)}
 }
 
+// WHY: New は2つの文に同じ引数を埋めるので、言語ごとに中身の違う組み立て済みの字は渡せない
+func Rendered(ja, en string) Text {
+	return Text{ja: ja, en: en}
+}
+
 func FromError(err error) Text {
 	return Text{ja: err.Error(), en: inEnglish(err).Error()}
 }

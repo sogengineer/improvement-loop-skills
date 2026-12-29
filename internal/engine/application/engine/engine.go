@@ -242,7 +242,7 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 	case domain.PermissionDenied:
 		return entryOf(domain.NewReapedEntry(stamp, run, domain.PermissionDenied, false).WithNote(strings.Join(out.Denied, "\n"))), nil
 	}
-	return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false)), nil
+	return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false).WithNote(strings.Join(out.Refusal, "\n"))), nil
 }
 
 // WHY: 独立レビューの席に限らないと、代わりの席も上限のとき、待たずに起こし直し続ける
