@@ -113,9 +113,8 @@ func open(config string) (settings.Settings, recordStore, error) {
 
 // WHY: 始めた後に元の設定の言語を変えると、続いているループの文の言語が途中で変わる
 func Spoken(s settings.Settings) message.Language {
-	// WHY: 開始の記録の追記に失敗すると写しだけが残り、写しを見ると直した設定の言語が効かない
-	entries, err := recordfile.NewRecordReader(settings.Record(s.Loop)).Entries()
-	if err == nil && (len(entries) == 0 || entries[0].Kind() != domain.LoopStarted) {
+	// WHY: 開始の追記に失敗すると写しだけが残る。ロックを取る読みは未開始でも失敗するので、行の有無で見る
+	if _, written, err := recordfile.ReadRecordFormat(settings.Record(s.Loop)); err == nil && !written {
 		return s.Language
 	}
 	if pinned, err := settings.Read(settings.Pinned(s.Loop)); err == nil {

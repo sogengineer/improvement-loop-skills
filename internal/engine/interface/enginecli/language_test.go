@@ -58,6 +58,28 @@ func TestTheEngineCommandsSpeakTheLanguageTheLoopStartedWith(t *testing.T) {
 	english(steerEnglish, "there is no such theme", "--lane", "r1/none", "--text", "x")
 }
 
+func TestAnUnreadableRecordDoesNotLetALeftoverCopyChooseTheLanguage(t *testing.T) {
+	t.Setenv("LC_ALL", "ja_JP.UTF-8")
+	config, loop := writeConfig(t)
+	writeLanguage(t, config, "ja")
+	raw, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// WHY: 開始の追記に失敗した形にする。写しだけがあり、記録のロックは開けない
+	if err := os.MkdirAll(settings.Record(loop)+".lock", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings.Pinned(loop), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeLanguage(t, config, "en")
+	code, _, errOut := call(t, status, "--config", config)
+	if code == exitOK || japaneseLetters.MatchString(errOut) {
+		t.Errorf("始めていないループの誤りが元の設定の言語でない（%d）: %s", code, errOut)
+	}
+}
+
 func TestErrorsBeforeTheConfigIsReadSpeakTheLanguageOfTheMachine(t *testing.T) {
 	config, _ := writeConfig(t)
 	for locale, japanese := range map[string]bool{"en_US.UTF-8": false, "ja_JP.UTF-8": true} {
