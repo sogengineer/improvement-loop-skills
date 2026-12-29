@@ -49,7 +49,7 @@ func readmePairGuardDrift(t *testing.T, old, changed, want string) {
 
 func TestReadmeNpmStatesPrerequisites(t *testing.T) {
 	text := readmePairRead(t, "packaging/npm/README.md")
-	for _, need := range []string{"Node.js 18", "GitHub repository"} {
+	for _, need := range []string{"Node.js 18 or later", "GitHub repository"} {
 		if !strings.Contains(text, need) {
 			t.Errorf("packaging/npm/README.md に要る物が無い: %q", need)
 		}
@@ -82,6 +82,26 @@ func TestReadmeCircledStepNumberIsReported(t *testing.T) {
 
 func TestReadmeReferenceLinkIsReported(t *testing.T) {
 	readmePairGuardDrift(t, "## End\n", "[Guide][guide]\n\n[guide]: CONTRIBUTING.md\n## End\n", "リンクの行き先")
+}
+
+func TestReadmeLanguageImageIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "[日本語](", "![日本語](", "版へのリンクが無い")
+}
+
+func TestReadmeUnderlinedHeadingIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\nTroubleshooting\n---\n", "下線の見出し")
+}
+
+func TestReadmeTildeFenceIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\n~~~bash\nloopctl status\n~~~\n", "~~~ の囲み")
+}
+
+func TestReadmeIndentedCommandIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "## End\n\n    loopctl status\n", "字下げの囲み")
+}
+
+func TestReadmeNodeMinorVersionIsReported(t *testing.T) {
+	readmePairGuardDrift(t, "## End\n", "Node.js 18.1 or later\n## End\n", "の数 が違う")
 }
 
 func TestReadmePipelessTableRowIsReported(t *testing.T) {

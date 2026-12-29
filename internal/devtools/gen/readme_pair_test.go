@@ -47,7 +47,7 @@ var readmePairs = []readmePair{
 		toJa: readmePairRepo + "/blob/main/packaging/npm/README.ja.md", toEn: "README.md",
 		enUse: readmePairRepo + "#readme", jaUse: readmePairRepo + "/blob/main/README.ja.md",
 		// WHY: 日本語の版は main の文のまま残すので、英語の版だけの条件は比べる前に外す。
-		enOnly: "Node.js 18",
+		enOnly: "Node.js 18 or later",
 	},
 }
 
@@ -63,7 +63,9 @@ var (
 	readmePairRefUse  = regexp.MustCompile("`[^`]+`|\\[([^\\[\\]]*)\\](\\[[^\\[\\]]*\\]|\\(|)")
 	readmePairRule    = regexp.MustCompile(`^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$`)
 	readmePairBlock   = regexp.MustCompile(`^\s*(?:[-*+]\s|\d+[.)]\s|[>#<])`)
-	readmePairAttr    = regexp.MustCompile(`(?:src|srcset|href)="([^"]*)"`)
+	readmePairAttr    = regexp.MustCompile(`(src|srcset|href)="([^"]*)"`)
+	readmePairSetext  = regexp.MustCompile(`^[\s>]*(?:=+|-+)\s*$`)
+	readmePairTilde   = regexp.MustCompile(`^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)*~~~`)
 	readmePairBare    = regexp.MustCompile(`https?://[^\s)<>"]+`)
 	readmePairAlt     = regexp.MustCompile(`<[^>]*?\salt="([^"]*)"[^>]*>`)
 	readmePairTag     = regexp.MustCompile(`</?[a-zA-Z][^>]*>`)
@@ -72,6 +74,7 @@ var (
 	readmePairItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+\.)\s`)
 	readmePairVaries  = regexp.MustCompile(`<[^<>]*>|"[^"]*"|'[^']*'`)
 	readmePairLabels  = regexp.MustCompile(`"[^"]*"|\|[^|]*\|`)
+	readmePairIndent  = regexp.MustCompile(`^(?: {4}| {0,3}\t)`)
 	readmePairAllowed = strings.NewReplacer("日本語", "", "進捗", "", "あなたの対応待ち", "", "追加で指定する", "", "マージと完了", "")
 )
 
@@ -200,15 +203,25 @@ func readmePairCodes(s readmePairSection) []string {
 func readmePairLinked(text string) (found []string, rest string) {
 	rest = readmePairCode.ReplaceAllString(text, "")
 	for readmePairBracket.MatchString(rest) {
-		for _, m := range readmePairBracket.FindAllStringSubmatch(rest, -1) {
-			if m[2] != "" {
-				found = append(found, m[2])
+		for _, m := range readmePairBracket.FindAllStringSubmatchIndex(rest, -1) {
+			if m[4] < 0 {
+				continue
 			}
+			// WHY: 画像は押しても開けないので、行き先に ! を付けてリンクと取り違えないようにする。
+			mark := ""
+			if strings.HasSuffix(rest[:m[0]], "!") {
+				mark = "!"
+			}
+			found = append(found, mark+rest[m[4]:m[5]])
 		}
 		rest = readmePairBracket.ReplaceAllString(rest, "$1")
 	}
 	for _, m := range readmePairAttr.FindAllStringSubmatch(rest, -1) {
-		found = append(found, m[1])
+		mark := "!"
+		if m[1] == "href" {
+			mark = ""
+		}
+		found = append(found, mark+m[2])
 	}
 	return found, readmePairAttr.ReplaceAllString(rest, "")
 }
@@ -221,7 +234,8 @@ func readmePairDestinations(text string) []string {
 func readmePairLinks(s readmePairSection, p readmePair, self, use string) []string {
 	var out []string
 	for _, d := range readmePairDestinations(strings.Join(s.prose, "\n")) {
-		if d == self || strings.HasPrefix(d, "#") || strings.HasPrefix(d, "https://img.shields.io/") || slices.Contains(p.jaOnly, d) {
+		to := strings.TrimPrefix(d, "!")
+		if d == self || strings.HasPrefix(to, "#") || strings.HasPrefix(to, "https://img.shields.io/") || slices.Contains(p.jaOnly, to) {
 			continue
 		}
 		if d == use {
@@ -285,6 +299,25 @@ func readmePairOutline(all []readmePairSection) []string {
 	return out
 }
 
+// WHY: 下線の見出し・~~~・字下げの囲みは本文に混ざって比べられないので、書き方ごと止める。
+func readmePairUnread(path, text string) []string {
+	var out []string
+	prev, fenced := "", false
+	for i, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fenced = !fenced
+		} else if !fenced && readmePairTilde.MatchString(line) {
+			out = append(out, fmt.Sprintf("%s:%d: ~~~ の囲みは使わない。``` で囲む", path, i+1))
+		} else if !fenced && strings.TrimSpace(prev) == "" && readmePairIndent.MatchString(line) {
+			out = append(out, fmt.Sprintf("%s:%d: 字下げの囲みは使わない。``` で囲む", path, i+1))
+		} else if !fenced && readmePairSetext.MatchString(line) && strings.Trim(prev, " \t\r>") != "" {
+			out = append(out, fmt.Sprintf("%s:%d: 下線の見出しは使わない。# の見出しにし、区切り線なら前に空行を置く", path, i+1))
+		}
+		prev = line
+	}
+	return out
+}
+
 //declscope:shared
 func readmePairCompare(p readmePair, en, ja, version string) []string {
 	var out []string
@@ -292,6 +325,7 @@ func readmePairCompare(p readmePair, en, ja, version string) []string {
 		out = append(out, fmt.Sprintf("%s: 節「%s」の%s が違う: 英語 %q / 日本語 %q", file, section, what, a, b))
 	}
 	for _, v := range []struct{ path, text, to string }{{p.enPath, en, p.toJa}, {p.jaPath, ja, p.toEn}} {
+		out = append(out, readmePairUnread(v.path, v.text)...)
 		// WHY: 裸の URL は閉じ忘れたリンクの残りも拾うので、版の行き来には数えない。
 		if linked, _ := readmePairLinked(readmePairInline(v.text)); !slices.Contains(linked, v.to) {
 			out = append(out, v.path+": もう一方の版へのリンクが無い: "+v.to)
