@@ -68,7 +68,7 @@ function Head({
       </div>
       <PullTools acts={view.acts} why={why} onChange={onChange}>
         <GitHubButtons links={view.links} />
-        {view.state !== "going" && <InnerLink href={view.progress}>{UI.seeRoute}</InnerLink>}
+        {view.state !== "going" && <Button className="lb-outline" size="lg" label={UI.seeSteps} href={view.progress} />}
       </PullTools>
     </header>
   );
