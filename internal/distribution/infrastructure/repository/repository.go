@@ -19,6 +19,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/agentsettings"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/check"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 )
 
@@ -67,7 +68,7 @@ func (r repository) Hosted(origin string) (application.Hosted, error) {
 		} `json:"defaultBranchRef"`
 	}
 	if err := json.Unmarshal([]byte(raw), &view); err != nil {
-		return application.Hosted{}, fmt.Errorf("gh の返事を読めない: %w", err)
+		return application.Hosted{}, message.Errorf("gh の返事を読めない: %w", "Cannot read the answer from gh: %w", err)
 	}
 	return application.Hosted{Repo: view.Name, Branch: view.Branch.Name, Summary: view.Summary, Permission: view.Permission}, nil
 }
@@ -124,7 +125,7 @@ func (r repository) Remembered() string {
 
 func (r repository) Remember(root, config string) error {
 	if _, err := output("git", "-C", root, "config", "--local", configKey, config); err != nil {
-		return fmt.Errorf("設定の場所を git config に書けない: %w", err)
+		return message.Errorf("設定の場所を git config に書けない: %w", "Cannot record where the settings are in git config: %w", err)
 	}
 	return nil
 }

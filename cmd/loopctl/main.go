@@ -11,6 +11,9 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardcli"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/interface/distributioncli"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/infrastructure/locale"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/interface/terminal"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform"
 )
 
@@ -45,12 +48,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if len(args) == 0 {
-		say(stderr, usage())
+		terminal.New(stdout, stderr, locale.Detect()).Warn(usage())
 		return 2
 	}
 	c, ok := commands()[args[0]]
 	if !ok {
-		say(stderr, fmt.Sprintf("loopctl: 知らないサブコマンド %q\n%s", args[0], usage()))
+		terminal.New(stdout, stderr, locale.Detect()).Warn(message.New("loopctl: 知らないサブコマンド %q\n%s", "loopctl: unknown subcommand %q\n%s", args[0], usage()))
 		return 2
 	}
 	args, code := distributioncli.Complete(args, stderr)
@@ -60,14 +63,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return c(args[1:], stdin, stdout, stderr)
 }
 
-func usage() string {
+func usage() message.Text {
 	table := commands()
 	names := make([]string, 0, len(table))
 	for name := range table {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	return "使い方: loopctl <サブコマンド> [引数]。サブコマンド: " + strings.Join(names, "・") + "。はじめて使うときは、対象のリポジトリで loopctl init"
+	return message.New("使い方: loopctl <サブコマンド> [引数]。サブコマンド: %s。はじめて使うときは、対象のリポジトリで loopctl init",
+		"Usage: loopctl <subcommand> [arguments]. Subcommands: %s. First time here? Run loopctl init in the target repository.", strings.Join(names, ", "))
 }
 
 //declscope:shared

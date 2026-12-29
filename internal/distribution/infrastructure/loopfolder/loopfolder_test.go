@@ -16,6 +16,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	record "github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -54,7 +55,7 @@ func newPlan(t *testing.T, f application.LoopFolder, project string) application
 	}
 	return application.Plan{Repo: "o/app", Project: project, MainBranch: "main", Summary: "家計簿の: アプリ\nの続き", Agent: "claude -p --permission-mode auto",
 		Reports: reports, Config: config, Prepare: domain.NewCommand("npm ci", ""), Check: domain.NewCommand(`npm run check -- "a: b"`, ""),
-		Rounds: 3, Themes: 2}
+		Rounds: 3, Themes: 2, Language: message.Japanese}
 }
 
 func create(t *testing.T, f application.LoopFolder, p application.Plan) {
@@ -231,7 +232,38 @@ func unstarted(t *testing.T, f application.LoopFolder, config string) applicatio
 	if err != nil || prev.Started {
 		t.Fatalf("%+v %v", prev, err)
 	}
-	return application.Plan{Previous: &prev, Project: prev.Project, Config: config, Reports: prev.Reports, Check: domain.NewCommand("make ci", "")}
+	return application.Plan{Previous: &prev, Project: prev.Project, Config: config, Reports: prev.Reports, Check: domain.NewCommand("make ci", ""), Language: prev.Language}
+}
+
+func TestANewConfigIsWrittenInTheChosenLanguage(t *testing.T) {
+	for l, header := range map[message.Language]string{message.Japanese: "# 改善ループの設定", message.English: "# Settings of the improvement loop"} {
+		f, _, project := newFolder(t)
+		p := newPlan(t, f, project)
+		p.Language = l
+		create(t, f, p)
+		if got := read(t, p.Config); !strings.HasPrefix(got, header) || !strings.Contains(got, "\nlanguage: "+string(l)+"\n") {
+			t.Errorf("%s:\n%s", l, got)
+		}
+	}
+}
+
+func TestTheLanguageOfThePreviousLoopChangesOnlyWhenAskedTo(t *testing.T) {
+	for _, c := range []struct {
+		written string
+		asked   message.Language
+		want    string
+	}{{"", message.Japanese, ""}, {"", message.English, "language: en\n"}, {"language: en # 言語\n", message.Japanese, "language: ja # 言語\n"}} {
+		f, home, project := newFolder(t)
+		config, body := previousConfig(home, project)
+		write(t, config, body+c.written)
+		p := unstarted(t, f, config)
+		p.Language = c.asked
+		create(t, f, p)
+		got := read(t, config)
+		if _, line, found := strings.Cut(got, "language: "); found != (c.want != "") || (found && "language: "+line != c.want) || !strings.Contains(got, "# 手で足したコメント") {
+			t.Errorf("%q を %s に:\n%s", c.written, c.asked, got)
+		}
+	}
 }
 
 func TestAFolderTakenWhileWaitingIsNotOverwritten(t *testing.T) {

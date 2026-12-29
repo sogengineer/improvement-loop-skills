@@ -74,7 +74,7 @@ func TestTheCommandsAreChosenFromTheTableRowByRow(t *testing.T) {
 
 func TestTheSourceOfACommandIsNamed(t *testing.T) {
 	found := NewFacts([]string{"package-lock.json", "uv.lock"}, map[string]string{"check": "x"}, false, "build:\n", nil).Candidates()
-	if found.Prepare().From() != "package-lock.json・uv.lock" || found.Check().From() != "package.json" || found.Build().From() != "Makefile" {
+	if found.Prepare().From() != "package-lock.json, uv.lock" || found.Check().From() != "package.json" || found.Build().From() != "Makefile" {
 		t.Fatalf("出どころ %q %q %q", found.Prepare().From(), found.Check().From(), found.Build().From())
 	}
 }

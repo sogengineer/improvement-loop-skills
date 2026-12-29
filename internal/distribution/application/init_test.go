@@ -10,6 +10,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/distribution/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 type fakeRepository struct {
@@ -73,11 +74,16 @@ type fakeFinisher struct {
 	needed bool
 	failed error
 	did    *[]string
+	asked  []message.Language
 }
 
-func (f *fakeFinisher) Needed() (bool, error) { return f.needed, nil }
+func (f *fakeFinisher) Needed(l message.Language) (bool, error) {
+	f.asked = append(f.asked, l)
+	return f.needed, nil
+}
 
-func (f *fakeFinisher) Finish() error {
+func (f *fakeFinisher) Finish(l message.Language) error {
+	f.asked = append(f.asked, l)
 	*f.did = append(*f.did, "finish")
 	return f.failed
 }
@@ -99,21 +105,29 @@ func newWorld() world {
 }
 
 func (w world) initializer() application.Initializer {
-	return application.NewInitializer(w.repo, w.folder, w.finisher)
+	return application.NewInitializer(w.repo, w.folder, w.finisher, message.English)
 }
 
 func (w world) survey(t *testing.T) application.Plan {
 	t.Helper()
-	p, err := w.initializer().Survey("/r/old/config.yaml")
+	p, err := w.initializer().Survey("/r/old/config.yaml", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return p
 }
 
+func said(warnings []message.Text) string {
+	lines := make([]string, 0, len(warnings))
+	for _, w := range warnings {
+		lines = append(lines, w.In(message.Japanese))
+	}
+	return strings.Join(lines, "\n")
+}
+
 func previous() application.Previous {
 	return application.Previous{Config: "/r/old/config.yaml", Reports: "/r/old", Repo: "o/app", Project: "/q", MainBranch: "trunk",
-		Check: "make check", Agent: "claude -p", Rounds: 5, Themes: 1}
+		Check: "make check", Agent: "claude -p", Rounds: 5, Themes: 1, Language: message.Japanese}
 }
 
 func TestNothingIsCreatedWhenTheFinishFails(t *testing.T) {
@@ -146,6 +160,28 @@ func TestANewPlanTakesTheCandidatesAndTheReviewerOnlyWhenConnected(t *testing.T)
 	}
 }
 
+func TestTheAskedLanguageComesFirstThenThePreviousLoopThenTheMachine(t *testing.T) {
+	for _, c := range []struct{ asked, previous, want message.Language }{
+		{"", "", message.English},
+		{message.Japanese, "", message.Japanese},
+		{"", message.Japanese, message.Japanese},
+		{message.English, message.Japanese, message.English},
+	} {
+		w := newWorld()
+		w.folder.previous, w.folder.found = previous(), c.previous != ""
+		p, err := w.initializer().Survey("/r/old/config.yaml", c.asked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if unregistered, err := w.initializer().Create(p); err != nil || unregistered != nil {
+			t.Fatal(err, unregistered)
+		}
+		if p.Language != c.want || !slices.Equal(w.finisher.asked, []message.Language{c.want, c.want}) {
+			t.Errorf("指定 %q・前のループ %q: %q、仕上げには %q", c.asked, c.previous, p.Language, w.finisher.asked)
+		}
+	}
+}
+
 func TestThePreviousConfigIsInheritedAndAStartedLoopGetsANewFolder(t *testing.T) {
 	w := newWorld()
 	w.folder.previous, w.folder.found = previous(), true
@@ -155,11 +191,11 @@ func TestThePreviousConfigIsInheritedAndAStartedLoopGetsANewFolder(t *testing.T)
 	}
 	w.folder.previous.Started = true
 	p = w.survey(t)
-	if p.Config != "/r/new/config.yaml" || !strings.Contains(strings.Join(p.Warnings, "\n"), "前のループがまだ途中") {
+	if p.Config != "/r/new/config.yaml" || !strings.Contains(said(p.Warnings), "前のループがまだ途中") {
 		t.Fatalf("始めた前のループ %+v", p)
 	}
 	w.folder.previous.Finished = true
-	if p = w.survey(t); strings.Contains(strings.Join(p.Warnings, "\n"), "まだ途中") {
+	if p = w.survey(t); strings.Contains(said(p.Warnings), "まだ途中") {
 		t.Fatalf("終わったループを途中と言った %v", p.Warnings)
 	}
 }
@@ -175,7 +211,7 @@ func TestThePreviousConfigOfAnotherCheckoutIsCopiedNotRewritten(t *testing.T) {
 func TestAMissingPreviousConfigMakesANewOne(t *testing.T) {
 	w := newWorld()
 	w.repo.remembered = "/gone/config.yaml"
-	p, err := w.initializer().Survey("")
+	p, err := w.initializer().Survey("", "")
 	if err != nil || p.Missing != "/gone/config.yaml" || p.Previous != nil || p.Config != "/r/new/config.yaml" {
 		t.Fatalf("%+v %v", p, err)
 	}
@@ -185,9 +221,8 @@ func TestTheCheckoutIsWarnedAboutButNotRefused(t *testing.T) {
 	w := newWorld()
 	w.repo.branch, w.repo.behind = "feature/x", 2
 	p := w.survey(t)
-	said := strings.Join(p.Warnings, "\n")
-	if len(p.Warnings) != 2 || !strings.Contains(said, "feature/x") || !strings.Contains(said, "2 コミット") {
-		t.Fatalf("%q", said)
+	if got := said(p.Warnings); len(p.Warnings) != 2 || !strings.Contains(got, "feature/x") || !strings.Contains(got, "2 コミット") {
+		t.Fatalf("%q", got)
 	}
 }
 
@@ -208,7 +243,7 @@ func TestEverySurveyRefusalIsToldApart(t *testing.T) {
 	for want, arrange := range cases {
 		w := newWorld()
 		arrange(w)
-		if _, err := w.initializer().Survey("/r/old/config.yaml"); !errors.Is(err, want) {
+		if _, err := w.initializer().Survey("/r/old/config.yaml", ""); !errors.Is(err, want) {
 			t.Errorf("%v で断らない: %v", want, err)
 		}
 	}

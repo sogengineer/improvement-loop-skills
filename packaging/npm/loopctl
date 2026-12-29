@@ -18,5 +18,7 @@ for target in $targets; do
 		[ ! -x "$bin" ] || exec "$bin" "$@"
 	done
 done
+# WHY: 言語を見分けるのは loopctl なので、それが無いここでは両方で知らせる
+printf 'loopctl: no executable for this machine (%s) is installed. Builds are provided for Mac and Linux on arm64 and x64. If this is one of them, run npm install -g improvement-loop@latest again.\n' "$machine" >&2
 printf 'loopctl: この機械（%s）で動く実行ファイルが入っていない。配っているのは Mac と Linux の arm64・x64。その機械なら、npm install -g improvement-loop@latest を流し直す\n' "$machine" >&2
 exit 1

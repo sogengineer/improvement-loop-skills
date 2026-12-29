@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"github.com/goccy/go-yaml"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -37,6 +39,7 @@ type file struct {
 	WorktreesDir   string            `yaml:"worktrees-dir"`
 	WorktreePrefix string            `yaml:"worktree-prefix"`
 	MainBranch     string            `yaml:"main-branch"`
+	Language       string            `yaml:"language"`
 	Rounds         int               `yaml:"rounds"`
 	ThemesPerRound int               `yaml:"themes-per-round"`
 	SecondOpinion  string            `yaml:"second-opinion-command"`
@@ -88,6 +91,7 @@ type Settings struct {
 	GuardPaths                                                           []string
 	Notice                                                               string
 	MinFree                                                              int64
+	Language                                                             message.Language
 }
 
 func Read(path string) (Settings, error) {
@@ -123,6 +127,10 @@ func Read(path string) (Settings, error) {
 	}
 	if s.MinFree, err = sizeOf(f.Harness.MinFree); err != nil {
 		return Settings{}, err
+	}
+	// WHY: 欄の無い前の版の設定を機械の言語で読むと、続いているループの文の言語が途中で変わる
+	if s.Language, ok = message.NewLanguage(orDefault(f.Language, string(message.Japanese))); !ok {
+		return Settings{}, fmt.Errorf("language は ja か en にする（%q は使えない。書かなければ ja）", f.Language)
 	}
 	if f.PrePRCheck != nil {
 		s.PrePRCheck = strings.TrimSpace(*f.PrePRCheck)
