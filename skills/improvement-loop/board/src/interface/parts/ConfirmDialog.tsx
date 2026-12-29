@@ -1,6 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
 import type { ReactNode } from "react";
+import { BoardDialog } from "@/interface/parts/BoardDialog";
 
 /** 途中の仕事や記録を捨てる操作の確認の窓。最初の焦点は戻る側 */
 export function ConfirmDialog({
@@ -21,7 +21,7 @@ export function ConfirmDialog({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <Dialog
+    <BoardDialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       purpose="form"
@@ -53,6 +53,6 @@ export function ConfirmDialog({
           />
         </div>
       </div>
-    </Dialog>
+    </BoardDialog>
   );
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 // WHY: 数秒おきに全部のループで読むので、頭だけを読む
@@ -60,17 +61,17 @@ func (s *Source) Place(title, body string) error {
 
 func PlaceRequest(dir, title, body string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("受け箱を作れない: %w", err)
+		return message.Errorf("受け箱を作れない: %w", "Cannot create the request inbox: %w", err)
 	}
 	// WHY: 受け付けが書きかけを読まないように、. で始まる名に書き切ってから名を付ける
 	draft, err := os.CreateTemp(dir, ".board-writing-*")
 	if err != nil {
-		return fmt.Errorf("要求を書けない: %w", err)
+		return message.Errorf("要求を書けない: %w", "Cannot write the request: %w", err)
 	}
 	defer func() { _ = os.Remove(draft.Name()) }() // WHY: 残っても . で始まるので受け付けは読まない
 	_, err = draft.WriteString("# " + title + "\n\n" + body + "\n")
 	if err := errors.Join(err, draft.Close()); err != nil {
-		return fmt.Errorf("要求を書けない: %w", err)
+		return message.Errorf("要求を書けない: %w", "Cannot write the request: %w", err)
 	}
 	date := time.UnixMilli(int64(clock.Now())).UTC().Format(time.DateOnly)
 	// WHY: Link は同じ名があると失敗するので上書きしない。取り消した番号も使い回さない

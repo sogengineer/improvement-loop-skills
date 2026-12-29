@@ -2,8 +2,8 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import type { ReactNode } from "react";
 import type { SendStatus } from "@/domain/views/drawer.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { STOP_ICON } from "@/interface/copy/ui-icons";
-import { haltRunning, UI } from "@/interface/copy/ui-labels";
 import { ConfirmDialog } from "@/interface/parts/ConfirmDialog";
 import { SendNote } from "@/interface/parts/SendNote";
 
@@ -21,6 +21,7 @@ export function StopLoop({
   readonly onConfirm: (open: boolean) => void;
   readonly onStop: () => void;
 }): ReactNode {
+  const { haltRunning, UI } = useCopy();
   const sending = status.busy !== null;
   return (
     <div className="lb-end">

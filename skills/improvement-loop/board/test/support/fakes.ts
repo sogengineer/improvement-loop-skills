@@ -2,6 +2,7 @@ import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
 import type { ChangeSink } from "@/application/ports/change-sink.port";
 import type { Clock } from "@/application/ports/clock.port";
+import type { LanguageChoice } from "@/application/ports/language.port";
 import type { Location } from "@/application/ports/location.port";
 import type { AlertNote, AlertText, Notifier } from "@/application/ports/notifier.port";
 import type { Prefs } from "@/application/ports/prefs.port";
@@ -10,6 +11,7 @@ import type { TalkSink } from "@/application/ports/talk-sink.port";
 import type { ChangeResult, SendResult, SteerResult, TalkReply } from "@/contract/loop-board.types";
 import type { AlertPermission } from "@/domain/alert-permission";
 import type { Change } from "@/domain/changes";
+import type { Language } from "@/domain/language";
 import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch } from "@/domain/poll-plan";
 import type { Item } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
@@ -146,6 +148,7 @@ export function fakePrefs(alerted: Map<string, readonly string[]> = new Map()): 
   let closed: readonly string[] = [];
   let steers: ReturnType<Prefs["readSteers"]> = {};
   let talks: ReturnType<Prefs["readTalks"]> = {};
+  let language: Language | null = null;
   return {
     alerted,
     readClosed: () => closed,
@@ -164,9 +167,27 @@ export function fakePrefs(alerted: Map<string, readonly string[]> = new Map()): 
     writeTalks: (next) => {
       talks = next;
     },
+    readLanguage: () => language,
+    writeLanguage: (next) => {
+      language = next;
+    },
     readAlerted: (loop) => alerted.get(loop) ?? [],
     writeAlerted: (loop, keys) => {
       alerted.set(loop, keys);
+    },
+  };
+}
+
+/** 画面の言語の偽の口。試験の期待する字は日本語なので、既定は日本語 */
+export function fakeLanguage(start: Language = "ja"): LanguageChoice & { readonly chosen: Language[] } {
+  let current = start;
+  const chosen: Language[] = [];
+  return {
+    chosen,
+    current: () => current,
+    choose: (next) => {
+      current = next;
+      chosen.push(next);
     },
   };
 }

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 )
 
@@ -19,6 +20,8 @@ const limit = 30 * time.Second
 type Own struct {
 	Path string
 	Log  io.Writer
+	// WHY: 出力に書く知らせの言語。空なら日本語
+	Language message.Language
 }
 
 func (o Own) Run(args ...string) int { return o.runWithin(limit, args...) }
@@ -36,6 +39,6 @@ func (o Own) runWithin(span time.Duration, args ...string) int {
 	case errors.As(err, &exit):
 		return exit.ExitCode()
 	}
-	_, _ = fmt.Fprintln(o.Log, "loopctl を起こせない: "+err.Error()) // WHY: 書けないときは知らせる先が無く、終了コードで伝える
+	_, _ = fmt.Fprintln(o.Log, message.New("loopctl を起こせない: %s", "Cannot start loopctl: %s", err).In(o.Language)) // WHY: 書けないときは知らせる先が無く、終了コードで伝える
 	return -1
 }

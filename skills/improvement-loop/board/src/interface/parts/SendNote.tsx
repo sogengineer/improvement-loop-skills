@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { FailedResult } from "@/domain/views/drawer.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
-import { sendFailure } from "@/interface/copy/ui-labels";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
 /** ボタンの横の、送っている様子と送れなかった理由 */
@@ -12,6 +12,7 @@ export function SendNote({
   readonly sending: string | null;
   readonly failed: FailedResult | null;
 }): ReactNode {
+  const { sendFailure } = useCopy();
   if (sending !== null) {
     return <span className="lb-sup">{sending}</span>;
   }

@@ -114,13 +114,13 @@ func (s folded) detail(t theme, subjects func([]string) map[string]string) Theme
 	out.Path, _, _, _ = s.path(t, stations, current, state)
 	for _, q := range engine.Adopted(s.snap.Entries, t.info.Round(), t.info.Name()) {
 		if q.Why != "" {
-			out.Why = append(out.Why, wording.Clean(q.Why))
+			out.Why = append(out.Why, wording.Clean(q.Why, s.snap.Language))
 		}
 	}
 	if t.design != nil {
 		out.Criteria = []string{}
 		for _, c := range t.design.Criteria {
-			out.Criteria = append(out.Criteria, wording.Clean(c.Text))
+			out.Criteria = append(out.Criteria, wording.Clean(c.Text, s.snap.Language))
 		}
 	}
 	r := newRelay(s, t, stations, subjects)

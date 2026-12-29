@@ -11,16 +11,19 @@ export function formatClock(ms: number, offsetMinutes: number): string {
   return `${pad(local.getUTCHours())}:${pad(local.getUTCMinutes())}`;
 }
 
-/** 日付は時計の時差で「12/27」にする */
-export function formatDay(ms: number, offsetMinutes: number): string {
+/** 新設: 日付を言葉にする前の形（流用しない: 並びと月の名は言語ごとに替わる） */
+export type Day = { readonly year: number; readonly month: number; readonly day: number };
+
+/** 日付は時計の時差で決める */
+export function dayOf(ms: number, offsetMinutes: number): Day {
   const local = new Date(ms + offsetMinutes * MINUTE);
-  return `${String(local.getUTCMonth() + 1)}/${String(local.getUTCDate())}`;
+  return { year: local.getUTCFullYear(), month: local.getUTCMonth() + 1, day: local.getUTCDate() };
 }
 
-/** 新設: 出来事の日時を言葉にする前の形。今日と昨日は日付を持たない（流用しない: 単位の日本語は ui-labels が持つ） */
+/** 新設: 出来事の日時を言葉にする前の形。今日と昨日は日付を持たない（流用しない: 単位と日付の言葉は言葉の表が持つ） */
 export type Moment =
   | { readonly kind: "today" | "yesterday"; readonly clock: string }
-  | { readonly kind: "date" | "older"; readonly date: string; readonly clock: string };
+  | { readonly kind: "date" | "older"; readonly day: Day; readonly clock: string };
 
 /** 日の境目は時計の時差で決める */
 export function momentOf(ms: number, now: number, offsetMinutes: number): Moment {
@@ -30,14 +33,11 @@ export function momentOf(ms: number, now: number, offsetMinutes: number): Moment
   if (days === 0 || days === 1) {
     return { kind: days === 0 ? "today" : "yesterday", clock };
   }
-  const year = new Date(local(ms)).getUTCFullYear();
-  const day = formatDay(ms, offsetMinutes);
-  return year === new Date(local(now)).getUTCFullYear()
-    ? { kind: "date", date: day, clock }
-    : { kind: "older", date: `${String(year)}/${day}`, clock };
+  const day = dayOf(ms, offsetMinutes);
+  return { kind: day.year === dayOf(now, offsetMinutes).year ? "date" : "older", day, clock };
 }
 
-/** 新設: 長さを言葉にする前の形。分か、丸めた時間（流用しない: 単位の日本語は ui-labels が持つ） */
+/** 新設: 長さを言葉にする前の形。分か、丸めた時間（流用しない: 単位の言葉は言葉の表が持つ） */
 export type Span = { readonly unit: "minutes" | "hours"; readonly count: number };
 
 /** 1時間未満は分、それより長ければ丸めた時間 */

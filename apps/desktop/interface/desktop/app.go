@@ -22,6 +22,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/apps/desktop/application/wording"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardhttp"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -40,6 +41,7 @@ type Config struct {
 	Hidden      bool
 	Version     string
 	Icon        []byte
+	Language    message.Language
 }
 
 type shell struct {
@@ -66,15 +68,15 @@ func Run(c Config) error {
 	defer start()
 	running, stop := context.WithCancel(context.Background())
 	defer stop()
-	s := &shell{config: c, notifier: notifications.New(), dock: dock.New(), ready: ready, running: running, state: menubar.Unread()}
+	s := &shell{config: c, notifier: notifications.New(), dock: dock.New(), ready: ready, running: running, state: menubar.Unread(c.Language)}
 	c.Server.Open = func(url string) error { return s.app.Browser.OpenURL(url) }
-	handler, err := c.Server.Handler(boardhttp.Access{Scheme: "wails", Hosts: []string{"localhost"}, Embedded: true})
+	handler, err := c.Server.Handler(access(c.Language))
 	if err != nil {
 		return err
 	}
 	s.app = application.New(application.Options{
 		Name:        wording.AppName,
-		Description: wording.Version(c.Version),
+		Description: wording.Version(c.Version).In(c.Language),
 		Logger:      slog.New(slog.NewTextHandler(c.Log, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		Services:    []application.Service{application.NewService(s.notifier), application.NewService(s.dock)},
 		Assets:      application.AssetOptions{Handler: gate(ready.Done(), handler)},
@@ -122,6 +124,11 @@ func Run(c Config) error {
 		err = waited
 	}
 	return err
+}
+
+// WHY: 言語を渡さないと、初めて開く窓が OS の言語でなく日本語になる
+func access(language message.Language) boardhttp.Access {
+	return boardhttp.Access{Scheme: "wails", Hosts: []string{"localhost"}, Embedded: true, Language: language}
 }
 
 // WHY: 環境が取れる前に読むと、gh を見つけられず、別の設定のループを読む。画面のファイルは待たせない

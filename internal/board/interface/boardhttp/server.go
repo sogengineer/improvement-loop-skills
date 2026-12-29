@@ -21,6 +21,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -35,9 +36,11 @@ type Server struct {
 	SetApprove func(repo, mode string) error
 	Now        func() domain.Instant
 	Log        io.Writer
-	mu         sync.Mutex
-	kept       map[string]*keptLoop
-	merges     chan struct{}
+	// WHY: 出力に書く知らせの言語。空なら日本語
+	Language message.Language
+	mu       sync.Mutex
+	kept     map[string]*keptLoop
+	merges   chan struct{}
 }
 
 type keptLoop struct {
@@ -58,19 +61,22 @@ func (s *Server) of(key string) *keptLoop {
 	return s.kept[key]
 }
 
-func (s *Server) view(l boardview.LoopSource) (*boardview.View, error) {
+func (s *Server) view(l boardview.LoopSource, language message.Language) (*boardview.View, error) {
 	snap, err := l.Read()
 	if err != nil {
 		return nil, err
 	}
+	snap.Language = language
 	return s.of(l.Loop.Key).view.View(snap, s.Now()), nil
 }
 
-func (s *Server) Board() boardview.Board {
+func (s *Server) Board() boardview.Board { return s.BoardIn(message.Japanese) }
+
+func (s *Server) BoardIn(language message.Language) boardview.Board {
 	out := boardview.Board{Schema: boardview.Schema, Now: int64(s.Now()), Loops: []boardview.Loop{}}
 	for _, l := range s.Loops() {
 		loop := l.Loop
-		loop.View, _ = s.view(l) // WHY: 読めない理由は集める側が出力に書く。画面には view の無いループとして並ぶ
+		loop.View, _ = s.view(l, language) // WHY: 読めない理由は集める側が出力に書く。画面には view の無いループとして並ぶ
 		out.Loops = append(out.Loops, loop)
 	}
 	return out
@@ -79,7 +85,7 @@ func (s *Server) Board() boardview.Board {
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	at, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
-		return errors.New("待ち受けの番号を引けない")
+		return message.Errorf("待ち受けの番号を引けない", "Cannot resolve the listening port")
 	}
 	handler, err := s.Handler(local(at.Port))
 	if err != nil {
@@ -93,7 +99,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	})
 	both.Go(func() error {
 		if err := web.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("配るのを続けられない: %w", err)
+			return message.Errorf("配るのを続けられない: %w", "Cannot keep serving: %w", err)
 		}
 		return nil
 	})
@@ -142,7 +148,7 @@ func (s *Server) handler(g guard) http.HandlerFunc {
 			code, value := s.write(r, g)
 			s.json(w, code, value)
 		case path == "/board.json":
-			s.json(w, http.StatusOK, s.Board())
+			s.json(w, http.StatusOK, s.BoardIn(languageOf(r)))
 		case path == "/pulls.json":
 			s.json(w, http.StatusOK, s.pulls())
 		case path == themePath || path == themePullsPath || path == conflictPath:
@@ -178,6 +184,7 @@ func (s *Server) aboutTheme(r *http.Request) (int, any) {
 		return http.StatusServiceUnavailable, said(failed)
 	}
 	now := s.Now()
+	snap.Language = languageOf(r)
 	if path == themePath {
 		detail, ok := boardview.Detail(snap, now, lane, loop.Subjects)
 		if !ok {
@@ -192,7 +199,7 @@ func (s *Server) aboutTheme(r *http.Request) (int, any) {
 	case at < 0:
 		return http.StatusNotFound, said(refused)
 	case path == conflictPath:
-		return http.StatusOK, s.themeConflicts(loop, themes[at])
+		return http.StatusOK, s.themeConflicts(loop, themes[at], snap.Language)
 	}
 	return http.StatusOK, s.themePulls(loop.Loop.Repo.ID, themes[at])
 }
@@ -216,7 +223,7 @@ func (s *Server) write(r *http.Request, g guard) (int, any) {
 		return http.StatusNotFound, said(refused)
 	}
 	if path == talkPath {
-		return s.talk(r.Context(), loop, body)
+		return s.talk(r.Context(), loop, body, languageOf(r))
 	}
 	code, word := s.send(path, loop, body)
 	return code, said(word)
@@ -225,13 +232,19 @@ func (s *Server) write(r *http.Request, g guard) (int, any) {
 func (s *Server) index(w http.ResponseWriter, g guard) {
 	page, err := os.ReadFile(filepath.Join(s.Screen, "index.html"))
 	if err != nil {
-		s.say(err.Error())
+		s.sayError(err)
 		s.reply(w, http.StatusNotFound, failed)
 		return
 	}
 	meta := `<meta name="loop-board-answer" content="` + g.token + `">`
 	if g.access.Embedded {
 		meta += `<meta name="loop-board-host" content="app">`
+		// WHY: 受けた字をそのまま入れると、ページに任意の字を書き込める
+		language := message.Japanese
+		if g.access.Language == message.English {
+			language = message.English
+		}
+		meta += `<meta name="loop-board-language" content="` + string(language) + `">`
 	}
 	meta += `</head>`
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -269,7 +282,7 @@ func (s *Server) reply(w http.ResponseWriter, code int, word string) { s.json(w,
 func (s *Server) json(w http.ResponseWriter, code int, value any) {
 	raw, err := json.Marshal(value)
 	if err != nil {
-		s.say(err.Error())
+		s.sayError(err)
 		code, raw = http.StatusInternalServerError, nil
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -282,6 +295,14 @@ func (s *Server) body(w http.ResponseWriter, code int, raw []byte) {
 	_, _ = w.Write(raw) // WHY: 相手が先に閉じただけで、直せる物が無い
 }
 
-func (s *Server) say(text string) {
-	_, _ = fmt.Fprintln(s.Log, text) // WHY: 書けないときは知らせる先が無い
+func (s *Server) sayError(err error) {
+	_, _ = fmt.Fprintln(s.Log, message.FromError(err).In(s.Language)) // WHY: 書けないときは知らせる先が無い
+}
+
+// WHY: 知らない値と無いときを日本語にしないと、言語を渡さない読み手の字が替わる
+func languageOf(r *http.Request) message.Language {
+	if l, ok := message.NewLanguage(r.URL.Query().Get("lang")); ok {
+		return l
+	}
+	return message.Japanese
 }

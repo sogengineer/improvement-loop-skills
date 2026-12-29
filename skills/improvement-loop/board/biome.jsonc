@@ -359,6 +359,26 @@
       }
     },
     {
+      // 言葉の表の欄の名は、表の定数の名前と同じ。
+      "includes": ["src/interface/copy/ui-labels.ts", "src/interface/copy/ui-labels-en.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": {
+              "level": "error",
+              "options": {
+                "strictCase": false,
+                "requireAscii": true,
+                "conventions": [
+                  { "selector": { "kind": "objectLiteralProperty" }, "formats": ["camelCase", "CONSTANT_CASE"] }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["test/**"],
       "linter": {
         "rules": {

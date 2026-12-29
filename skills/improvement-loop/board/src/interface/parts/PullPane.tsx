@@ -3,8 +3,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { type ReactNode, useId, useRef } from "react";
 import type { PrView, PullView } from "@/domain/views/pull.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { GITHUB_ICON, OFFLINE_ICON, PREV_ICON } from "@/interface/copy/ui-icons";
-import { gitHubText, pullPlaceText, pullsName, repoPrText, UI } from "@/interface/copy/ui-labels";
 import { DetailNotice } from "@/interface/parts/DetailNotice";
 import { PrBody } from "@/interface/parts/PrBody";
 import { Prose } from "@/interface/parts/Prose";
@@ -30,6 +30,7 @@ function InnerLink({ href, children }: { readonly href: string; readonly childre
 
 /** 番号と URL は記録の物を使い、GitHub に聞けなくても開けるようにする */
 function GitHubButtons({ links }: Pick<PullView, "links">): ReactNode {
+  const { gitHubText, UI } = useCopy();
   return links.map((link) =>
     link.url === null ? null : (
       <Button
@@ -53,6 +54,7 @@ function Head({
   why,
   onChange,
 }: Pick<PaneMoves, "onChange"> & { readonly view: PullView; readonly why: string }): ReactNode {
+  const { pullPlaceText, pullsName, UI } = useCopy();
   const name = pullsName(view.links.map((link) => link.number));
   return (
     <header className="lb-pull-head">
@@ -75,6 +77,7 @@ function Head({
 }
 
 function Why({ why }: Pick<PullView, "why">): ReactNode {
+  const { UI } = useCopy();
   if (why.kind === "ok" && why.items.length === 0) {
     return null;
   }
@@ -94,6 +97,7 @@ function Why({ why }: Pick<PullView, "why">): ReactNode {
 
 /** 番号は入れる順なので、これからマージする要求だけに付ける */
 function RepoList({ items, inOrder }: { readonly items: readonly PrView[]; readonly inOrder: boolean }): ReactNode {
+  const { repoPrText, UI } = useCopy();
   const rows = items.map((item) => (
     <li key={prKey(item)}>
       <span>
@@ -110,11 +114,13 @@ function RepoList({ items, inOrder }: { readonly items: readonly PrView[]; reado
 }
 
 function Body({ item, top }: { readonly item: PrView; readonly top: 4 | 5 }): ReactNode {
+  const { UI } = useCopy();
   return item.body.length === 0 ? <p>{UI.noBody}</p> : <PrBody parts={item.body} url={item.url} top={top} />;
 }
 
 /** またがる要求では、どのリポジトリの本文かを小見出しで分け、本文の見出しをその下の深さにする */
 function Bodies({ items }: { readonly items: readonly PrView[] }): ReactNode {
+  const { repoPrText, UI } = useCopy();
   return (
     <section className="lb-pull-body">
       <h3>{UI.pullBody}</h3>
@@ -131,6 +137,7 @@ function Bodies({ items }: { readonly items: readonly PrView[] }): ReactNode {
 }
 
 function Pulls({ pulls, acts }: Pick<PullView, "pulls" | "acts">): ReactNode {
+  const { UI } = useCopy();
   if (pulls.kind === "waiting" && pulls.load === "loading") {
     return (
       <p className="lb-sup" role="status">
@@ -155,6 +162,7 @@ function Pulls({ pulls, acts }: Pick<PullView, "pulls" | "acts">): ReactNode {
 }
 
 function Contents({ view }: { readonly view: PullView }): ReactNode {
+  const { UI } = useCopy();
   return (
     <>
       <Why why={view.why} />
@@ -176,6 +184,7 @@ export function PullPane({
   list,
   ...moves
 }: PaneMoves & { readonly view: PullView | null; readonly list: string }): ReactNode {
+  const { UI } = useCopy();
   const why = useId();
   const key = view?.key ?? "";
   const shown = useRef(key);

@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 )
 
 const conflictLimit = 8 * time.Second
 
-func (s *Source) Conflicts(base, head string) boardview.PullConflicts {
+func (s *Source) Conflicts(base, head string, l message.Language) boardview.PullConflicts {
 	unknown := boardview.PullConflicts{Files: []boardview.ConflictFile{}}
 	pinned, err := s.pinned()
 	if err != nil || !commitHash.MatchString(base) || !commitHash.MatchString(head) {
@@ -46,8 +47,8 @@ func (s *Source) Conflicts(base, head string) boardview.PullConflicts {
 	for i := range out.Files {
 		file := &out.Files[i]
 		var mine, theirs error
-		file.Mine, mine = commitTitles(git, "--no-merges", base+".."+head, file.Path)
-		file.Theirs, theirs = commitTitles(git, "--first-parent", head+".."+base, file.Path)
+		file.Mine, mine = commitTitles(git, l, file.Path, "--no-merges", base+".."+head)
+		file.Theirs, theirs = commitTitles(git, l, file.Path, "--first-parent", head+".."+base)
 		if mine != nil || theirs != nil {
 			return unknown
 		}
@@ -56,12 +57,12 @@ func (s *Source) Conflicts(base, head string) boardview.PullConflicts {
 }
 
 // WHY: 素の名で渡すと、* や [ を含む名が型として読まれ、似た名のファイルの題が混ざる
-func commitTitles(git func(...string) (string, error), only, span, file string) ([]string, error) {
+func commitTitles(git func(...string) (string, error), l message.Language, file, only, span string) ([]string, error) {
 	out, err := git("log", only, "--no-show-signature", "--max-count=3", "--format=%s%x00%b%x01", span, "--", ":(literal)"+file)
 	titles := []string{}
 	for _, one := range strings.Split(out, "\x01") {
 		if subject, body, found := strings.Cut(strings.TrimPrefix(one, "\n"), "\x00"); found {
-			titles = append(titles, boardview.CommitTitle(subject, body))
+			titles = append(titles, boardview.CommitTitle(subject, body, l))
 		}
 	}
 	return titles, err

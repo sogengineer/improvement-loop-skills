@@ -31,7 +31,7 @@ func EncodeOrder(o Order) ([]byte, error) {
 	o.Format = Format
 	out, err := json.MarshalIndent(o, "", " ")
 	if err != nil {
-		return nil, message.Errorf("包みの入力を作れない: %w", "Cannot create the input for the step wrapper: %w", err)
+		return nil, message.Errorf("包みの入力を作れない: %w", "Cannot build the wrapper input: %w", err)
 	}
 	return out, nil
 }
@@ -39,10 +39,11 @@ func EncodeOrder(o Order) ([]byte, error) {
 func DecodeOrder(raw []byte) (Order, error) {
 	var o Order
 	if err := json.Unmarshal(raw, &o); err != nil {
-		return Order{}, message.Errorf("包みの入力を読めない: %w", "Cannot read the input for the step wrapper: %w", err)
+		return Order{}, message.Errorf("包みの入力を読めない: %w", "Cannot read the wrapper input: %w", err)
 	}
 	if o.Format != Format {
-		return Order{}, message.Errorf("包みの入力の形の版 %d は、この実行ファイルの版 %d と違う", "The step wrapper input has format version %d, which differs from version %d of this binary", o.Format, Format)
+		return Order{}, message.Errorf("包みの入力の形の版 %d は、この実行ファイルの版 %d と違う",
+			"The wrapper input has format version %d, but this executable uses version %d", o.Format, Format)
 	}
 	return o, nil
 }

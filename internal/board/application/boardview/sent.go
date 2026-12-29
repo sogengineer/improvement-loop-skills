@@ -8,6 +8,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/wording"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -20,7 +21,7 @@ type sending struct {
 }
 
 func (r relay) send(i int, id domain.StepID) ([]Group, *int, []string) {
-	out := &sending{}
+	out := &sending{g: groups{language: r.s.snap.Language}}
 	for _, u := range r.last(i) {
 		res, ok := result.Decode(u.ended.StepResult())
 		if !ok || u.ended.Reason() != domain.ReplyRecorded {
@@ -51,7 +52,7 @@ func (r relay) titles(hashes []string) []string {
 	found := r.subjects(hashes)
 	for _, hash := range hashes {
 		if found[hash] != "" {
-			out = append(out, wording.Clean(found[hash]))
+			out = append(out, wording.Clean(found[hash], r.s.snap.Language))
 		}
 	}
 	return out
@@ -133,10 +134,10 @@ func (s *sending) accept(a *result.Accept, design *result.Design) {
 	s.count += len(a.Criteria)
 	met, unmet := verdicts(a, design)
 	for _, id := range met {
-		s.g.put("met", nil, criterionText(design, id))
+		s.g.put("met", nil, criterionText(design, id, s.g.language))
 	}
 	for _, id := range unmet {
-		s.g.put("unmet", nil, criterionText(design, id))
+		s.g.put("unmet", nil, criterionText(design, id, s.g.language))
 	}
 	if a.PullBodyText != "" {
 		s.g.pullBody(nil, a.PullBodyText)
@@ -170,7 +171,7 @@ func (s *sending) publish(p *result.Publish, ended domain.Entry) {
 		why = ended.Note()
 	}
 	lines, more := failLines(why)
-	s.g.add("refused", nil, lines...)
+	s.g.add("refused", nil, refusedLines(lines, why, s.g.language)...)
 	s.g.cut("refused", more)
 }
 
@@ -197,12 +198,12 @@ func criteriaTexts(d *result.Design) []string {
 	return out
 }
 
-func criterionText(d *result.Design, id string) string {
+func criterionText(d *result.Design, id string, l message.Language) string {
 	if n := slices.IndexFunc(d.Criteria, func(c result.Criterion) bool { return c.ID == id }); n >= 0 {
 		return d.Criteria[n].Text
 	}
 	// WHY: 設計に無い条件の判定でも受け入れは戻る。空で返すと、戻した理由が並ばない
-	return "設計に無い条件（" + id + "）"
+	return message.New("設計に無い条件（%s）", "Criterion not in the design (%s)", id).In(l)
 }
 
 func bullets(body string) []string {
@@ -214,20 +215,23 @@ func bullets(body string) []string {
 	return out
 }
 
-type groups []Group
+type groups struct {
+	all      []Group
+	language message.Language
+}
 
 func (g *groups) at(kind string, from *From) *Group {
-	n := slices.IndexFunc(*g, func(o Group) bool { return o.Kind == kind })
+	n := slices.IndexFunc(g.all, func(o Group) bool { return o.Kind == kind })
 	if n < 0 {
-		*g, n = append(*g, Group{Kind: kind, From: from, Items: []string{}}), len(*g)
+		g.all, n = append(g.all, Group{Kind: kind, From: from, Items: []string{}}), len(g.all)
 	}
-	return &(*g)[n]
+	return &g.all[n]
 }
 
 func (g *groups) add(kind string, from *From, texts ...string) {
 	for _, text := range texts {
 		if strings.TrimSpace(text) != "" {
-			g.put(kind, from, wording.Clean(text))
+			g.put(kind, from, wording.Clean(text, g.language))
 		}
 	}
 }
@@ -254,4 +258,4 @@ func (g *groups) cut(kind string, more int) {
 	}
 }
 
-func (g *groups) list() []Group { return append([]Group{}, *g...) }
+func (g *groups) list() []Group { return append([]Group{}, g.all...) }

@@ -4,12 +4,37 @@ package desktop
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sync/errgroup"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardhttp"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
+
+func TestTheFirstWindowOpensInTheGivenLanguage(t *testing.T) {
+	screen := t.TempDir()
+	if err := os.WriteFile(filepath.Join(screen, "index.html"), []byte("<head></head>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, language := range []message.Language{message.Japanese, message.English} {
+		handler, err := (&boardhttp.Server{Screen: screen, Log: io.Discard}).Handler(access(language))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := httptest.NewRecorder()
+		handler.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "wails://localhost/", nil))
+		if want := `<meta name="loop-board-language" content="` + string(language) + `">`; !strings.Contains(got.Body.String(), want) {
+			t.Fatalf("%d %s", got.Code, got.Body.String())
+		}
+	}
+}
 
 func TestGateHoldsOnlyReadsAndWritesUntilTheEnvironmentIsReady(t *testing.T) {
 	served := 0

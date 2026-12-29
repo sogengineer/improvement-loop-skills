@@ -4,7 +4,7 @@ import { Markdown, type MarkdownComponents } from "@astryxdesign/core/Markdown";
 import { Text } from "@astryxdesign/core/Text";
 import { Children, isValidElement, type ReactNode } from "react";
 import type { FreeText } from "@/contract/free-text";
-import { UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 
 /** 自由文を字にする唯一の部品。行数で切ったときの全文は Text の浮かぶ説明が出す。blank は空の字の代わり */
 export function Prose({
@@ -44,6 +44,7 @@ const unlinked = (children: ReactNode): ReactNode =>
 
 /** 相対の宛先と # はこの画面の中を指してしまうので、外の URL だけを押せるようにする */
 function OutLink({ href, children }: { readonly href: string; readonly children: ReactNode }): ReactNode {
+  const { UI } = useCopy();
   return /^https?:\/\//i.test(href) ? (
     <Link href={href} newTabLabel={UI.newTab} isExternalLink type="inherit" color="inherit" hasUnderline>
       {unlinked(children)}

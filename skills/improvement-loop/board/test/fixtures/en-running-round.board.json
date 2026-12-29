@@ -1,0 +1,403 @@
+{
+ "schema": 2,
+ "now": 1797898320000,
+ "loops": [
+  {
+   "key": "3f9a0c1be27d",
+   "name": "Improve text recognition",
+   "repo": {
+    "id": "example/ouchi-app",
+    "name": "ouchi-app"
+   },
+   "project": {
+    "id": "Ouchi App",
+    "name": "Ouchi App"
+   },
+   "approve": "required",
+   "talks": true,
+   "view": {
+    "startedAt": 1797894660000,
+    "round": {
+     "number": 1,
+     "phase": "themes",
+     "since": null
+    },
+    "runner": {
+     "state": "working",
+     "running": 3,
+     "signalAt": 1797898260000,
+     "resumeAt": null,
+     "why": null,
+     "canHalt": true,
+     "canResume": false
+    },
+    "turns": 3,
+    "roundTurns": [],
+    "steps": [
+     {
+      "id": "intake",
+      "name": "Intake",
+      "minutes": null
+     },
+     {
+      "id": "design",
+      "name": "Design",
+      "minutes": 9
+     },
+     {
+      "id": "implement",
+      "name": "Implement",
+      "minutes": 6
+     },
+     {
+      "id": "check",
+      "name": "Checks",
+      "minutes": 5
+     },
+     {
+      "id": "review",
+      "name": "Review",
+      "minutes": 4
+     },
+     {
+      "id": "accept",
+      "name": "Acceptance",
+      "minutes": 3
+     },
+     {
+      "id": "publish",
+      "name": "Publish PR",
+      "minutes": 8
+     },
+     {
+      "id": "retro",
+      "name": "Retro",
+      "minutes": null
+     }
+    ],
+    "figures": {
+     "adopted": 8,
+     "prs": 1,
+     "untouched": 1,
+     "medianMinutes": null,
+     "tokens": [],
+     "asks": 2,
+     "answerMinutes": 0,
+     "restarts": 0,
+     "reschedules": 0
+    },
+    "themes": [
+     {
+      "lane": "r1/Keep the date and total even when text recognition fails on a shot",
+      "title": "Keep the date and total even when text recognition fails on a shot",
+      "step": "publish",
+      "state": "awaiting_merge",
+      "since": 1797897600000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": null,
+      "turns": [],
+      "received": null,
+      "prs": [
+       {
+        "number": 226,
+        "url": "https://github.com/example/ouchi-app/pull/226",
+        "state": "draft",
+        "checks": "passed",
+        "order": 1,
+        "after": []
+       }
+      ],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": true,
+      "summary": "When recognition fails on a shot, its amount is missing from the line items and nobody notices.",
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/Don't stop line item prefetch while saving a category name",
+      "title": "Don't stop line item prefetch while saving a category name",
+      "step": "publish",
+      "state": "escalated",
+      "since": 1797896460000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": {
+       "at": null,
+       "minutes": 8
+      },
+      "turns": [
+       {
+        "lane": "r1/Don't stop line item prefetch while saving a category name/main-1",
+        "kind": "escalation",
+        "at": 1797896460000,
+        "question": null,
+        "escalation": {
+         "title": "PR checks failed, so this can't continue",
+         "what": "Attempts: 3. This PR is no longer a draft, so the loop won't change it.",
+         "retry": "If the cause of the failure remains, it will stop again. Fix the PR first.",
+         "tries": 3,
+         "quit": "merge"
+        }
+       }
+      ],
+      "received": null,
+      "prs": [
+       {
+        "number": null,
+        "url": null,
+        "state": "open",
+        "checks": "failed",
+        "order": null,
+        "after": []
+       }
+      ],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": true,
+      "summary": null,
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/Let the user's Cancel work right away during offline reading",
+      "title": "Let the user's Cancel work right away during offline reading",
+      "step": "implement",
+      "state": "running",
+      "since": 1797898140000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": {
+       "at": 1797899700000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": "Cancel doesn't work during reading, so users can wait up to 15 seconds.",
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 3
+      },
+      "steers": 1
+     },
+     {
+      "lane": "r1/Refactoring: move the cropping math into a pure function and test it",
+      "title": "Refactoring: move the cropping math into a pure function and test it",
+      "step": "implement",
+      "state": "asking",
+      "since": 1797897300000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": {
+       "at": null,
+       "minutes": 26
+      },
+      "turns": [
+       {
+        "lane": "r1/Refactoring: move the cropping math into a pure function and test it/s1",
+        "kind": "question",
+        "at": 1797897300000,
+        "question": {
+         "id": "q1",
+         "title": "Should reading stop when the receipt is off the left or top edge of the image?",
+         "premise": "Only the area around the receipt goes to recognition. Today a receipt off the right or bottom is skipped, but off the left or top the image edge is read.",
+         "choices": [
+          {
+           "id": "skip-outside",
+           "name": "Also skip when off the left or top",
+           "effect": "Matches the criteria. The edge of an image without a receipt isn't read, so other paper there isn't mistaken for items"
+          },
+          {
+           "id": "keep",
+           "name": "Keep the current behavior",
+           "effect": "Behavior doesn't change. The criteria need to say that only the right, bottom and tiny receipts are skipped"
+          }
+         ],
+         "recommended": "skip-outside",
+         "why": "Only images without a receipt change, and the text found there isn't a line item.",
+         "quit": "theme"
+        },
+        "escalation": null
+       }
+      ],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": true,
+      "summary": "The cropping math is mixed into screen parts, so tests can't protect it.",
+      "started": true,
+      "slices": {
+       "done": 0,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/Don't take an old reply from before a pause as the current line item",
+      "title": "Don't take an old reply from before a pause as the current line item",
+      "step": "review",
+      "state": "running",
+      "since": 1797898200000,
+      "lap": 2,
+      "wakeAt": null,
+      "forecast": {
+       "at": 1797899100000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": null,
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/Don't show the forgotten-item dialog while the AI reply is being written",
+      "title": "Don't show the forgotten-item dialog while the AI reply is being written",
+      "step": "check",
+      "state": "running",
+      "since": 1797898260000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": {
+       "at": 1797899460000,
+       "minutes": null
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": null,
+      "started": true,
+      "slices": {
+       "done": 1,
+       "total": 1
+      },
+      "steers": 0
+     },
+     {
+      "lane": "r1/Give up on the exchange rate request within the 3-second budget",
+      "title": "Give up on the exchange rate request within the 3-second budget",
+      "step": "design",
+      "state": "asking",
+      "since": 1797897720000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": {
+       "at": null,
+       "minutes": 35
+      },
+      "turns": [
+       {
+        "lane": "r1/Give up on the exchange rate request within the 3-second budget",
+        "kind": "question",
+        "at": 1797897720000,
+        "question": {
+         "id": "q2",
+         "title": "Where should the 3 seconds start for a trial request made in previous-day-rate mode?",
+         "premise": "After repeated failures only the previous day's rate is used, with a trial every 30 seconds. You decided the 3 seconds start just before fetching the value.",
+         "choices": [
+          {
+           "id": "one-window",
+           "name": "One 3-second budget from check to amount",
+           "effect": "Ends within 3 seconds. Time spent checking cuts the time to fetch, so today's rate may be harder to get back"
+          },
+          {
+           "id": "two-windows",
+           "name": "3 seconds to check, another 3 for the value",
+           "effect": "The amount can take up to 6 seconds"
+          },
+          {
+           "id": "normal-only",
+           "name": "Leave the trial as is and fix only normal requests",
+           "effect": "If the check never returns in a trial, it never ends and today's rate can't come back"
+          }
+         ],
+         "recommended": "one-window",
+         "why": "It meets the requirement to show the amount within 3 seconds, and trials can no longer hang.",
+         "quit": "theme"
+        },
+        "escalation": null
+       }
+      ],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": "Without a reply for the rate, the app can't leave the previous day's value.",
+      "started": true,
+      "slices": null,
+      "steers": 0
+     },
+     {
+      "lane": "r1/Operations metrics: daily counts of unreadable images and response speed",
+      "title": "Operations metrics: daily counts of unreadable images and response speed",
+      "step": "design",
+      "state": "waiting",
+      "since": 1797897660000,
+      "lap": 1,
+      "wakeAt": null,
+      "forecast": {
+       "at": null,
+       "minutes": 35
+      },
+      "turns": [],
+      "received": null,
+      "prs": [],
+      "endedAt": null,
+      "abandonedWhy": null,
+      "human": false,
+      "summary": null,
+      "started": false,
+      "slices": null,
+      "steers": 0
+     }
+    ],
+    "past": [],
+    "deferred": [
+     {
+      "title": "While sorting is undecided, pressing a filter leaves the list in its old order",
+      "reconsider": "When a device or situation is confirmed even once on real hardware or in usage logs"
+     },
+     {
+      "title": "When shooting receipts in a row or closing the screen, only the last image reaches the line items",
+      "reconsider": "When a theme slot is free, or a lost image is confirmed by observation or logs"
+     }
+    ],
+    "queued": [
+     {
+      "name": "2026-12-22-board-1.md",
+      "title": "Let the alert sound volume be chosen in settings",
+      "at": 1797898260000
+     }
+    ],
+    "nextRound": true
+   }
+  }
+ ]
+}

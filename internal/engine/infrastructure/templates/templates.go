@@ -9,7 +9,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/brief"
 )
 
-//go:embed text/*.md
+//go:embed text/*.md english/*.md
 var files embed.FS
 
 type embedded struct{ files fs.FS }
@@ -19,7 +19,11 @@ func New() brief.TemplateSource {
 }
 
 func (e embedded) Text(name string) (string, error) {
-	raw, err := fs.ReadFile(e.files, "text/"+name+".md")
+	path := "text/" + name + ".md"
+	if name == brief.EnglishPullBodyTemplate {
+		path = name + ".md"
+	}
+	raw, err := fs.ReadFile(e.files, path)
 	if err != nil {
 		return "", fmt.Errorf("雛形 %s が無い: %w", name, err)
 	}

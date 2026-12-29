@@ -1,6 +1,6 @@
 import { Link } from "@astryxdesign/core/Link";
 import type { ReactNode } from "react";
-import { fullPrName, prName, UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 
 /** PR の番号。URL があれば新しいタブのリンクにする（外へ出るアイコンは Link が付ける） */
 export function PrLink({
@@ -12,6 +12,7 @@ export function PrLink({
   readonly url: string | null;
   readonly full?: boolean;
 }): ReactNode {
+  const { fullPrName, prName, UI } = useCopy();
   const words = full ? fullPrName(number) : prName(number);
   return (
     <span className="lb-pr">

@@ -7,10 +7,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -20,6 +21,11 @@ const (
 	planJoin    = ","
 	failureHead = "失敗: "
 	fullRunHead = "- 判定: すべて回す（"
+)
+
+var (
+	failureExit = regexp.MustCompile(`（終了コード (\d+)）$`)
+	ownWords    = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}]`)
 )
 
 type checks struct {
@@ -48,7 +54,7 @@ func (c *checks) Plan(ctx context.Context, cwd string) ([]string, string, error)
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.plan)
 	if err := cmd.Run(); err != nil {
-		return nil, "", fmt.Errorf("検査を選べない: %w: %s", err, strings.TrimSpace(errOut.String()))
+		return nil, "", message.Errorf("検査を選べない: %w: %s", "Cannot choose the checks: %w: %s", err, strings.TrimSpace(errOut.String()))
 	}
 	var ids []string
 	var reason string
@@ -76,12 +82,12 @@ func (c *checks) Run(ctx context.Context, cwd, check string) (bool, domain.Span,
 		return c.runCommand(ctx, cwd, check, command)
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.run)
-	return c.timed(cmd, "検査を回せない", func(code int) error {
-		return fmt.Errorf("終了コード %d: %s", code, failedLine(out.String(), errOut.String()))
+	return c.timed(cmd, message.New("検査を回せない", "Cannot run the checks"), func(code int) error {
+		return message.Errorf("終了コード %d: %s", "exit code %d: %s", code, failedText(out.String(), errOut.String()))
 	})
 }
 
-func (c *checks) timed(cmd *bounded.Cmd, cannot string, failed func(code int) error) (bool, domain.Span, error) {
+func (c *checks) timed(cmd *bounded.Cmd, cannot message.Text, failed func(code int) error) (bool, domain.Span, error) {
 	started, err := c.now(), cmd.Run()
 	took := domain.Span(c.now() - started)
 	var exit *exec.ExitError
@@ -91,7 +97,7 @@ func (c *checks) timed(cmd *bounded.Cmd, cannot string, failed func(code int) er
 	case errors.As(err, &exit):
 		return false, took, failed(exit.ExitCode())
 	}
-	return false, took, fmt.Errorf("%s: %w", cannot, err)
+	return false, took, message.Errorf("%s: %w", "%s: %w", cannot, err)
 }
 
 func failedLine(out, errOut string) string {
@@ -101,4 +107,41 @@ func failedLine(out, errOut string) string {
 		}
 	}
 	return Excerpt(out + "\n" + errOut)
+}
+
+// WHY: checkplan は日本語の表を前後に出すので、英語では落ちた検査の道具の出力だけを抜き出す
+func failedText(out, errOut string) message.Text {
+	ja, en := failedLine(out, errOut), Excerpt(out+"\n"+errOut)
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(l), failureHead); ok {
+			id := failureExit.ReplaceAllString(name, "")
+			name = failureExit.ReplaceAllString(name, " (exit code $1)")
+			en = name + "\n" + Excerpt(strings.Join(toolLines(lines[:i], id), "\n")+"\n"+errOut)
+			break
+		}
+	}
+	return message.Rendered(ja, en)
+}
+
+// WHY: 見出しの名・選んだ理由・単位の表は日本語なので、残すと英語の落ちた理由に混じる
+func toolLines(lines []string, id string) []string {
+	head := -1
+	for i, l := range lines {
+		if strings.HasPrefix(l, "=== "+id+" ") && strings.HasSuffix(l, " ===") {
+			head = i
+		}
+	}
+	if head < 0 {
+		return lines
+	}
+	kept, table := []string{"=== " + id + " ==="}, false
+	for _, l := range lines[head+1:] {
+		table = strings.HasPrefix(l, "| "+id+" の単位 ") || table && strings.HasPrefix(l, "|")
+		own := strings.HasPrefix(l, id+" の単位を") || strings.HasPrefix(l, id+": ") && ownWords.MatchString(l)
+		if !table && !own {
+			kept = append(kept, l)
+		}
+	}
+	return kept
 }

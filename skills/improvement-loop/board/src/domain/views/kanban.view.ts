@@ -1,5 +1,5 @@
 import type { FreeText, LoopBoard, Pulls, StepId, Theme } from "@/contract/loop-board.types";
-import { formatClock, formatDay, type Span, spanOf } from "@/domain/durations";
+import { type Day, dayOf, formatClock, type Span, spanOf } from "@/domain/durations";
 import { cardMark, type Mark } from "@/domain/marks";
 import type { LoadKind } from "@/domain/poll-plan";
 import { type PrRef, prRefs } from "@/domain/pr-ref";
@@ -89,7 +89,7 @@ export type QueuedCard = {
   readonly kind: "queued";
   readonly key: string;
   readonly queued: QueuedRequest;
-  readonly day: string;
+  readonly day: Day;
   readonly clock: string;
   readonly unread: boolean;
   readonly place: Place;
@@ -257,7 +257,7 @@ function queuedCards(loops: readonly LoopBoard[], frame: Frame): readonly Queued
         kind: "queued",
         key: additionKey({ kind: "cancel", loop: loop.key, name }),
         queued,
-        day: formatDay(at, frame.offset),
+        day: dayOf(at, frame.offset),
         clock: formatClock(at, frame.offset),
         unread: !loop.nextRound,
         place: placeOf(loop, frame),

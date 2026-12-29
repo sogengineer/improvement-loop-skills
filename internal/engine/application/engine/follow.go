@@ -10,6 +10,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -54,7 +55,7 @@ func (e *Engine) Follow(ctx context.Context, entries []domain.Entry, now domain.
 	if f := e.follow.Fetch; f != nil && (e.fetchedAt == 0 || now >= e.fetchedAt.Add(e.follow.FetchEvery)) {
 		e.fetchedAt = now
 		if err := f(ctx); err != nil {
-			e.fetchNote = "main を GitHub から取れなかった（前の先頭のまま続けた）: " + err.Error()
+			e.fetchNote = message.New("main を GitHub から取れなかった（前の先頭のまま続けた）: %s", "Could not fetch main from GitHub (went on with the previous head): %s", err).In(e.opts.Language)
 			out.Notes = append(out.Notes, e.fetchNote)
 		}
 	}
@@ -73,7 +74,7 @@ func (e *Engine) Follow(ctx context.Context, entries []domain.Entry, now domain.
 		for _, t := range following {
 			state, err := pull(ctx, wrap.ThemeBranch(shape.Order{Round: t.Round(), Theme: t.Name(), Branch: t.Branch()}))
 			if err != nil {
-				out.Notes = append(out.Notes, "PR の状態を聞けなかった（"+t.Lane()+"）: "+err.Error())
+				out.Notes = append(out.Notes, message.New("PR の状態を聞けなかった（%s）: %s", "Could not ask the state of the PR (%s): %s", t.Lane(), err).In(e.opts.Language))
 				continue
 			}
 			e.pulled[t.Lane()] = state

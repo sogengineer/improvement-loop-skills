@@ -2,8 +2,8 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import type { ReactNode } from "react";
 import type { AlertPermission } from "@/domain/alert-permission";
+import { useCopy } from "@/interface/app/CopyContext";
 import { ALERT_ICON } from "@/interface/copy/ui-icons";
-import { UI } from "@/interface/copy/ui-labels";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
 /** 通知を許すためのボタン。許した後は「通知オン」だけを出す */
@@ -14,6 +14,7 @@ export function AlertSwitch({
   readonly permission: AlertPermission;
   readonly onAsk: () => void;
 }): ReactNode {
+  const { UI } = useCopy();
   if (permission === "denied" || permission === "unsupported") {
     return null;
   }

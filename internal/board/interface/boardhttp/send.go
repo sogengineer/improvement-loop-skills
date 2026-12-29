@@ -15,6 +15,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/interface/runnercli"
 )
@@ -119,7 +120,7 @@ func (s *Server) send(path string, loop boardview.LoopSource, body []byte) (int,
 		defer kept.resuming.Unlock()
 	}
 	if o.fresh {
-		v, err := s.view(loop)
+		v, err := s.view(loop, message.Japanese)
 		if err != nil {
 			return http.StatusInternalServerError, failed
 		}
@@ -133,7 +134,7 @@ func (s *Server) send(path string, loop boardview.LoopSource, body []byte) (int,
 	case path == restartPath && code == runnercli.ExitResumeNotStarted:
 		return http.StatusInternalServerError, notStarted
 	}
-	if v, err := s.view(loop); err == nil && !o.open(*v) {
+	if v, err := s.view(loop, message.Japanese); err == nil && !o.open(*v) {
 		return http.StatusConflict, gone
 	}
 	return http.StatusInternalServerError, failed
@@ -185,7 +186,7 @@ func (s *Server) request(loop boardview.LoopSource, body []byte) (int, string) {
 		return http.StatusBadRequest, refused
 	}
 	from := s.Now()
-	switch v, err := s.view(loop); {
+	switch v, err := s.view(loop, message.Japanese); {
 	case err != nil:
 		return http.StatusInternalServerError, failed
 	case !open(*v):
@@ -195,7 +196,7 @@ func (s *Server) request(loop boardview.LoopSource, body []byte) (int, string) {
 	case errors.Is(err, fs.ErrNotExist):
 		return http.StatusConflict, gone
 	case err != nil:
-		s.say(err.Error())
+		s.sayError(err)
 		return http.StatusInternalServerError, failed
 	}
 	if asked.Cancel != "" && intakeMayHaveRead(loop, from, s.Now()) {

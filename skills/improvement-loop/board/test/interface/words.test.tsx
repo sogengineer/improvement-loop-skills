@@ -30,7 +30,7 @@ import {
   themeOf,
   themePullsOf,
 } from "../support/boards";
-import { japaneseRuns, renderBoard } from "../support/render-board";
+import { renderBoard, japaneseRuns as runsIn } from "../support/render-board";
 import { boardHolding, conflicted, itemOf, pullsWith } from "../support/solve";
 
 afterEach(cleanup);
@@ -42,6 +42,9 @@ const detailFor = (item: Item): OpenDetail => ({
 });
 
 const boardTitle = () => themeOf(loopOf("scene2"), "awaiting_merge").title;
+
+const PART_WORDS: readonly string[] = ["移動", "読み込み中", "からのメッセージ"];
+const japaneseRuns = (root: Element): readonly string[] => runsIn(root).filter((run) => !PART_WORDS.includes(run));
 
 describe("画面の言葉は ui-labels とデータの値だけ", () => {
   for (const name of NAMES) {

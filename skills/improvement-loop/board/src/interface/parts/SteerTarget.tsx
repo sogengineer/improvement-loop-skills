@@ -7,12 +7,13 @@ import {
 import { type ReactNode, useId } from "react";
 import type { Item } from "@/domain/route";
 import type { SteerView, SteerTarget as Target } from "@/domain/views/steer.view";
-import { loopTitleText, STEER, targetStateText } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 
 const MENU_MAX_HEIGHT = 480;
 
 function Option({ target }: { readonly target: Target }): ReactNode {
+  const { STEER, targetStateText } = useCopy();
   const { id, title } = target;
   return (
     <DropdownMenuRadioItem
@@ -31,6 +32,7 @@ function Option({ target }: { readonly target: Target }): ReactNode {
 
 /** 題は自由文で label の字にできないので、読み上げの名は見えている字を指す */
 function Picked({ target, id }: { readonly target: Target; readonly id: string }): ReactNode {
+  const { STEER } = useCopy();
   return (
     <span className="lb-steer-picked" id={id}>
       <span className="lb-steer-mark">{STEER.targetMark}</span>
@@ -47,6 +49,7 @@ export function SteerTarget({
   readonly view: SteerView;
   readonly onTarget: (item: Item) => void;
 }): ReactNode {
+  const { loopTitleText, STEER } = useCopy();
   const id = useId();
   const { groups, target, frozen } = view;
   if (groups.length === 0) {

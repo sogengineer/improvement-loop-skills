@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { boardOf, loopOf, themeOf } from "../support/boards";
-import { drawerIn, liveLoop } from "../support/live-board";
+import { choiceRadios, drawerIn, liveLoop } from "../support/live-board";
 import { renderBoard } from "../support/render-board";
 
 afterEach(cleanup);
@@ -45,7 +45,8 @@ describe("キーボードだけで操作する（AC2）", () => {
     await run.user.keyboard("{Enter}");
     run.urlHash.change(card?.getAttribute("href") ?? "");
     await waitFor(() => expect(drawerIn(run.container)).not.toBeNull());
-    (await screen.findAllByRole("radio"))[0]?.focus();
+    await waitFor(() => expect(choiceRadios()).toHaveLength(2));
+    choiceRadios()[0]?.focus();
     await run.user.keyboard("{ArrowDown}");
     screen.getByRole("button", { name: "選んだ答えを送る" }).focus();
     await run.user.keyboard("{Enter}");

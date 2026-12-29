@@ -2,14 +2,15 @@ import { Button } from "@astryxdesign/core/Button";
 import { Link } from "@astryxdesign/core/Link";
 import { type ReactNode, useRef } from "react";
 import type { MergeLeft, MergeNote as Note } from "@/domain/views/merge.view";
-import { MERGE_LEFTS, mergeNoteText, requestName, UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 
 /** 番号を押すと、その要求の中身を開く。読んでいる中身は勝手に替えない */
 function Left({ left }: { readonly left: MergeLeft }): ReactNode {
+  const { MERGE_LEFTS, requestName, LIST_JOIN, leftGap } = useCopy();
   return (
     <p>
       {left.items
-        .map((item, i) => ({ ...item, join: i === 0 ? "" : "・" }))
+        .map((item, i) => ({ ...item, join: i === 0 ? "" : LIST_JOIN }))
         .map(({ key, href, prs, join }) => (
           <span key={key}>
             {join}
@@ -18,7 +19,7 @@ function Left({ left }: { readonly left: MergeLeft }): ReactNode {
             </Link>
           </span>
         ))}
-      {left.items.at(-1)?.prs.length === 0 ? "" : " "}
+      {leftGap(left.items.at(-1)?.prs.length !== 0)}
       {MERGE_LEFTS[left.result]}
     </p>
   );
@@ -32,6 +33,7 @@ export function MergeNote({
   readonly note: Note | null;
   readonly onClose: (id: number) => void;
 }): ReactNode {
+  const { mergeNoteText, UI } = useCopy();
   const box = useRef<HTMLDivElement>(null);
   return (
     <div className="lb-merge-note" ref={box} role="status" tabIndex={-1}>

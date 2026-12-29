@@ -14,6 +14,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -47,6 +48,7 @@ type Deps struct {
 	Wait        func(context.Context, domain.Span) error
 	FreeSlot    func()
 	MinFree     int64
+	Language    message.Language
 }
 
 const engineStepUsage = "engine_step"
@@ -55,12 +57,12 @@ func Run(ctx context.Context, d Deps, o shape.Order) error {
 	rows := step.Table()
 	at := slices.IndexFunc(rows, func(r step.Row) bool { return r.ID() == o.Step })
 	if at < 0 {
-		return fmt.Errorf("知らないステップ %q", o.Step)
+		return message.Errorf("知らないステップ %q", "Unknown step %q", o.Step)
 	}
 	row := rows[at]
 	entries, err := d.Entries()
 	if err != nil {
-		return fmt.Errorf("記録を読めない: %w", err)
+		return message.Errorf("記録を読めない: %w", "Cannot read the record: %w", err)
 	}
 	ws := &work{d: d, o: o, entries: entries, out: shape.Outcome{Lane: o.Lane, Token: o.Token, Step: o.Step, Model: o.Model, Reason: domain.ReplyRecorded}}
 	if !ws.lacksSpace(ctx, row) {
@@ -69,7 +71,7 @@ func Run(ctx context.Context, d Deps, o shape.Order) error {
 		}
 	}
 	if err := d.Outcomes.Write(o.ResultPath, ws.out); err != nil {
-		return fmt.Errorf("結果のファイルを書けない: %w", err)
+		return message.Errorf("結果のファイルを書けない: %w", "Cannot write the result file: %w", err)
 	}
 	return nil
 }
@@ -117,7 +119,7 @@ func (w *work) prepare(ctx context.Context, row step.Row) error {
 		w.branch, w.theme, from = SliceBranch(w.o), w.branch, []string{w.branch}
 	}
 	if err := w.d.Worktree.Prepare(ctx, w.o.Cwd, w.branch, from...); err != nil {
-		return fmt.Errorf("作業の場所を用意できない: %w", err)
+		return message.Errorf("作業の場所を用意できない: %w", "Cannot prepare the workspace: %w", err)
 	}
 	var err error
 	if row.ID() == domain.StepPublish {
@@ -127,7 +129,7 @@ func (w *work) prepare(ctx context.Context, row step.Row) error {
 	}
 	if row.ID() == domain.StepImplement || row.ID() == domain.StepPublish {
 		if w.mainHead, err = w.d.Worktree.Rev(w.o.Cwd, w.d.MainRef); err != nil {
-			return fmt.Errorf("main の先頭を読めない: %w", err)
+			return message.Errorf("main の先頭を読めない: %w", "Cannot read the head of main: %w", err)
 		}
 		w.from = append(w.from, w.mainHead)
 	}
@@ -136,18 +138,26 @@ func (w *work) prepare(ctx context.Context, row step.Row) error {
 	}
 	if w.d.Prepare != "" {
 		if passed, _, err := w.d.Checks.Run(ctx, w.o.Cwd, w.d.Prepare); err != nil || !passed {
-			return fmt.Errorf("作業の場所の準備（%s）が通らない: %w", w.d.Prepare, errors.Join(err, errors.New("終了コードが0でない")))
+			return message.Errorf("作業の場所の準備（%s）が通らない: %w", "The workspace preparation (%s) did not pass: %w", w.d.Prepare, notZeroExit(err))
 		}
 	}
 	if w.start, err = w.d.Worktree.Head(w.o.Cwd); err != nil {
-		return fmt.Errorf("始まりの先頭を読めない: %w", err)
+		return message.Errorf("始まりの先頭を読めない: %w", "Cannot read the starting head: %w", err)
 	}
 	if row.ID() == domain.StepImplement {
 		if w.since, err = w.d.Worktree.KeepStart(w.o.Cwd, startName(w.entries, w.o.Lane), w.start); err != nil {
-			return fmt.Errorf("コミットを数え始める所を残せない: %w", err)
+			return message.Errorf("コミットを数え始める所を残せない: %w", "Cannot keep the point to count commits from: %w", err)
 		}
 	}
 	return nil
+}
+
+// WHY: errors.Join で足すと組の誤りが外れ、英語のループでも日本語の字になる
+func notZeroExit(err error) error {
+	if err == nil {
+		return message.Errorf("終了コードが0でない", "the exit code is not 0")
+	}
+	return message.Errorf("%w\n終了コードが0でない", "%w\nthe exit code is not 0", err)
 }
 
 // WHY: 手元に残る、人が消した先頭や公開前の直しを混ぜて押し上げると、人の書き換えが戻る
@@ -167,7 +177,7 @@ func (w *work) fetchAdded(ctx context.Context) error {
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("PR に足されたコミットを取ってこられない: %w", err)
+		return message.Errorf("PR に足されたコミットを取ってこられない: %w", "Cannot fetch the commits added to the PR: %w", err)
 	}
 	return nil
 }
@@ -186,13 +196,13 @@ func startName(entries []domain.Entry, lane string) string {
 // WHY: 用意と実装の後の確かめが同じ取り込みをする。後では、エージェントが衝突を解いて取り込んでいれば済んでいて何もせず、解いていなければ同じ衝突が返る（用意の時の衝突を写すと、解いた直しまで断る）
 func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 	for _, from := range w.from {
-		message := "main を取り込んだ"
+		note := "main を取り込んだ"
 		if from == w.added {
-			message = "PR に足されたコミットを取り込んだ"
+			note = "PR に足されたコミットを取り込んだ"
 		}
-		conflicts, err := w.d.Worktree.MergeInto(ctx, w.o.Cwd, from, message)
+		conflicts, err := w.d.Worktree.MergeInto(ctx, w.o.Cwd, from, note)
 		if err != nil {
-			return nil, fmt.Errorf("%s を取り込めない: %w", from, err)
+			return nil, message.Errorf("%s を取り込めない: %w", "Cannot merge %s: %w", from, err)
 		}
 		out = append(out, conflicts...)
 	}
@@ -201,7 +211,7 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 	}
 	conflicts, err := w.d.Worktree.MergeApart(ctx, w.o.Cwd, w.theme, "テーマのブランチを取り込んだ")
 	if err != nil {
-		return nil, fmt.Errorf("%s を取り込めない: %w", w.theme, err)
+		return nil, message.Errorf("%s を取り込めない: %w", "Cannot merge %s: %w", w.theme, err)
 	}
 	return append(out, conflicts...), nil
 }
@@ -210,7 +220,7 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 func (w *work) agentWork(ctx context.Context) error {
 	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused()})
 	if err != nil {
-		return fmt.Errorf("依頼文を組めない: %w", err)
+		return message.Errorf("依頼文を組めない: %w", "Cannot build the brief: %w", err)
 	}
 	reply, usage, err := w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief)
 	w.out.Usage = usage
@@ -268,11 +278,11 @@ func (w *work) usedBranches(ctx context.Context, in *result.Intake) (out []strin
 		name := ThemeBranch(shape.Order{Branch: q.Branch})
 		local, remote, err := w.d.Worktree.Taken(ctx, w.o.Cwd, name)
 		if err != nil {
-			return nil, fmt.Errorf("%s が使われているか確かめられない: %w", name, err)
+			return nil, message.Errorf("%s が使われているか確かめられない: %w", "Cannot check whether %s is in use: %w", name, err)
 		}
 		number, _, _, err := w.d.Publisher.Pull(ctx, name)
 		if err != nil {
-			return nil, fmt.Errorf("%s の PR を聞けない: %w", name, err)
+			return nil, message.Errorf("%s の PR を聞けない: %w", "Cannot ask about the PR of %s: %w", name, err)
 		}
 		for _, used := range []struct {
 			is    bool
@@ -299,6 +309,10 @@ func (w *work) classify(err error) {
 		w.out.Reason, w.out.Denied = domain.PermissionDenied, denied.Operations
 	default:
 		w.out.Reason = domain.NoReply
+		// WHY: 理由を残さないと英語の人に失敗の原因が届かない。ja のループの記録は今のままにする
+		if w.d.Language == message.English {
+			w.out.Refusal = []string{message.FromError(err).In(message.English)}
+		}
 	}
 }
 
@@ -307,7 +321,7 @@ func (w *work) verify(ctx context.Context, res *result.Step) error {
 	if w.o.Step == domain.StepRetro && res.Retro != nil {
 		where, err := w.d.Figures(w.o.Round, w.entries)
 		if err != nil {
-			return fmt.Errorf("数字の表を書けない: %w", err)
+			return message.Errorf("数字の表を書けない: %w", "Cannot write the table of figures: %w", err)
 		}
 		res.Retro.Metrics = where
 		return nil
@@ -321,11 +335,11 @@ func (w *work) verify(ctx context.Context, res *result.Step) error {
 		return err
 	}
 	if impl.Commits, err = w.d.Worktree.CommitsSince(ctx, w.o.Cwd, w.since, w.from...); err != nil {
-		return fmt.Errorf("コミットを集められない: %w", err)
+		return message.Errorf("コミットを集められない: %w", "Cannot collect the commits: %w", err)
 	}
 	taken, err := w.d.Worktree.TakenIn(ctx, w.o.Cwd, w.since)
 	if err != nil {
-		return fmt.Errorf("取り込みのコミットを読めない: %w", err)
+		return message.Errorf("取り込みのコミットを読めない: %w", "Cannot read the merge commits: %w", err)
 	}
 	impl.Commits = slices.DeleteFunc(impl.Commits, func(c string) bool { return slices.Contains(taken, c) })
 	other, declared := w.since, w.o.Slice != "" && !progress.IsMainID(w.o.Slice)
@@ -334,10 +348,10 @@ func (w *work) verify(ctx context.Context, res *result.Step) error {
 	}
 	base, err := w.d.Worktree.MergedTree(ctx, w.o.Cwd, other, w.mainHead)
 	if err != nil {
-		return fmt.Errorf("数え始めかテーマと、main を合わせた木を作れない: %w", err)
+		return message.Errorf("数え始めかテーマと、main を合わせた木を作れない: %w", "Cannot build the tree merging main with the starting point or the theme: %w", err)
 	}
 	if impl.Files, err = w.d.Worktree.ChangedSince(w.o.Cwd, base); err != nil {
-		return fmt.Errorf("触ったファイルを集められない: %w", err)
+		return message.Errorf("触ったファイルを集められない: %w", "Cannot collect the touched files: %w", err)
 	}
 	impl.Merged = len(impl.Conflicts) == 0
 	if w.o.Slice != "" && impl.Merged {
@@ -358,14 +372,14 @@ func (w *work) joinSlice(ctx context.Context, impl *result.Implement, declared b
 	}
 	theme, err := w.d.Worktree.Where(w.o.Cwd, ThemeBranch(w.o))
 	if err != nil {
-		return fmt.Errorf("テーマの作業の場所を探せない: %w", err)
+		return message.Errorf("テーマの作業の場所を探せない: %w", "Cannot find the workspace of the theme: %w", err)
 	}
-	message := "スライス " + w.o.Slice + " を取り込んだ"
+	note := "スライス " + w.o.Slice + " を取り込んだ"
 	if !declared {
-		message = "main の取り込みの直しを取り込んだ"
+		note = "main の取り込みの直しを取り込んだ"
 	}
-	if impl.Conflicts, err = w.d.Worktree.MergeInto(ctx, theme, SliceBranch(w.o), message); err != nil {
-		return fmt.Errorf("スライスをテーマのブランチへ取り込めない: %w", err)
+	if impl.Conflicts, err = w.d.Worktree.MergeInto(ctx, theme, SliceBranch(w.o), note); err != nil {
+		return message.Errorf("スライスをテーマのブランチへ取り込めない: %w", "Cannot merge the slice into the theme branch: %w", err)
 	}
 	impl.Merged = len(impl.Conflicts) == 0
 	return nil

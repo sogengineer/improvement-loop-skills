@@ -3,11 +3,12 @@ import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/c
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import type { ReactNode } from "react";
 import type { TalkView } from "@/domain/views/talk.view";
-import { OPENINGS, TALK } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 
 /** 名を渡さないと、部品が英語の sender を読み上げる */
 function Line({ from, children }: { readonly from: "human" | "ai"; readonly children: ReactNode }): ReactNode {
+  const { TALK } = useCopy();
   const human = from === "human";
   return (
     <ChatMessage sender={human ? "user" : "assistant"} name={<VisuallyHidden>{TALK[from]}</VisuallyHidden>}>
@@ -26,6 +27,7 @@ export function TalkLog({
   readonly talk: TalkView;
   readonly onDraftSeen: () => void;
 }): ReactNode {
+  const { OPENINGS, TALK } = useCopy();
   return (
     <div className="lb-talk-scroll">
       <div className="lb-talk-lines">

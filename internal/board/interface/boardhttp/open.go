@@ -28,7 +28,7 @@ func (s *Server) openOutside(body []byte) (int, string) {
 		return http.StatusBadRequest, refused
 	}
 	if err := s.Open(target); err != nil {
-		s.say(err.Error())
+		s.sayError(err)
 		return http.StatusInternalServerError, failed
 	}
 	return http.StatusOK, recorded

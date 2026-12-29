@@ -4,15 +4,15 @@ package pullflow
 
 import (
 	"context"
-	"errors"
 	"sync"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/pulls"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
-var ErrRefused = errors.New("GitHub がマージを断った")
+var ErrRefused = message.Errorf("GitHub がマージを断った", "GitHub refused the merge")
 
 type Seen struct {
 	Repo   string `json:"repo"`

@@ -6,12 +6,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -28,7 +28,8 @@ const (
 const tableRel = "tools/check-plan.json"
 
 // WHY: 事前点検で断らないと、包みが結果を書けず「返答なし」を繰り返す
-var ErrNoWay = errors.New("検査の決め方が無い（対象のリポジトリに " + tableRel + " を置くか、設定の check-command を書く）")
+var ErrNoWay = message.Errorf("検査の決め方が無い（対象のリポジトリに %s を置くか、設定の check-command を書く）",
+	"There is no way to choose checks (put %s in the target repository, or set check-command)", tableRel)
 
 type Commands struct {
 	Check, Build, PrePublish, Guard, Lint, Project, MainRef, Prepare string
@@ -80,8 +81,8 @@ func (c *checks) runCommand(ctx context.Context, cwd, name, command string) (boo
 		dir = tmp
 	}
 	cmd, out, errOut := c.command(ctx, dir, []string{"/bin/sh", "-c", command})
-	return c.timed(cmd, name+" を回せない", func(code int) error {
-		return fmt.Errorf("%s が落ちた（終了コード %d）: %s", name, code, Excerpt(out.String()+"\n"+errOut.String()))
+	return c.timed(cmd, message.New("%s を回せない", "Cannot run %s", name), func(code int) error {
+		return message.Errorf("%s が落ちた（終了コード %d）: %s", "%s failed (exit code %d): %s", name, code, Excerpt(out.String()+"\n"+errOut.String()))
 	})
 }
 
@@ -111,7 +112,7 @@ func (c *checks) extract(ctx context.Context, ref, dir string, paths ...string) 
 		err = errors.Join(archive.Run(), unpack.Wait())
 	}
 	if err != nil {
-		return fmt.Errorf("%s %q を展開できない: %w: %s", ref, paths, err, strings.TrimSpace(errOut.String()))
+		return message.Errorf("%s %q を展開できない: %w: %s", "Cannot unpack %s %q: %w: %s", ref, paths, err, strings.TrimSpace(errOut.String()))
 	}
 	return nil
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
-var ErrFormat = message.Errorf("入力の形の版がこの実行ファイルと違う", "The input format version differs from this binary")
+var ErrFormat = message.Errorf("入力の形の版がこの実行ファイルと違う", "The input format version differs from this executable")
 
 func Read(path string) (shape.Order, error) {
 	raw, err := os.ReadFile(path)

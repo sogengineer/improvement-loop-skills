@@ -21,6 +21,7 @@ import { type Item, ROUND_LANE } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
 import { type Addition, conditionsOf } from "@/domain/steering";
 import type { TalkAsk } from "@/domain/talk";
+import { spokenNow } from "./spoken-language";
 
 const TIMEOUT_MS = 12000;
 const PULLS_TIMEOUT_MS = 30000;
@@ -31,6 +32,12 @@ const TOKEN_META = 'meta[name="loop-board-answer"]';
 const TOKEN_HEADER = "X-Loop-Board-Token";
 
 const withLoop = (path: string, loop: string): string => `${path}?loop=${encodeURIComponent(loop)}`;
+
+/** 始めた時点の言語を付ける。サーバーは付いていなければ日本語で返す */
+function inLanguage(url: string): string {
+  const language = spokenNow();
+  return language === null ? url : `${url}${url.includes("?") ? "&" : "?"}lang=${language}`;
+}
 
 /** キャッシュを使わず、時間切れで止める。読めないループは中身の側で分かるので、200 のほかは通信の失敗にする */
 async function read<T>(
@@ -47,12 +54,13 @@ async function read<T>(
 }
 
 /** アプリは起動のとき、シェルの環境を取り終えるまで（最長10秒）答えないので、TIMEOUT_MS はそれより長い */
-const fetchBoard = (): Promise<BoardFetch> => read("board.json", parseLoopBoard);
+const fetchBoard = (): Promise<BoardFetch> => read(inLanguage("board.json"), parseLoopBoard);
 
 const withItem = (path: string, { loop, lane }: Item): string =>
   `${withLoop(path, loop)}&lane=${encodeURIComponent(lane)}`;
 
-const fetchTheme = (item: Item): Promise<DetailFetch> => read(withItem("theme.json", item), parseThemeDetail);
+const fetchTheme = (item: Item): Promise<DetailFetch> =>
+  read(inLanguage(withItem("theme.json", item)), parseThemeDetail);
 
 /** 配る側はリポジトリを8つずつ、1つ5秒まで聞くので、数が多いと TIMEOUT_MS では待てない */
 const fetchPulls = (): Promise<PullsFetch> => read("pulls.json", parsePulls, PULLS_TIMEOUT_MS);
@@ -63,7 +71,7 @@ const fetchThemePulls = (item: Item): Promise<PullFetch> =>
 
 /** 配る側は PR 1本につき8秒まで調べるので、TIMEOUT_MS では待てないことがある */
 const fetchConflicts = (item: Item): Promise<ConflictsFetch> =>
-  read(withItem("conflict.json", item), parseConflicts, PULLS_TIMEOUT_MS);
+  read(inLanguage(withItem("conflict.json", item)), parseConflicts, PULLS_TIMEOUT_MS);
 
 export const httpBoardSource: BoardSource = { fetchBoard, fetchTheme, fetchPulls, fetchThemePulls, fetchConflicts };
 
@@ -203,7 +211,7 @@ function talkBody({ item, talk, draft }: TalkAsk): object {
 function talk(ask: TalkAsk): TalkCall {
   const stopping = new AbortController();
   const reply = deliver<TalkReply>({
-    url: withLoop("talk", ask.item.loop),
+    url: inLanguage(withLoop("talk", ask.item.loop)),
     body: talkBody(ask),
     timeout: TALK_TIMEOUT_MS,
     parse: parseTalkReply,

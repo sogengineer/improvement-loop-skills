@@ -2,7 +2,7 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import type { ReactNode, Ref } from "react";
 import type { QuestionAsk } from "@/domain/views/drawer.view";
-import { UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
 
 const TEXT_LIMIT = 2000;
@@ -10,11 +10,11 @@ const TEXT_LIMIT = 2000;
 type Edit = (choice: string, text: string) => void;
 
 /** 案の1つ。推す案には「推す案」の字を添える */
-function choiceLabel(name: ReactNode, recommended: boolean): ReactNode {
+function choiceLabel(name: ReactNode, recommended: string | null): ReactNode {
   return (
     <span>
       <span className="lb-choice-name">{name}</span>
-      {recommended && <span className="lb-badge">{UI.recommended}</span>}
+      {recommended !== null && <span className="lb-badge">{recommended}</span>}
     </span>
   );
 }
@@ -28,6 +28,7 @@ function Choices({
   readonly locked: boolean;
   readonly onEdit: Edit;
 }): ReactNode {
+  const { UI } = useCopy();
   const { question } = ask;
   return (
     <div className="lb-opts">
@@ -45,7 +46,10 @@ function Choices({
             <RadioListItem
               value={choice.id}
               align="first-line"
-              label={choiceLabel(<Prose text={choice.name} display="inline" />, choice.id === question.recommended)}
+              label={choiceLabel(
+                <Prose text={choice.name} display="inline" />,
+                choice.id === question.recommended ? UI.recommended : null,
+              )}
               description={<Prose text={choice.effect} type="supporting" />}
             />
           </div>
@@ -67,6 +71,7 @@ export function QuestionPanel({
   readonly answering: boolean;
   readonly onEdit: Edit;
 }): ReactNode {
+  const { UI } = useCopy();
   const { question } = ask;
   const locked = !answering || ask.send.busy !== null;
   return (

@@ -115,7 +115,7 @@ func (s folded) runnerView() Runner {
 		r.ResumeAt = millis(firstWake(s.all))
 	}
 	if r.State == runnerStalled {
-		why := wording.Stop(s.rec.Stall())
+		why := wording.Stop(s.rec.Stall(), s.snap.Language)
 		r.Why = &why
 	}
 	r.CanHalt = (r.State == runnerWorking || r.State == runnerIdle) && s.unfinished()
@@ -138,7 +138,7 @@ func (s folded) unfinished() bool {
 func (s folded) steps() []Step {
 	out := make([]Step, 0, len(domain.StepIDs()))
 	for _, id := range domain.StepIDs() {
-		row := Step{ID: string(id), Name: wording.Step(id)}
+		row := Step{ID: string(id), Name: wording.Step(id, s.snap.Language)}
 		if m, ok := s.minutes[id]; ok {
 			row.Minutes = &m
 		}
@@ -161,7 +161,7 @@ func (s folded) figures() Figures {
 	}
 	for _, name := range wording.Models() {
 		if f.PRs() > 0 && sums[name] > 0 {
-			out.Tokens = append(out.Tokens, Tokens{Model: name, PerPR: sums[name] / int64(f.PRs())})
+			out.Tokens = append(out.Tokens, Tokens{Model: wording.ModelName(name, s.snap.Language), PerPR: sums[name] / int64(f.PRs())})
 		}
 	}
 	return out
@@ -182,9 +182,10 @@ func (s folded) deferred() []Deferred {
 			if q.Verdict != verdictDefer {
 				continue
 			}
-			d := Deferred{Title: wording.Clean(q.Title), Reconsider: wording.NoReconsider}
+			l := s.snap.Language
+			d := Deferred{Title: wording.Clean(q.Title, l), Reconsider: wording.NoReconsider.In(l)}
 			if q.ReconsiderWhen != "" {
-				d.Reconsider = wording.Clean(q.ReconsiderWhen)
+				d.Reconsider = wording.Clean(q.ReconsiderWhen, l)
 			}
 			out = append(out, d)
 		}

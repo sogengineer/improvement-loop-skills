@@ -3,15 +3,42 @@
 package outcomefile
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/engine"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/stepfile"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
+
+// WHY: 偽の読み手では、実際の読み取りの誤りに日本語が残るのを検出できない
+func TestAResultThatCannotBeReadIsExplainedInTheLanguageOfTheLoop(t *testing.T) {
+	broken := filepath.Join(t.TempDir(), "broken.json")
+	old := filepath.Join(t.TempDir(), "old.json")
+	for path, text := range map[string]string{broken: "{", old: `{"format":-1}`} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	japanese := regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}]`)
+	issued := domain.NewIssuedEntry(domain.NewStamp(1, 1, "r1", 1), domain.NewRun(domain.StepIntake, domain.NewTarget("", ""), 1), 100)
+	for _, path := range []string{filepath.Join(t.TempDir(), "none.json"), broken, old} {
+		for _, l := range []message.Language{message.Japanese, message.English} {
+			e := engine.NewEngine(engine.Options{Language: l}, NewReader(), nil, nil, func() domain.Instant { return 2 })
+			_, err := e.Record(context.Background(), []domain.Entry{issued}, "r1", 1, path)
+			if !errors.Is(err, engine.ErrNoOutcome) || japanese.MatchString(err.Error()) != (l == message.Japanese) {
+				t.Errorf("%s の誤り: %v", l, err)
+			}
+		}
+	}
+}
 
 func TestOutcomeIsWrittenOnceAndReadsBackAsTheContractSays(t *testing.T) {
 	dir := t.TempDir()
@@ -71,7 +98,11 @@ func TestARefusedReplyIsReadBackWhole(t *testing.T) {
 }
 
 func TestWriteFailsWhenTheFolderIsMissing(t *testing.T) {
-	if err := NewWriter().Write(filepath.Join(t.TempDir(), "no", "out.json"), shape.Outcome{}); err == nil {
+	err := NewWriter().Write(filepath.Join(t.TempDir(), "no", "out.json"), shape.Outcome{})
+	if err == nil {
 		t.Fatal("置き場が無いのに成功した")
+	}
+	if got := message.FromError(err).In(message.English); regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}]`).MatchString(got) {
+		t.Errorf("英語の誤りに日本語が残る: %s", got)
 	}
 }

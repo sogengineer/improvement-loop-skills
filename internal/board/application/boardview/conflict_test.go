@@ -38,7 +38,7 @@ func TestCommitTitlesCarryTheNumberOfTheMergedPull(t *testing.T) {
 		{merge, "", "題の無いもの（#12）"},
 		{"Merge branch 'main'", "本文", "Merge branch 'main'"},
 	} {
-		if got := boardview.CommitTitle(c.subject, c.body); got != c.want {
+		if got := boardview.CommitTitle(c.subject, c.body, ""); got != c.want {
 			t.Errorf("%q %q: %q（%q のはず）", c.subject, c.body, got, c.want)
 		}
 	}

@@ -371,7 +371,7 @@ describe("窓の字", () => {
   it("調べている間と、調べられないときの字。無くなった後と対応待ちと読めないときは出さない", () => {
     const text = (over: Partial<SolveView>): string => {
       drawn(over);
-      const found = window_().querySelector('[role="status"]')?.textContent ?? "";
+      const found = window_().querySelector('.lb-confirm [role="status"]')?.textContent ?? "";
       cleanup();
       return found;
     };
