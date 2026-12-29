@@ -61,15 +61,18 @@ func TestAnUnmetConditionIsNeverALowFinding(t *testing.T) {
 	_, medium, _ := strings.Cut(got, "- medium: ")
 	medium, low, _ := strings.Cut(medium, "\n")
 	low, _, _ = strings.Cut(strings.TrimSpace(low), "\n")
-	if !strings.Contains(medium, "受け入れの条件か「人の追加の指定」を満たさない") || !strings.HasPrefix(low, "- low: 上のどれにも当たらない") || !strings.Contains(low, "がその入力を名指ししているなら、medium 以上") {
-		t.Errorf("中の決め方 %q・低の決め方 %q", medium, low)
+	if !strings.HasSuffix(medium, "または、受け入れの条件か「人の追加の指定」を満たさない（文章の質のように、動きに出ない物でも）。") {
+		t.Errorf("中の決め方: %q", medium)
+	}
+	if !strings.HasPrefix(low, "- low: 上のどれにも当たらない、") || !strings.Contains(low, "起きない物も low（受け入れの条件か「人の追加の指定」がその入力を名指ししているなら、medium 以上）。") {
+		t.Errorf("低の決め方: %q", low)
 	}
 }
 
 func TestTheImplementerRunsTheLintOfTheTouchedFilesBeforeCommitting(t *testing.T) {
 	for slice, lane := range map[string]string{"": "r1/t", "s1": "r1/t/s1"} {
 		got := implementRulesBrief(t, domain.StepImplement, wrap.BriefInputs{Order: shape.Order{Slice: slice, Lane: lane}})
-		if !strings.Contains(got, "\n- コミットの前に、触った所に関係するテストと、触ったファイルに掛かる lint・整形（") || !strings.Contains(got, "全体の検査は、エンジンが回す") {
+		if !strings.Contains(got, "\n- コミットの前に、触った所に関係するテストと、触ったファイルに掛かる lint・整形（プロジェクトに何種類かあれば全部）を回し、出た物を直す。ほかのテストと全体の検査は、エンジンが回すので回さない。") {
 			t.Errorf("レーン %s: %q", lane, got)
 		}
 	}
@@ -78,7 +81,7 @@ func TestTheImplementerRunsTheLintOfTheTouchedFilesBeforeCommitting(t *testing.T
 // WHY: 作りを替えてよいと書いた仕事が、設計に無い直しを禁じる文に負けると、また穴を1つずつ塞ぐ
 func TestTheTaskOfAFixOutranksTheBanOnWorkOutsideTheDesign(t *testing.T) {
 	got := implementRulesBrief(t, domain.StepImplement, wrap.BriefInputs{Order: shape.Order{Lane: "r1/t"}})
-	if !strings.Contains(got, "## 今回の仕事\n") || !strings.Contains(got, "「今回の仕事」に書いてある物のほかは、設計に無い直し") {
+	if !strings.Contains(got, "## 今回の仕事\n") || !strings.Contains(got, "「今回の仕事」に書いてある物のほかは、設計に無い直し・リファクタ・依存の追加をしない。") {
 		t.Errorf("%q", got)
 	}
 }

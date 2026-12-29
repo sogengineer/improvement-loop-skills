@@ -78,7 +78,13 @@ func TestTheReviewFixReadsTheEarlierFindingsOfTheSameThemeAfterTheLastOnes(t *te
 	if !strings.HasPrefix(now, reviewFixTask) || past != "- 1回前 b.go:1: 次の穴\n- 3回前 a.go:1: 最初の穴" {
 		t.Errorf("今回の分 %q\n前の回までの分 %q", now, past)
 	}
-	for _, want := range []string{"今回の穴の証拠", "今回の穴だけを塞がない", "もっと単純な物に替えて", "設計と違う作りにしてよい", "DB の形は変えず、依存も足さない", "questions で人に問う", "replies に書くのは、上にある今回の指摘だけ"} {
+	for _, want := range []string{
+		"今回の穴の証拠",
+		"\n今回の指摘が、下にある前の回までの指摘と同じ条件か同じ作りへの物なら（形が違っていても）、今回の穴だけを塞がない。穴が出続ける元の作りを、もっと単純な物に替えて、まとめて直す",
+		"（この直しでは、設計と違う作りにしてよい。受け入れの条件・人が決めたこと・DB の形は変えず、依存も足さない）。",
+		"それでは直せないときは、questions で人に問う（kind は repair）。",
+		"replies に書くのは、上にある今回の指摘だけ。\n前の回までのレビューの中以上の指摘",
+	} {
 		if !strings.Contains(now, want) {
 			t.Errorf("同じ作りへの指摘が続いたときの求めに %q が無い: %q", want, now)
 		}
