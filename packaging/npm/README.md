@@ -2,7 +2,7 @@
 
 English | [日本語](https://github.com/sogengineer/improvement-loop-skills/blob/main/packaging/npm/README.ja.md)
 
-Claude Code skills that work unattended: you leave your problems, and they pick, verify, build, and open draft pull requests.
+Claude Code skills that work unattended. Leave your problems, and they pick, verify, build, and open draft pull requests.
 
 The Loop Board screens, command-line messages, detailed guides, and the pull request text the loop writes are currently in Japanese.
 

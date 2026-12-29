@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語
 
-困りごとを置いておくと、AI が選ぶ・確かめる・作る・PR を出すまでを無人で進める、Claude Code のスキル集です。
+困りごとを置いておくと、AI が「選ぶ、確かめる、作る、PR を出す」まで無人で進める、Claude Code のスキル集です。
 
 ```sh
 npm install -g improvement-loop

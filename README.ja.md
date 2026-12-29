@@ -64,7 +64,7 @@
 
 | したいこと | 画面の場所 |
 |---|---|
-| 要求がどこまで進んだかを見る。カードを押すと、たどった道と受け渡しが分かる | 「進捗」 |
+| 要求がどこまで進んだかを見る。カードを押すと、通ったステップと受け渡しが分かる | 「進捗」 |
 | 問いに答える。失敗が続いたテーマに指示を選ぶ | 「あなたの対応待ち」 |
 | 進行中の要求に追加の指定を送る。次の周への要求を出す | 「追加で指定する」 |
 | PR の概要・検査・本文を見る。Approve とマージは Mac のアプリから行う | 「マージと完了」 |
@@ -119,7 +119,7 @@ loopctl runner
 open ~/Applications/"Loop Board.app"
 ```
 
-進み具合が見え、問いが来たら答えます。PR ができたら、見てマージするかを決めます。Linux では `loopctl status` か、[ブラウザの画面](skills/improvement-loop/references/setup.md#loop-board-を起こす任意)で見ます。
+画面で進み具合を見て、問いが来たら答えます。PR ができたら、内容を見てマージするかを決めます。Linux では `loopctl status` か、[ブラウザの画面](skills/improvement-loop/references/setup.md#loop-board-を起こす任意)で見ます。
 
 | したいこと | すること |
 |---|---|
@@ -136,7 +136,7 @@ open ~/Applications/"Loop Board.app"
 flowchart LR
   A0(["始める<br/>最初に1回、自分で"])
   subgraph L["ループが進めて、あなたを呼ぶ場面"]
-    Q["問い<br/>AI が判断を要る"]
+    Q["問い<br/>AI が判断を求める"]
     E["エスカレーション<br/>失敗が続いて上限に当たった"]
     P["PR ができた"]
   end
@@ -162,12 +162,12 @@ flowchart LR
 | 問いに答える | `loopctl answer --lane <レーン> --question <問い> --choice <選択肢>` |
 | 進行中の要求に、追加の指定を送る | `loopctl steer --lane <レーン> --text <文>` |
 | 指示を選ぶ | `loopctl runner instruct --lane <レーン> retry`（もう一度）か `abandon`（やめる）。もう一度のときに決めたことは、`--text '<決めたこと>'` を足すと、後のエージェントの依頼文に必ず載る。ループごと止めるのは `loopctl runner instruct halt` |
-| あなたの対応待ちを見る | Loop Board か、`loopctl status`。問いと指示は画面からも送れる |
+| あなたの対応待ちを見る | Loop Board か、`loopctl status`。答えと指示は画面からも送れる |
 | マージ | Mac のアプリの「マージと完了」か、GitHub で。ループは既定ではマージしない |
 
 どれも、対象のリポジトリの中で打ちます。ほかの場所から打つときは、`--config <設定>` を付けます。
 
-PR はループの知らせを通らず、GitHub の通知で分かります。答えは、そのステップが通るまで、毎回の依頼文に入ります。知らせのコマンドの書き方は [setup.md の「問いと予期せぬ停止の通知」](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意)にあります。
+PR はループの知らせには出ず、GitHub の通知で分かります。答えは、そのステップが通るまで、毎回の依頼文に入ります。知らせのコマンドの書き方は [setup.md の「問いと予期せぬ停止の通知」](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意)にあります。
 
 ## 仕組み
 
@@ -223,7 +223,7 @@ flowchart LR
   class YOU you
 ```
 
-- ランナーとエンジンは同じプロセスで動きます。ランナーは落ちても OS が起こし直します。
+- ランナーとエンジンは同じプロセスで動きます。ランナーが落ちても、OS が起こし直します。
 - エンジンのコードは2か所で動きます。
   - ランナーと同じプロセスの中: 記録を読み、次のステップと通過判定を決める。
   - 1回の実行ごとに起こす子プロセス（`loopctl step`）の中: 作業の場所を用意し、エージェントを起こし、返答を確かめて結果のファイルに書く。検査と PR は、エージェントでなくここのコードがする。
@@ -270,7 +270,7 @@ flowchart TB
 - ④はエンジンが検査のコマンドを回します。⑥はエージェントがアプリを実際に動かし、受け入れの条件ごとに満たすかを証拠つきで返します。
 - ③はスライス（受け入れの条件の一部を受け持つ小さな単位）ごとに走り、テーマのブランチへ取り込みます。触るファイルが重ならないスライスは同時に進みます。
 - ⑦は draft の PR を出し、マージを待たずに⑧へ進みます。
-- ステップの表の正本は [`internal/engine/domain/step/table.go`](internal/engine/domain/step/table.go) で、`go run ./cmd/loopctl contract` が同じ名前を出します。
+- ステップの表の元になる定義は [`internal/engine/domain/step/table.go`](internal/engine/domain/step/table.go) にあり、`go run ./cmd/loopctl contract` が同じ名前を出します。
 
 ### 失敗したら・止まったら何が起きる？
 
@@ -296,7 +296,7 @@ flowchart TB
   class YOU you
 ```
 
-ループが黙って止まることはありません。止まるのは、全部の周が終わった・あなたの答え待ち・エスカレーション（予期せぬ停止）のどれかで、後ろの2つは必ず知らせます。
+ループが黙って止まることはありません。止まるのは、全部の周が終わったとき・あなたの答えを待つとき・エスカレーション（予期せぬ停止）のときのどれかで、後ろの2つは必ず知らせます。
 
 | 上限（当たるとエスカレーション） | 値 |
 |---|---|
@@ -308,7 +308,7 @@ flowchart TB
 | テーマ全体 | 試行の合計100回・実行中の時間の合計10時間・トークン150M |
 | ランナーの起こし直し | 1時間に4回目で |
 
-正本は [`internal/record/domain/limit.go`](internal/record/domain/limit.go) とステップの表です。ランナーの状態の移りは仕様（TLA+）の [`internal/runner/spec/Runner.tla`](internal/runner/spec/Runner.tla) で、全状態の検査で確かめます。
+上限の値は [`internal/record/domain/limit.go`](internal/record/domain/limit.go) とステップの表で定義しています。ランナーの状態の移りは仕様（TLA+）の [`internal/runner/spec/Runner.tla`](internal/runner/spec/Runner.tla) で、全状態の検査で確かめます。
 
 ## 安全の守り
 
@@ -335,7 +335,7 @@ flowchart TB
 | 設計 | [`improvement-design`](skills/improvement-design/SKILL.md) | 要件定義書と前提確認票から、設計とテストの設計書を書く |
 | 作る・PR | [`implement-with-evidence`](skills/implement-with-evidence/SKILL.md) | テーマごとの worktree で実装し、証拠（テストの結果や動かした記録）付きの PR を出す |
 | 確かめる | [`diff-second-opinion`](skills/diff-second-opinion/SKILL.md) | 差分を別系統の AI（例: codex）に1回レビューさせる（独立レビュー） |
-| 単体用 | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | PR 本文の書き方の正本。ループは `implement-with-evidence` にある写しを使う |
+| 単体用 | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | PR 本文の書き方の元になる文書。ループは `implement-with-evidence` にある写しを使う |
 | 単体用 | [`design-review`](skills/design-review/SKILL.md) | 設計書を、論理・要件・法務・別系統の AI の4方向からレビューする |
 | 単体用 | [`design-revise`](skills/design-revise/SKILL.md) | レビューで残った直せる指摘だけで、設計書を直す |
 
@@ -375,7 +375,7 @@ GLOSSARY.md                       言葉の定義（ユビキタス言語）
 tools/                            検査の表・台帳・Go の lint
 ```
 
-このスキル集を直すときの決まりは [CONTRIBUTING.md](CONTRIBUTING.md) にあります。このリポジトリ自身の検査は、差分に関係するものだけを選んで回せます（`go run ./cmd/loopctl dev checkplan plan`）。
+このスキル集を直すときの決まりは [CONTRIBUTING.md](CONTRIBUTING.md) にあります。このリポジトリ自身の検査は差分に関係するものだけを選んで回せます（`go run ./cmd/loopctl dev checkplan plan`）。
 
 ### コードの分け方
 
@@ -402,7 +402,7 @@ flowchart TB
   GW --> INF
 ```
 
-矢印は呼ぶ向きです。内の層は外の層を知りません。点線は、UseCase の側に置いたインターフェースを外の層が満たすので、import の向きが呼ぶ向きと逆になります。import の向きは、層の検査（[`internal/archrule`](internal/archrule)。向きの表は `tools/gorules/rules.go` の `AllowedImports`）が `go test` で止めます。
+矢印は呼ぶ向きです。内の層は外の層を知りません。点線は、UseCase の側に置いたインターフェースを外の層が満たすので、import の向きが呼ぶ向きと逆になります。許していない向きの import は、層の検査（[`internal/archrule`](internal/archrule)。向きの表は `tools/gorules/rules.go` の `AllowedImports`）が `go test` で止めます。
 
 | 層 | 場所 | 中身の例 |
 |---|---|---|
@@ -440,13 +440,13 @@ flowchart TB
 ```
 
 - UseCase から Gateway へは import しません。矢印が逆向き（点線）なのは、Gateway が UseCase の側のインターフェースを知っているからです。
-- 試験では、同じインターフェースに替え玉を差し込みます。外のコマンドを起こさずに手順を確かめられます。
+- 試験では同じインターフェースに替え玉を差し込みます。外のコマンドを起こさずに手順を確かめられます。
 
 | 図の箱 | 型・場所 |
 |---|---|
 | git のインターフェース | `WorktreePort`（[`internal/engine/application/wrap/ports.go`](internal/engine/application/wrap/ports.go)） |
 | Gateway | `NewWorktree` が返す型（[`internal/engine/infrastructure/worktree/git.go`](internal/engine/infrastructure/worktree/git.go)） |
-| Infrastructure | `bounded.Command`（[`internal/platform/infrastructure/bounded`](internal/platform/infrastructure/bounded)）。時間切れで孫まで待たずに戻る |
+| Infrastructure | `bounded.Command`（[`internal/platform/infrastructure/bounded`](internal/platform/infrastructure/bounded)）。時間切れになると、孫プロセスの終了を待たずに戻る |
 | 入口 | `productionDeps`（[`internal/engine/interface/stepcli/deps.go`](internal/engine/interface/stepcli/deps.go)） |
 
 ほかのインターフェースも同じ形です。どの実装のパッケージも、インターフェースを満たす型（Gateway）と、外のコマンドを起こす所（Infrastructure）を1つのパッケージの中に持ちます。
@@ -466,7 +466,7 @@ flowchart TB
 
 ### 品質をどう守る？
 
-決定論的にする、とは、まず lint で止めることです。見つけた穴は、止められる中でいちばん手前の機械に移します。
+決定論的にするとは、まず lint で止めることです。見つけた穴は、それを止められる機械のうち、いちばん手前のものに移します。
 
 ```mermaid
 flowchart LR
@@ -493,7 +493,7 @@ flowchart LR
 | 予算 | ステップ・通過判定・記録の行の種類の数と、コードの行数の上限。上げるのは人だけ | `go run ./cmd/loopctl dev budget` |
 | 検査の選び方 | 差分から回す検査を選ぶ表（`tools/check-plan.json`） | [「検査の選び方」](CONTRIBUTING.md#検査の選び方) |
 
-ループが対象のリポジトリで直す重大な指摘も同じ考えで、直しを戻すと落ちる試験か lint の規則（直しのガード）を付けさせ、エンジンが直す前と後の両方で回して確かめます。
+ループが対象のリポジトリの重大な指摘を直すときも、考え方は同じです。直しを戻すと落ちる試験か lint の規則（直しのガード）をエージェントに付けさせ、エンジンが直す前と後の両方で回して確かめます。
 
 ## ライセンス
 

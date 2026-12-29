@@ -9,7 +9,7 @@ English | [日本語](README.ja.md)
 
 # improvement-loop-skills
 
-**Skills that let AI work unattended: you leave your problems, and it picks, verifies, builds, and opens the PR.**
+**Leave your problems, and AI picks, verifies, builds, and opens the PR, all unattended.**
 
 ![version 1.29.1](https://img.shields.io/badge/version-1.29.1-3e481d?style=flat-square)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-74834a?style=flat-square)
@@ -20,7 +20,7 @@ English | [日本語](README.ja.md)
 
 </div>
 
-You leave requests, then look at the finished PR and its evidence and decide whether to merge.
+You file requests, then review the finished PR and its evidence and decide whether to merge.
 
 The Loop Board screens, command-line messages, detailed guides, and the pull request text the loop writes are currently in Japanese.
 
@@ -32,16 +32,16 @@ The Loop Board screens, command-line messages, detailed guides, and the pull req
 
 ## Why it is built this way
 
-| What tends to happen when you hand work to AI | How these skills answer it |
+| What tends to happen when you hand work to AI | What these skills do about it |
 |---|---|
-| Each launch goes to a different step, and no reason is left behind | The engine's code decides the next step and the gate from the record |
-| It only claims to be done, so you cannot tell whether it is | The engine runs the checks itself, and acceptance criteria are verified with evidence |
+| Each run jumps to a different step, and nobody records why | The engine's code decides the next step and the gate from the record |
+| It says it is done, but you cannot tell whether it is | The engine runs the checks itself, and acceptance criteria are verified with evidence |
 | A weak idea gets patched again and again until it passes | Low-priority AI ideas, and ideas whose premise does not hold, are not taken |
 | After a crash, nobody knows where to resume | The state is rebuilt from the record, and work resumes from the step where it stopped |
 
 ## Screens
 
-The screen for watching progress and sending answers and instructions is the Loop Board. Open it in the [Mac app](apps/desktop/README.md) or in a browser.
+The Loop Board is where you watch progress and send answers and instructions. Open it in the [Mac app](apps/desktop/README.md) or in a browser.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/progress-dark.png">
@@ -61,7 +61,7 @@ The screen for watching progress and sending answers and instructions is the Loo
 
 | What you want to do | Where on the screen |
 |---|---|
-| See how far each request has got. Press a card to see the path it took and its handoffs | Progress (進捗) |
+| See how far each request has got. Click a card to see the steps it went through and its handoffs | Progress (進捗) |
 | Answer questions. Choose an instruction for a theme that kept failing | Your turn (あなたの対応待ち) |
 | Send steering to a request in progress. File a request for the next round | Add steering (追加で指定する) |
 | Look at the PR summary, checks, and body. Approve and merge from the Mac app | Merge and done (マージと完了) |
@@ -85,7 +85,7 @@ cd my-app
 loopctl init
 ```
 
-It reads the repository and shows you proposed settings. All you need to check is that the check command is right. If it is not, answer `n` and rewrite it. The screen is printed in Japanese; here it is translated:
+It reads the repository and proposes settings. You only need to check that the check command is right. If it is wrong, answer `n` and rewrite it. The output is in Japanese. Here is a translation:
 
 ```text
 Target: you/my-app (main)  ~/my-app
@@ -116,7 +116,7 @@ If you leave nothing, the AI looks for things to fix on its own. It keeps runnin
 open ~/Applications/"Loop Board.app"
 ```
 
-You can watch the progress and answer questions as they come. When a PR is ready, read it and decide whether to merge. On Linux, use `loopctl status` or the [browser screen](skills/improvement-loop/references/setup.md#loop-board-を起こす任意).
+Watch the progress and answer questions as they come. When a PR is ready, read it and decide whether to merge. On Linux, use `loopctl status` or the [browser screen](skills/improvement-loop/references/setup.md#loop-board-を起こす任意).
 
 | What you want to do | What to do |
 |---|---|
@@ -164,11 +164,11 @@ flowchart LR
 
 Type all of these inside the target repository. From anywhere else, add `--config <config>`.
 
-PRs do not go through the loop's notices; you learn of them from GitHub notifications. An answer is included in every prompt until that step passes. How to write the notification command is in [setup.md, "Notifications for questions and unexpected stops"](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意).
+The loop does not send notices for PRs. GitHub notifications tell you about them. Your answer goes into every prompt until that step passes. To write the notification command, see [setup.md, "Notifications for questions and unexpected stops"](skills/improvement-loop/references/setup.md#問いと予期せぬ停止の通知任意).
 
 ## How it works
 
-Each question a reader may have is answered with one diagram. Details are behind the links.
+Each diagram answers one question. Follow the links for details.
 
 ### Before you read
 
@@ -183,7 +183,7 @@ Each question a reader may have is answered with one diagram. Details are behind
 | agent | An AI that does the work of one step in a fresh context |
 | gate | The engine's decision, from the record alone, on whether to move on |
 | record | A single append-only file, one line at a time. The state is rebuilt from it every time |
-| escalation | Giving up on automatic fixes and handing over to a person when failures hit a limit. The theme handed over (or the whole loop) is in an unexpected stop |
+| escalation | When failures hit a limit, the loop stops trying to fix them and hands over to a person. The theme handed over (or the whole loop) is then in an unexpected stop |
 
 Other terms are in the [glossary](GLOSSARY.md).
 
@@ -226,7 +226,7 @@ flowchart LR
   - In the child process started for each run (`loopctl step`): it prepares the workspace, starts the agent, verifies the reply, and writes it to a result file. Checks and PRs are done by this code, not by the agent.
 - The child process does not write to the record. The runner reads the result file, and the engine turns it into a record line.
 - Only the runner and your commands (answer, instruct, resume) write to the record.
-- The Loop Board does not write to the record directly; it runs the same commands you would type in a terminal.
+- The Loop Board does not write to the record directly. It runs the same commands you would type in a terminal.
 
 ### How does one round flow?
 
@@ -267,7 +267,7 @@ flowchart TB
 - In ④ the engine runs the check commands. In ⑥ an agent actually runs the app and reports, with evidence, whether each acceptance criterion is met.
 - ③ runs per slice (a small unit covering part of the acceptance criteria) and merges into the theme's branch. Slices that touch different files proceed at the same time.
 - ⑦ opens a draft PR and moves on to ⑧ without waiting for the merge.
-- The source of truth for the step table is [`internal/engine/domain/step/table.go`](internal/engine/domain/step/table.go), and `go run ./cmd/loopctl contract` prints the same names.
+- The step table is defined in [`internal/engine/domain/step/table.go`](internal/engine/domain/step/table.go), and `go run ./cmd/loopctl contract` prints the same names.
 
 ### What happens when something fails or stops?
 
@@ -293,7 +293,7 @@ flowchart TB
   class YOU you
 ```
 
-The loop never stops silently. It stops only when all rounds are finished, when it is waiting for your answer, or on an escalation (unexpected stop), and you are always notified of the last 2.
+The loop never stops silently. It stops only when all rounds are finished, when it is waiting for your answer, or on an escalation (unexpected stop). You are always notified of the last 2.
 
 | Limit (hitting it escalates) | Value |
 |---|---|
@@ -305,7 +305,7 @@ The loop never stops silently. It stops only when all rounds are finished, when 
 | Whole theme | 100 attempts in total, 10 hours of running time in total, 150M tokens |
 | Runner restarts | On the 4th within 1 hour |
 
-The sources of truth are [`internal/record/domain/limit.go`](internal/record/domain/limit.go) and the step table. The runner's state transitions are written as a spec (TLA+) in [`internal/runner/spec/Runner.tla`](internal/runner/spec/Runner.tla) and verified by a model check.
+The limits are defined in [`internal/record/domain/limit.go`](internal/record/domain/limit.go) and the step table. The runner's state transitions are written as a spec (TLA+) in [`internal/runner/spec/Runner.tla`](internal/runner/spec/Runner.tla). A model check verifies them.
 
 ## Safety guards
 
@@ -332,11 +332,11 @@ Under `skills/` there are 10 skills and a folder of loop-wide material, `improve
 | Design | [`improvement-design`](skills/improvement-design/SKILL.md) | Writes a design and test design from the requirement definition and premise check |
 | Build and PR | [`implement-with-evidence`](skills/implement-with-evidence/SKILL.md) | Implements each theme in its own worktree and opens a PR with evidence (test results and run logs) |
 | Verify | [`diff-second-opinion`](skills/diff-second-opinion/SKILL.md) | Has a different AI (e.g. codex) review the diff once (independent review) |
-| Standalone | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | The source of truth for writing PR bodies. The loop uses the copy in `implement-with-evidence` |
+| Standalone | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | The original guide to writing PR bodies. The loop uses the copy in `implement-with-evidence` |
 | Standalone | [`design-review`](skills/design-review/SKILL.md) | Reviews a design document from 4 angles: logic, requirements, legal, and a different AI |
 | Standalone | [`design-revise`](skills/design-revise/SKILL.md) | Revises the design using only the fixable findings left after review |
 
-The 3 "Standalone" skills are not called by the loop. You can use them as they are, for example to ask only for a design review.
+The 3 "Standalone" skills are not called by the loop. You can use them on their own, for example to ask for just a design review.
 
 ## Appendix
 
@@ -372,7 +372,7 @@ GLOSSARY.md                       term definitions (ubiquitous language)
 tools/                            check table, ledgers, Go lint
 ```
 
-The rules for changing these skills are in [CONTRIBUTING.md](CONTRIBUTING.md). The checks of this repository itself can be run selectively, only those relevant to the diff (`go run ./cmd/loopctl dev checkplan plan`).
+The rules for changing these skills are in [CONTRIBUTING.md](CONTRIBUTING.md). This repository can select just the checks of its own that are relevant to a diff (`go run ./cmd/loopctl dev checkplan plan`).
 
 ### How the code is divided
 
@@ -399,7 +399,7 @@ flowchart TB
   GW --> INF
 ```
 
-Arrows show the direction of calls. Inner layers know nothing about outer ones. For dotted lines, the outer layer satisfies an interface placed on the UseCase side, so imports run opposite to calls. Import direction is enforced in `go test` by the layer check ([`internal/archrule`](internal/archrule); the direction table is `AllowedImports` in `tools/gorules/rules.go`).
+Arrows show the direction of calls. Inner layers know nothing about outer ones. A dotted line means the outer layer implements an interface that the UseCase side defines, so the import runs opposite to the call. The layer check ([`internal/archrule`](internal/archrule); the direction table is `AllowedImports` in `tools/gorules/rules.go`) enforces import direction in `go test`.
 
 | Layer | Location | Examples |
 |---|---|---|
@@ -410,7 +410,7 @@ Arrows show the direction of calls. Inner layers know nothing about outer ones. 
 
 #### Gateway and Infrastructure
 
-A UseCase places the interfaces it needs on its own side and calls them. A Gateway is the implementation that fits such an interface and runs external commands inside it (that part is Infrastructure). The entry point connects them by injecting implementations at startup. Following the git example:
+A UseCase defines the interfaces it needs and calls them. A Gateway implements such an interface and runs external commands (that part is Infrastructure). The entry point connects the two by injecting implementations at startup. Here is the git example:
 
 ```mermaid
 flowchart TB
@@ -437,7 +437,7 @@ flowchart TB
 ```
 
 - The UseCase does not import the Gateway. The arrow points the other way (dotted) because the Gateway knows the interface on the UseCase side.
-- Tests inject stand-ins into the same interfaces, so procedures can be verified without running external commands.
+- Tests inject stand-ins through the same interfaces, so they can verify procedures without running external commands.
 
 | Box in the diagram | Type and location |
 |---|---|
@@ -463,7 +463,7 @@ The runner side is assembled in [`internal/runner/interface/runnercli/run.go`](i
 
 ### How is quality protected?
 
-Making something deterministic means, first of all, stopping it with lint. A hole that is found moves to the earliest machine that can stop it.
+To make something deterministic, first stop it with lint. When we find a hole, we move it to the earliest machine that can stop it.
 
 ```mermaid
 flowchart LR
@@ -490,7 +490,7 @@ flowchart LR
 | budget | Limits on the number of steps, gates, and record line types, and on lines of code. Only a person may raise them | `go run ./cmd/loopctl dev budget` |
 | check selection | A table that selects checks from the diff (`tools/check-plan.json`) | ["how checks are selected"](CONTRIBUTING.md#検査の選び方) |
 
-The same idea applies to serious findings the loop fixes in your repository: it must add a test or lint rule (a fix guard) that fails if the fix is reverted, and the engine runs it both before and after the fix to verify.
+The loop treats serious findings it fixes in your repository the same way. It must add a test or lint rule (a fix guard) that fails if the fix is reverted. The engine runs it both before and after the fix to verify.
 
 ## License
 
