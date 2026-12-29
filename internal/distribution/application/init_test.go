@@ -234,17 +234,15 @@ func TestEverySurveyRefusalIsToldApart(t *testing.T) {
 		application.ErrNoPermission:    func(w world) { w.repo.hosted.Permission = "READ" },
 		application.ErrNoCommit:        func(w world) { w.repo.hosted.Branch = "" },
 		application.ErrNoClaude:        func(w world) { w.repo.missing = []string{"claude"} },
-		application.ErrOtherRepository: func(w world) { w.folder.previous.Repo, w.folder.found = "o/other", true },
-		application.ErrRunnerRunning: func(w world) {
-			w.folder.previous, w.folder.found = previous(), true
-			w.folder.previous.Running = true
-		},
+		application.ErrOtherRepository: func(w world) { w.folder.previous.Repo = "o/other" },
+		application.ErrRunnerRunning:   func(w world) { w.folder.previous.Running = true },
 	}
 	for want, arrange := range cases {
 		w := newWorld()
+		w.folder.previous, w.folder.found = previous(), true
 		arrange(w)
-		if p, err := w.initializer().Survey("/r/old/config.yaml", ""); !errors.Is(err, want) || p.Language == "" {
-			t.Errorf("%v で断らないか、理由を出す言語を返さない: %q %v", want, p.Language, err)
+		if p, err := w.initializer().Survey("/r/old/config.yaml", ""); !errors.Is(err, want) || p.Language != message.Japanese {
+			t.Errorf("%v で断らないか、理由を出す言語が前のループと違う: %q %v", want, p.Language, err)
 		}
 	}
 }
