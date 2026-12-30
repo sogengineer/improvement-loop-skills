@@ -92,13 +92,13 @@ func (c *checks) runCommand(ctx context.Context, cwd, name, command string) (boo
 	})
 }
 
-// WHY: 抜粋は知らない道具の落ちた行を拾えない。全文が無いと、直す側が原因を知るのに回し直す
+// WHY: 抜粋は知らない道具の落ちた行を拾えない。出力を残さないと、直す側が原因を知るのに回し直す
 func (c *checks) keep(name, output string) {
 	if c.cmds.Output == "" {
 		return
 	}
 	if over := len(output) - outputMax; over > 0 {
-		output = strings.ToValidUTF8(output[over:], "")
+		output = "（出力が大きいので、先頭を切った。下は末尾だけ）\n" + strings.ToValidUTF8(output[over:], "")
 	}
 	f, err := os.OpenFile(c.cmds.Output, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err == nil {

@@ -103,6 +103,19 @@ func TestACheckIsAFlakySuspectOnlyWhenItPassesAfterFailingOnTheSameTree(t *testi
 	}
 }
 
+// WHY: 使い回した合格は回していないので時間が0。数えると、落ちたままの検査が通ったように見える
+func TestAReusedPassIsNotAFlakySuspectAndDoesNotHideTheNextRealOne(t *testing.T) {
+	row := func(at domain.Instant, passed bool, took domain.Span) domain.Entry {
+		return domain.NewCheckRanEntry(domain.NewStamp(at, 1, "r1/a", int64(at)), "go", "T", passed, took, "")
+	}
+	entries := []domain.Entry{row(1, true, 5), row(2, false, 5), row(3, true, 0), row(4, true, 5)}
+	for upto, want := range map[int]int{3: 0, 4: 1} {
+		if got := metrics.Count(entries[:upto], progress.FoldWith(entries[:upto], nil), 1).FlakySuspects(); got != want {
+			t.Errorf("%d 行目まで: %d 件（期待 %d）", upto, got, want)
+		}
+	}
+}
+
 func TestTimeToPRStartsWhenTheThemeWasAdopted(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		adopted := domain.Instant(rapid.IntRange(1, 1000).Draw(rt, "adopted"))

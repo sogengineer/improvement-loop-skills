@@ -292,13 +292,13 @@ func LastResult(entries []domain.Entry, lane string, id domain.StepID) (*result.
 	return result.Decode(e.StepResult())
 }
 
-// WHY: 前の版で落ちた検査や、起こせなかった検査には全文が無いので、無いときの進め方も渡す
+// WHY: 前の版で落ちた検査や、起こせなかった検査には出力のファイルが無いので、無いときの進め方も渡す
 func wholeOutput(in wrap.BriefInputs, id domain.StepID) string {
 	e := lastRecorded(in.Entries, in.Order.Lane, id)
 	if e == nil {
 		return ""
 	}
-	return "\n検査の出力の全文（上の抜粋に原因が無いときに読む。ファイルが無ければ抜粋だけで進める。鍵が写りうるので、中身も場所も返答とコミットに写さない）: " + wrap.CheckOutput(in.Order, e.Token())
+	return "\n検査の出力（上の抜粋に原因が無いときに読む。大きい出力は末尾だけで、先頭を切ったことが頭の1行にある。ファイルが無ければ抜粋だけで進める。鍵が写りうるので、中身も場所も返答とコミットに写さない）: " + wrap.CheckOutput(in.Order, e.Token())
 }
 
 // WHY: 直前の指摘だけを渡すと、同じ作りの穴が続いていることが伝わらず、1つずつ塞いで上限に達する

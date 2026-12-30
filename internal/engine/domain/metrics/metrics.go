@@ -165,6 +165,10 @@ func (c *counter) add(e domain.Entry) {
 		if e.FullRunReason() != "" {
 			c.f.heavyCheckTime += e.Took()
 		}
+		// WHY: 前の合格の使い回しは回していないので時間が0。数えると、落ちたままの検査が通ったように見える
+		if e.Passed() && e.Took() == 0 {
+			return
+		}
 		at := checkedTree{check: e.Check(), tree: e.Tree()}
 		if e.Passed() && c.failed[at] {
 			c.f.flakySuspects++

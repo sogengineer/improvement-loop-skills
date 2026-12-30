@@ -95,19 +95,29 @@ func (b Briefs) originals(entries []domain.Entry, round int, theme string) strin
 	return "\n- 人の要求の受け箱（採った要求の元の文を、id か題で探して読む。見つからなければ、上の「なぜ」だけで進める）: " + orText(b.requests)
 }
 
-// WHY: 通った設計より前の申告も渡すと、もう直した不足をまた設計に足す
+// WHY: 通った設計より前の申告と、その後で通ったレーンの申告も渡すと、もう直した不足をまた設計に足す
 func defectReports(entries []domain.Entry, lane string) string {
-	out := ""
+	open := map[string]string{}
 	for _, e := range entries {
-		if recorded(e, lane, domain.StepDesign) && e.Decision() == domain.GatePass {
-			out = ""
+		passed := e.Decision() == domain.GatePass
+		if recorded(e, lane, domain.StepDesign) && passed {
+			open = map[string]string{}
 		}
 		r, ok := result.Decode(e.StepResult())
-		if ok && r.Implement != nil && r.Implement.Defect != "" && strings.HasPrefix(e.Lane()+"/", lane+"/") {
-			out += "\n- 実装からの申告（設計へ戻した訳。設計書とスライスの files に反映する。レーン " + e.Lane() + "）: " + strings.ReplaceAll(r.Implement.Defect, "\n", " ")
+		switch {
+		case !ok || r.Implement == nil || !strings.HasPrefix(e.Lane()+"/", lane+"/"):
+		case passed:
+			delete(open, e.Lane())
+		case r.Implement.Defect != "":
+			open[e.Lane()] = r.Implement.Defect
 		}
 	}
-	return out
+	lines := make([]string, 0, len(open))
+	for from, why := range open {
+		lines = append(lines, "\n- 実装からの申告（設計へ戻した訳。設計書とスライスの files に反映する。レーン "+from+"）: "+strings.ReplaceAll(why, "\n", " "))
+	}
+	slices.Sort(lines)
+	return strings.Join(lines, "")
 }
 
 func designSummary(entries []domain.Entry, lane string) string {

@@ -26,7 +26,10 @@ func FoldWith(entries []domain.Entry, read Readings) Progress {
 			p.answered(e.Lane(), e.Answer())
 		case domain.InstructionKind:
 			p.instruct(e)
-		case domain.Steered, domain.Issued:
+		case domain.Steered:
+			p.steer(e)
+		case domain.Issued:
+			p.lane(e.Lane()).running = true
 			p.steer(e)
 		case domain.RunEnded:
 			p.end(e, read, trees[treeKey(e.Lane(), e.Token())])
@@ -143,6 +146,7 @@ func (p Progress) end(e domain.Entry, read Readings, tree string) {
 	run := e.Run()
 	step := run.Step()
 	l := p.lane(e.Lane())
+	l.running = false
 	if e.Outcome() == domain.Deferred {
 		return
 	}

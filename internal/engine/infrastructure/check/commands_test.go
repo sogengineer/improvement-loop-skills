@@ -143,10 +143,11 @@ func TestTheWholeOutputOfEveryFailedCheckIsKept(t *testing.T) {
 	if err != nil || strings.Contains(Excerpt(string(raw)), lost) {
 		t.Fatalf("抜粋に出ない原因を試していない: %v", err)
 	}
-	for _, want := range []string{"=== " + PrePublishName + " ===\n", "=== M1 ===\n"} {
-		_, after, found := strings.Cut(string(raw), want)
-		if !found || !strings.HasPrefix(after, lost+"\n") || !strings.Contains(after, "| 行 39 |\n\n誤りの側\n") {
-			t.Errorf("%q の全文が残っていない:\n%s", want, raw)
+	first, second, _ := strings.Cut(string(raw), "=== M1 ===\n")
+	first, headed := strings.CutPrefix(first, "=== "+PrePublishName+" ===\n")
+	for name, part := range map[string]string{PrePublishName: first, "M1": second} {
+		if !headed || !strings.HasPrefix(part, lost+"\n") || !strings.HasSuffix(part, "| 行 39 |\n\n誤りの側\n\n") {
+			t.Errorf("%s の出力が頭から末尾まで残っていない:\n%s", name, raw)
 		}
 	}
 	if place, err := os.Stat(kept); err != nil || place.Mode().Perm() != 0o600 {
@@ -170,9 +171,9 @@ func TestKeepingTheOutputNeverChangesTheCheck(t *testing.T) {
 func TestOnlyTheTailOfAHugeOutputIsKept(t *testing.T) {
 	kept := filepath.Join(t.TempDir(), "kept.check.log")
 	c := &checks{cmds: Commands{Output: kept}}
-	c.keep("go", "頭"+strings.Repeat("穴", outputMax/3)+"最後の行")
+	c.keep("go", "最初の行"+strings.Repeat("穴", outputMax/3)+"最後の行")
 	raw, err := os.ReadFile(kept)
-	if err != nil || len(raw) > outputMax+20 || !utf8.Valid(raw) || strings.Contains(string(raw), "頭") || !strings.HasSuffix(string(raw), "最後の行\n") {
+	if err != nil || len(raw) > outputMax+100 || !utf8.Valid(raw) || !strings.HasPrefix(string(raw), "=== go ===\n（出力が大きいので、先頭を切った。下は末尾だけ）\n穴") || strings.Contains(string(raw), "最初の行") || !strings.HasSuffix(string(raw), "最後の行\n") {
 		t.Fatalf("残した大きさ %d・字として読める %v・%v", len(raw), utf8.Valid(raw), err)
 	}
 }

@@ -224,6 +224,22 @@ func TestGoingBackStartsASecondLap(t *testing.T) {
 	}
 }
 
+func TestAThemeWaitingForItsRunningSliceBeforeTheRedesignIsShownAsRunning(t *testing.T) {
+	r := newRecord(t, 1)
+	r.intake("r1", "甲")
+	r.run("r1/甲", domain.StepDesign, 1, domain.GatePass, designResult(one, result.SlicePlan{ID: "s2", Files: []string{"b"}}))
+	r.issue("r1/甲/s2", domain.StepImplement)
+	r.run("r1/甲/s1", domain.StepImplement, 1, domain.GateBack, result.Step{Implement: &result.Implement{Defect: "c も直す"}})
+	v := r.view(boardview.Snapshot{Held: true})
+	if th := themeOf(t, v, "甲"); th.State != "running" || th.Step != "implement" || v.Turns != 0 || v.Runner.State != "working" {
+		t.Fatalf("待っている間: %+v %+v", th, v.Runner)
+	}
+	r.end("r1/甲/s2", domain.GatePass, result.Step{Implement: &result.Implement{Files: []string{"b"}}})
+	if th := themeOf(t, r.view(boardview.Snapshot{Held: true}), "甲"); th.State != "waiting" || th.Step != "design" || th.Lap != 2 {
+		t.Fatalf("待ち終わった後: %+v", th)
+	}
+}
+
 func TestQuestionAndAnswer(t *testing.T) {
 	r := newRecord(t, 1)
 	r.intake("r1", "甲")
