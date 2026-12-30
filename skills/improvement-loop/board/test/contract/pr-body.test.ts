@@ -2,7 +2,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type BodyPart, bodyParts } from "@/contract/pr-body";
 
-type Plain = string | { readonly fold: string; readonly parts: readonly Plain[] } | { readonly figure: true };
+type Plain =
+  | string
+  | { readonly fold: string; readonly parts: readonly Plain[] }
+  | { readonly figure: true }
+  | { readonly video: true };
 
 const plain = (part: BodyPart): Plain => {
   switch (part.kind) {
@@ -10,6 +14,8 @@ const plain = (part: BodyPart): Plain => {
       return part.text.reveal();
     case "figure":
       return { figure: true };
+    case "video":
+      return { video: true };
     case "fold":
       return { fold: part.title.reveal(), parts: part.parts.map(plain) };
   }
@@ -189,5 +195,39 @@ describe("性質", () => {
         },
       ),
     );
+  });
+});
+
+describe("解説動画の目印", () => {
+  const url = "https://github.com/user-attachments/assets/0123";
+  const block = (eol: string): string =>
+    [
+      "<!-- loop-board:video:start head=ab12 -->",
+      "## 解説動画",
+      "",
+      `![](${url})`,
+      "",
+      "<!-- loop-board:video:end -->",
+    ].join(eol);
+
+  it("間を1つの動画にして、URL も目印も見出しも出さない", () => {
+    for (const eol of ["\n", "\r\n"]) {
+      const parts = read(`${block(eol)}${eol}人の本文`);
+      expect(parts).toEqual([{ video: true }, "人の本文"]);
+      expect(JSON.stringify(parts)).not.toMatch(/loop-board|user-attachments|解説動画/);
+    }
+    expect(read(`前\n${block("\n")}`)).toEqual(["前", { video: true }]);
+    expect(read(`<details>${block("\n")}`)).not.toContainEqual({ video: true });
+  });
+
+  it("コードの囲みの中の目印は、字のまま残す", () => {
+    const fenced = `${fence}\n${block("\n")}\n${fence}`;
+    expect(read(fenced)).toEqual([fenced]);
+  });
+
+  it("行の頭に無い目印や、終わりの無い目印は、ただのコメントにする", () => {
+    expect(read("字 <!-- loop-board:video:start head=a --> 中 <!-- loop-board:video:end -->")).toEqual(["字  中"]);
+    expect(read("<!-- loop-board:video:start head=a -->\n中")).toEqual(["中"]);
+    expect(read("<!-- ほかのコメント -->中")).toEqual(["中"]);
   });
 });

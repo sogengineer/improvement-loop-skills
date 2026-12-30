@@ -7,15 +7,16 @@ import { MarkdownProse, Prose } from "@/interface/parts/Prose";
 
 type Frame = { readonly url: string | null; readonly top: 4 | 5 };
 
-function Figure({ url }: { readonly url: string | null }): ReactNode {
+/** 本文で出せない物は、PR へのリンクにする */
+function Elsewhere({ url, text }: { readonly url: string | null; readonly text: string }): ReactNode {
   const { UI } = useCopy();
   return (
     <p className="lb-body-figure">
       {url === null ? (
-        UI.figure
+        text
       ) : (
         <Link href={url} newTabLabel={UI.newTab} isExternalLink type="inherit" color="inherit" hasUnderline>
-          {UI.figure}
+          {text}
         </Link>
       )}
     </p>
@@ -28,7 +29,9 @@ function Part({ part, ...frame }: Frame & { readonly part: BodyPart }): ReactNod
     case "text":
       return <MarkdownProse text={part.text} top={frame.top} />;
     case "figure":
-      return <Figure url={frame.url} />;
+      return <Elsewhere url={frame.url} text={UI.figure} />;
+    case "video":
+      return <Elsewhere url={frame.url} text={UI.video} />;
     case "fold":
       return (
         <div className="lb-body-fold">

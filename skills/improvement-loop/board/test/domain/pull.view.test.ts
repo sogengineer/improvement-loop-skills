@@ -228,3 +228,20 @@ describe("右の詳しい中身", () => {
     });
   });
 });
+
+describe("中身の解説動画の欄", () => {
+  const listed = (canMerge: boolean): Pulls => ({ schema: 2, unknown: [], canMerge, merging: null, pulls: [] });
+  const found = (canMerge: boolean, open = opened(detailed({ number: 1 }))) =>
+    view(theme({ state: "merged", endedAt: NOW }), open, {
+      ...look,
+      table: pullTable(null, open),
+      pulls: listed(canMerge),
+    })?.video;
+
+  it("前の周のマージ済みにも出し、ブラウザ版は案内だけにし、本文を聞けるまで欄は出さない", () => {
+    expect(found(true)).toMatchObject({ kind: "panel", number: 1 });
+    expect(found(false)).toEqual({ kind: "appOnly" });
+    expect(found(true, opened(null))).toBeNull();
+    expect(view(theme({}))?.video).toBeNull();
+  });
+});

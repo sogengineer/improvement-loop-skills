@@ -4,6 +4,7 @@ import type {
   ParsedDetail,
   ParsedPulls,
   ParsedThemePulls,
+  ParsedVideoJobs,
 } from "@/contract/loop-board.types";
 import type { Item } from "@/domain/route";
 
@@ -21,6 +22,9 @@ export type PullsFetch = ParsedPulls | { readonly kind: "failed" };
 
 /** 新設: pull.json を取りに行った結果（流用しない: 中身の形が違う） */
 export type PullFetch = ParsedThemePulls | { readonly kind: "failed" };
+
+/** 新設: video.json を取りに行った結果（流用しない: 中身の形が違う） */
+export type VideoFetch = ParsedVideoJobs | { readonly kind: "failed" };
 
 /** 新設: conflict.json を取りに行った結果（流用しない: 中身の形が違う） */
 export type ConflictsFetch = ParsedConflicts | { readonly kind: "failed" };

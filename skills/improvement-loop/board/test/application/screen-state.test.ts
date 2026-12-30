@@ -232,3 +232,21 @@ describe("PR の一覧の読みの様子", () => {
     }
   });
 });
+
+describe("解説動画の状態", () => {
+  it("動画の操作は動画の状態だけを替え、変わらなければ同じ状態を返す", () => {
+    const item = { loop: "1", lane: "r1/a" };
+    const chosen = screenReducer(loaded, { type: "videoSelected", item, number: 2 });
+    expect(chosen.video.selected).not.toEqual(loaded.video.selected);
+    expect(screenReducer(chosen, { type: "videoPlayed", ranges: [], duration: 1 })).toBe(chosen);
+    const asked = screenReducer(chosen, { type: "videoRemoveAsked", item, number: 2 });
+    expect(asked.video.dialog).toEqual({ kind: "remove", item, number: 2 });
+    for (const type of ["videoClosed", "videoUnplayable"] as const) {
+      expect(screenReducer(asked, { type }).video.selected).toEqual(chosen.video.selected);
+    }
+    const ask = { act: "remove", item, number: 2 } as const;
+    const sent = screenReducer(chosen, { type: "videoAsked", ask });
+    expect(screenReducer(sent, { type: "videoReplied", ask, reply: { kind: "started" } })).toBe(sent);
+    expect(screenReducer(sent, { type: "videoHeard", item, fetched: { kind: "failed" } })).toBe(sent);
+  });
+});

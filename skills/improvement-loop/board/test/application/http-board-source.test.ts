@@ -371,3 +371,45 @@ describe("会話の口", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("解説動画の口", () => {
+  const item = { loop: "a b", lane: "r1/a" };
+
+  it("様子は、ループとレーンを付けて取る", async () => {
+    const calls = stubFetch(() => Promise.resolve(respond(200, { schema: 2, jobs: [] })));
+    expect(await httpBoardSource.fetchVideoJobs(item)).toEqual({ kind: "ok", jobs: [] });
+    expect(calls.map((c) => c.url)).toEqual(["video.json?loop=a%20b&lane=r1%2Fa"]);
+  });
+
+  it("送る本文は、レーン・操作・番号・写しの番号だけで、ファイルの場所も画面の字も送らない", async () => {
+    stubToken("t");
+    const calls = stubFetch(() => Promise.resolve(respond(202, { result: "started" })));
+    const asks = [
+      { act: "choose", item, number: 4, repo: "o/r", replacing: true },
+      { act: "attach", item, number: 4, pick: "ab" },
+      { act: "remove", item, number: 4 },
+      { act: "cancel", item, number: 4, pick: "ab" },
+    ] as const;
+    for (const ask of asks) {
+      expect(await httpChangeSink.video(ask)).toEqual({ kind: "started" });
+    }
+    expect(calls.map((c) => c.url)).toEqual(Array<string>(4).fill("video?loop=a%20b"));
+    expect(calls.map((c): unknown => JSON.parse(typeof c.init.body === "string" ? c.init.body : ""))).toEqual(
+      [
+        ["choose", ""],
+        ["attach", "ab"],
+        ["remove", ""],
+        ["cancel", "ab"],
+      ].map(([act, pick]) => ({ lane: "r1/a", act, number: 4, pick })),
+    );
+  });
+
+  it("合言葉が無ければ断り、応答が無ければ届かないとする", async () => {
+    const ask = { act: "remove", item, number: 4 } as const;
+    stubToken(null);
+    expect(await httpChangeSink.video(ask)).toEqual({ kind: "lost", result: "refused" });
+    stubToken("t");
+    stubFetch(() => Promise.reject(new Error("x")));
+    expect(await httpChangeSink.video(ask)).toEqual({ kind: "lost", result: "unreachable" });
+  });
+});

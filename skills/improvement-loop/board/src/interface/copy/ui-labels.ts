@@ -1,4 +1,4 @@
-import type { ApproveMode, Handoff, HandoffGroup, StepId, TalkLost } from "@/contract/loop-board.types";
+import type { ApproveMode, Handoff, HandoffGroup, StepId, TalkLost, VideoRefusal } from "@/contract/loop-board.types";
 import type { ChangeFailure } from "@/domain/changes";
 import { type Day, type Moment, type Span, tenThousands } from "@/domain/durations";
 import type { MarkKind } from "@/domain/marks";
@@ -19,6 +19,7 @@ import type { ActWhy, ApproveFact } from "@/domain/views/pull-acts.view";
 import { type SolveView, warnsReapprove } from "@/domain/views/solve.view";
 import type { SteerTarget } from "@/domain/views/steer.view";
 import type { TalkView } from "@/domain/views/talk.view";
+import type { VideoStatus } from "@/domain/views/video.view";
 
 export const LANGUAGE_NAMES = { ja: "日本語", en: "English" } as const;
 
@@ -115,6 +116,7 @@ export const UI = {
   pullBody: "PR の本文",
   noBody: "本文はありません。",
   figure: "図は GitHub で見られます",
+  video: "動画（GitHub で見る）",
   foldBlank: "詳細",
   approve: "Approve する",
   approveUndraft: "draft を外して Approve する",
@@ -1136,6 +1138,83 @@ export const targetStateText = ({ stop, mark }: Pick<SteerTarget, "stop" | "mark
 export const queuedAtText = ({ day, clock }: Pick<QueuedCard, "day" | "clock">): string =>
   `${dayText(day)} ${clock} に追加`;
 
+export const VIDEO = {
+  heading: "解説動画",
+  has: "動画あり",
+  attach: "解説動画を付ける",
+  replace: "差し替える",
+  remove: "本文から外す",
+  choosePull: "付ける PR",
+  broken: "本文の目印が壊れています。GitHub で直してください。",
+  halfway: "本文に動画の場所だけが残っています。",
+  appOnly: "解説動画は、Mac アプリの Loop Board で付けられます。",
+  choosing: "ファイルを選んでいます。",
+  attaching: "上げています。窓を閉じても続きます。",
+  removing: "外しています。窓を閉じても続きます。",
+  attachTitle: "解説動画を付けますか",
+  replaceTitle: "解説動画を差し替えますか",
+  pull: "PR",
+  file: "ファイル",
+  size: "大きさ",
+  viewers: "見られる人",
+  everyone: "だれでも見られます",
+  members: "権限のある人だけが見られます",
+  keepsFile: "上げたファイルは、自分では消せません。",
+  watch: "最後まで再生すると付けられます。",
+  unplayable: "この動画は再生できないので付けられません。別のファイルを選んでください。",
+  player: "選んだ動画",
+  confirm: "付ける",
+  again: "選び直す",
+  retry: "もう一度",
+  removeTitle: "本文から外しますか",
+  removeBody: "本文の動画の部分だけを消します。上げたファイルは GitHub に残ります。",
+  removeKeep: "外さずに戻る",
+} as const;
+
+export const VIDEO_REFUSALS: Readonly<Record<VideoRefusal, string>> = {
+  notMp4: "MP4 の動画ではありません。",
+  empty: "ファイルが空です。",
+  tooLarge: "ファイルが 100MB を超えています。",
+  broken: "本文の目印が壊れています。GitHub で直してから試してください。",
+  closed: "この PR は閉じられています。",
+  oldGh: "gh が古く、ファイルを付けられません。gh を新しくしてください。",
+  busy: "この PR は作業中です。終わってから試してください。",
+  unreadable: "ファイルか PR の本文を読めませんでした。",
+  noPick: "選んだファイルはもうありません。選び直してください。",
+};
+
+const VIDEO_OTHERS = {
+  "": "",
+  edited: "その間に本文に別の直しがありました。消えていないか GitHub で確かめてください。",
+  unchecked: "別の直しがあったかは確かめられませんでした。",
+} as const;
+
+const VIDEO_HEADS = {
+  attach: { done: "付けました。", unchanged: "付いていません。", unknown: "付いたか確かめられません。" },
+  remove: { done: "外しました。", unchanged: "外せていません。", unknown: "外せたか確かめられません。" },
+} as const;
+
+const VIDEO_LIMIT = "大きさの上限は無料のプランで10MB、有料で100MB。書く権限も要ります。";
+
+/** 変わらなかったときだけ理由を添える。断りが無ければ、GitHub に断られやすい条件を出す */
+function videoReason({ act, result, why }: Extract<VideoStatus, { kind: "result" }>): string {
+  if (result !== "unchanged") {
+    return "";
+  }
+  if (why !== null) {
+    return VIDEO_REFUSALS[why];
+  }
+  return act === "attach" ? VIDEO_LIMIT : "";
+}
+
+export function videoResultText(status: Extract<VideoStatus, { kind: "result" }>): string {
+  const { act, result, others } = status;
+  const head = result === "partial" ? VIDEO.halfway : VIDEO_HEADS[act][result];
+  return `${head}${videoReason(status)}${VIDEO_OTHERS[others]}`;
+}
+
+export const videoSizeText = (bytes: number): string => `${Math.max(bytes / 1048576, 0.1).toFixed(1)}MB`;
+
 export const JA = {
   UI,
   VIEW_NAMES,
@@ -1249,4 +1328,8 @@ export const JA = {
   overText,
   targetStateText,
   queuedAtText,
+  VIDEO,
+  VIDEO_REFUSALS,
+  videoResultText,
+  videoSizeText,
 };

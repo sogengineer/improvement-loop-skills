@@ -13,6 +13,8 @@ import {
   parseTalks,
   parseThemeDetail,
   parseThemePulls,
+  parseVideoJobs,
+  parseVideoReply,
 } from "@/contract/loop-board.schema";
 import {
   boardOf,
@@ -306,6 +308,38 @@ describe("pulls.json と pull.json の契約", () => {
       true,
       false,
     ]);
+  });
+});
+
+describe("解説動画の口の契約", () => {
+  const job = { number: 1, act: "attach", working: false, result: "done", others: "", refused: "", said: "" };
+
+  it("pull.json は動画の有無を持ち、知らない値は断る", () => {
+    expect(themePullsOf().pulls[0]?.video).toBe("none");
+    expect(parseThemePulls(replaced(rawPulls("pull"), ["pulls", 0, "video"], "mystery")).kind).toBe("badShape");
+  });
+
+  it("様子の口は、gh の字を自由文で包み、版と形を分ける", () => {
+    const parsed = parseVideoJobs({ schema: 2, jobs: [{ ...job, said: "断り" }] });
+    expect(parsed.kind === "ok" ? parsed.jobs[0]?.said.reveal() : "").toBe("断り");
+    expect(parseVideoJobs({ schema: 3, jobs: [] }).kind).toBe("newerSchema");
+    expect(parseVideoJobs({ schema: 2, jobs: [{ ...job, result: "mystery" }] }).kind).toBe("badShape");
+  });
+
+  it("送る口の返りは、番号と中身が合うときだけ受ける", () => {
+    const review = { pick: "ab", name: "a.mp4", size: 3, public: true };
+    const picked = parseVideoReply(200, review);
+    expect(picked.kind === "review" ? [picked.review.pick, picked.review.name.reveal()] : []).toEqual(["ab", "a.mp4"]);
+    expect(parseVideoReply(200, { result: "canceled" })).toEqual({ kind: "canceled" });
+    expect(parseVideoReply(202, { result: "started" })).toEqual({ kind: "started" });
+    expect(parseVideoReply(200, { result: "recorded" })).toEqual({ kind: "recorded" });
+    for (const why of ["notMp4", "empty", "tooLarge", "broken", "closed", "oldGh", "busy", "unreadable", "noPick"]) {
+      expect(parseVideoReply(409, { result: why })).toEqual({ kind: "refused", why });
+    }
+    expect(parseVideoReply(409, { result: "mystery" })).toEqual({ kind: "lost", result: "failed" });
+    expect(parseVideoReply(500, { result: "failed" })).toEqual({ kind: "lost", result: "failed" });
+    expect(parseVideoReply(403, null)).toEqual({ kind: "lost", result: "refused" });
+    expect(parseVideoReply(200, { ...review, pick: "" })).toEqual({ kind: "lost", result: "failed" });
   });
 });
 
