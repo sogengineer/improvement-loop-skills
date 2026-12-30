@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"pgregory.net/rapid"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 func good() map[string]Text {
@@ -58,8 +60,26 @@ func TestValueProblemsTable(t *testing.T) {
 
 func TestMainBranchFollowsTheGitRule(t *testing.T) {
 	for name, ok := range map[string]bool{"main]": true, "release/1.0": true, "a..b": false, "HEAD": false, "-x": false, "a b": false, "x.lock": false, "a/.b": false, "a//b": false, "end.": false, "": false} {
-		if (BranchProblem(name) == "") != ok {
+		if (BranchProblem(name).In(message.Japanese) == "") != ok {
 			t.Errorf("%q の判定が違う（通すべき=%v）", name, ok)
+		}
+	}
+}
+
+func TestProblemsAndMergeLinesAreSpokenInTheChosenLanguage(t *testing.T) {
+	m := good()
+	m["branch"] = NewText("a..b")
+	problems := build(m).In(message.English).Problems()
+	if want := `main-branch must follow the git branch naming rules (contains .. or @{): "a..b"`; len(problems) != 1 || problems[0] != want {
+		t.Errorf("%q", problems)
+	}
+	wanted := build(good()).In(message.English).Wanted("m", nil)
+	merged := Merge(map[string]any{"enabledPlugins": map[string]any{PluginID("m"): false}, "env": map[string]any{"LOOP_REPO": "a/b"}}, wanted)
+	lines := strings.Join(append(merged.Blockers(), merged.Summary(true)...), "\n")
+	for _, want := range []string{"Not installing the plugin: enabledPlugins.", `Fix: Set env.LOOP_REPO to "o/r" (now "a/b"`, "Added: env.LOOP_ALLOWED_DIRS",
+		`Not added because of a conflict: env.LOOP_REPO (now "a/b", the config gives "o/r"; not overwritten)`} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("%q が無い:\n%s", want, lines)
 		}
 	}
 }

@@ -20,23 +20,29 @@ func runRunner(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	return runnercli.Main(args, stdout, stderr, runnerChooseEngine)
 }
 
+//declscope:shared(test)
 func runnerChooseEngine(config string) (runnercli.GoEngine, bool, error) {
+	written, err := settings.Read(config)
+	if err != nil {
+		return runnercli.GoEngine{}, false, err
+	}
+	spoken := enginecli.Spoken(written)
 	loop, e, ok, err := enginecli.Open(config)
 	// WHY: ここで誤りや未開始にすると、ランナーが版の固定まで進めず、その版の実行ファイルへ入れ替われない
 	if errors.Is(err, recordfile.ErrRecordOtherFormat) {
-		return runnercli.GoEngine{Loop: loop}, true, nil
+		return runnercli.GoEngine{Loop: loop, Language: spoken}, true, nil
 	}
 	if err != nil || !ok {
-		return runnercli.GoEngine{}, false, err
+		return runnercli.GoEngine{Language: spoken}, false, err
 	}
 	s, err := settings.Read(settings.Pinned(loop))
 	if err != nil {
-		return runnercli.GoEngine{}, false, err
+		return runnercli.GoEngine{Language: spoken}, false, err
 	}
 	leases := map[domain.StepID]time.Duration{domain.StepCheck: time.Duration(s.CheckLeaseSeconds) * time.Second,
 		domain.StepPublish: time.Duration(s.PublishLeaseSeconds) * time.Second}
 	return runnercli.GoEngine{Loop: loop, Engine: runnerEngineOf{e: e}, Project: s.Project, Worktrees: s.Worktrees, Leases: leases, Notice: s.Notice,
-		CheckSlots: s.CheckSlots, Baseline: s.BaselineCheck && s.CheckCommand != ""}, true, nil
+		CheckSlots: s.CheckSlots, Baseline: s.BaselineCheck && s.CheckCommand != "", Language: spoken}, true, nil
 }
 
 type runnerEngineOf struct{ e *engine.Engine }

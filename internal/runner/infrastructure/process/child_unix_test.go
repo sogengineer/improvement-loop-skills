@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 func TestChildUsageCountsEachMessageOnce(t *testing.T) {
@@ -23,10 +25,10 @@ func TestChildUsageCountsEachMessageOnce(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := childUsage(path); got.Input() != 10 || got.Output() != 5 || got.Cache() != 107 || got.Missing() != "" {
+	if got := childUsage(path, message.Japanese); got.Input() != 10 || got.Output() != 5 || got.Cache() != 107 || got.Missing() != "" {
 		t.Fatalf("トークンが %d %d %d（期待 10 5 107）", got.Input(), got.Output(), got.Cache())
 	}
-	if childUsage(filepath.Join(t.TempDir(), "none")).Missing() == "" {
+	if childUsage(filepath.Join(t.TempDir(), "none"), message.Japanese).Missing() == "" {
 		t.Fatal("無いファイルで取れない訳にならない")
 	}
 }

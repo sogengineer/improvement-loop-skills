@@ -82,7 +82,7 @@ func TestAddLoopsTellsALockItCannotOpenInEnglish(t *testing.T) {
 	if !errors.As(err, &cause) {
 		t.Fatalf("原因のファイルの誤りが残らない: %v", err)
 	}
-	want := message.New("ロックのファイルを開けない: %v", "Cannot open the lock file: %v", cause)
+	want := message.New("ロックのファイルを開けない: %v", "cannot open the lock file: %v", cause)
 	if got := message.FromError(err); got != want {
 		t.Fatalf("%q（期待 %q）", got, want)
 	}

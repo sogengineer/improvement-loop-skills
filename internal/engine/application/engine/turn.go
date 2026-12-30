@@ -3,12 +3,13 @@
 package engine
 
 import (
-	"fmt"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -21,21 +22,39 @@ type YourTurn struct {
 
 // WHY: 居残りの印の付いた「実行の終わり」もエスカレーションになるので、外すと通知が出ない
 func YourTurnOf(e domain.Entry) (YourTurn, bool) {
-	switch {
-	case e.Kind() == domain.RunEnded && e.Outcome() == domain.Asked:
-		return YourTurn{Lane: e.Lane(), Question: true, Text: questionsText(e)}, true
-	case e.Kind() == domain.EscalatedKind:
-		return YourTurn{Lane: e.Lane(), Text: escalationText(e.Cause(), e.Note())}, true
-	case e.Kind() == domain.RunEnded && e.Occupied():
-		return YourTurn{Lane: e.Lane(), Text: oneLine("エスカレーション " + string(domain.Occupied) + ": worktree の居残りが消えない（終了理由 " + string(e.Reason()) + "）")}, true
+	asked := e.Kind() == domain.RunEnded && e.Outcome() == domain.Asked
+	if !asked && e.Kind() != domain.EscalatedKind && (e.Kind() != domain.RunEnded || !e.Occupied()) {
+		return YourTurn{}, false
 	}
-	return YourTurn{}, false
+	return YourTurn{Lane: e.Lane(), Question: asked, Text: TurnText(e, message.Japanese)}, true
 }
 
-func questionsText(e domain.Entry) string {
+// WHY: YourTurnOf が対応待ちとしない行に使うと、居残りの文が出る
+func TurnText(e domain.Entry, l message.Language) string {
+	switch {
+	case e.Kind() == domain.RunEnded && e.Outcome() == domain.Asked:
+		return questionsText(e, l)
+	case e.Kind() == domain.EscalatedKind:
+		return escalationText(e.Cause(), e.Note(), l)
+	}
+	return oneLine(message.New("エスカレーション %s: worktree の居残りが消えない（終了理由 %s）",
+		"Escalation %s: processes left in the worktree do not go away (termination reason %s)",
+		string(domain.Occupied), string(e.Reason())).In(l))
+}
+
+// WHY: 追うのをやめた文は字の一致で見分けるので、記録は日本語のまま、出すときだけ英語にする
+func NoteIn(note string, l message.Language) string {
+	if l != message.English || note != FollowEndNote {
+		return note
+	}
+	return "Seven days after the last round closed, a PR from this loop was still open, so the runner stopped " +
+		"following it to take in main and exited. A person must merge or close the open PR"
+}
+
+func questionsText(e domain.Entry, l message.Language) string {
 	r, ok := result.Decode(e.StepResult())
 	if !ok || len(r.Questions) == 0 {
-		return "問い（結果の字を読めない。記録の行を見る）"
+		return message.New("問い（結果の字を読めない。記録の行を見る）", "Question (the result cannot be read; see the log entry)").In(l)
 	}
 	parts := make([]string, 0, len(r.Questions))
 	for _, q := range r.Questions {
@@ -43,7 +62,8 @@ func questionsText(e domain.Entry) string {
 		for _, c := range q.Choices {
 			ids = append(ids, c.ID)
 		}
-		parts = append(parts, fmt.Sprintf("問い %s「%s」選択肢 %s", q.ID, q.Title, strings.Join(ids, "・")))
+		parts = append(parts, message.New("問い %s「%s」選択肢 %s", `question %s "%s" choices %s`,
+			q.ID, q.Title, strings.Join(ids, message.New("・", ", ").In(l))).In(l))
 	}
 	return oneLine(strings.Join(parts, " / "))
 }
@@ -56,25 +76,32 @@ func AwaitsResume(entries []domain.Entry, held bool) bool {
 	return (!held || rec.Stall() != "" && !rec.Halted()) && !Finished(entries)
 }
 
-func wholeLoopText(rec domain.Record) string {
+func wholeLoopText(rec domain.Record, l message.Language) string {
 	switch {
 	case rec.Stall() != "":
-		return escalationText(rec.Stall(), rec.StallNote())
+		return escalationText(rec.Stall(), rec.StallNote(), l)
 	case rec.Halted():
-		return "人が止めて、ランナーが終わった"
+		return message.New("人が止めて、ランナーが終わった", "A person halted the loop and the runner exited").In(l)
 	}
-	return "ランナーが動いていない（落ちたか、まだ起こしていない）"
+	return message.New("ランナーが動いていない（落ちたか、まだ起こしていない）",
+		"The runner is not running (it crashed, or has not been started)").In(l)
 }
 
-func escalationText(cause domain.EscalationCause, note string) string {
-	return oneLine(strings.TrimSuffix("エスカレーション "+string(cause)+": "+note, ": "))
+func escalationText(cause domain.EscalationCause, note string, l message.Language) string {
+	text := message.New("エスカレーション %s: %s", "Escalation %s: %s", string(cause), NoteIn(note, l)).In(l)
+	return oneLine(strings.TrimSuffix(text, ": "))
 }
 
 func YourTurns(entries []domain.Entry, held bool) []YourTurn {
+	return YourTurnsIn(entries, held, message.Japanese)
+}
+
+func YourTurnsIn(entries []domain.Entry, held bool, l message.Language) []YourTurn {
 	rec, _ := domain.FoldRecord(entries)
 	last, turns, out := map[string]int{}, []YourTurn{}, []YourTurn{}
 	for _, e := range entries {
 		if t, ok := YourTurnOf(e); ok {
+			t.Text = TurnText(e, l)
 			last[t.Lane], turns = len(turns), append(turns, t)
 		}
 	}
@@ -85,13 +112,13 @@ func YourTurns(entries []domain.Entry, held bool) []YourTurn {
 		}
 	}
 	if AwaitsResume(entries, held) {
-		out = append(out, YourTurn{Text: wholeLoopText(rec)})
+		out = append(out, YourTurn{Text: wholeLoopText(rec, l)})
 	}
 	return out
 }
 
 // WHY: 問いの字を読めないときに断ると、そのレーンは答え待ちから出られない
-func CheckAnswer(entries []domain.Entry, lane string, a result.Answer) error {
+func CheckAnswer(entries []domain.Entry, lane string, a result.Answer, l message.Language) error {
 	for i := len(entries) - 1; i >= 0; i-- {
 		if e := entries[i]; e.Kind() == domain.RunEnded && e.Lane() == lane && e.Outcome() == domain.Asked {
 			r, ok := result.Decode(e.StepResult())
@@ -105,7 +132,9 @@ func CheckAnswer(entries []domain.Entry, lane string, a result.Answer) error {
 					}
 				}
 			}
-			return fmt.Errorf("問い %s の選択肢 %s は、レーン %s が問うた物に無い（%s）", a.Question, a.Choice, lane, questionsText(e))
+			return errors.New(message.New("問い %s の選択肢 %s は、レーン %s が問うた物に無い（%s）",
+				"Choice %[2]s of question %[1]s is not among what lane %[3]s asked (%[4]s)",
+				a.Question, a.Choice, lane, questionsText(e, l)).In(l))
 		}
 	}
 	return nil

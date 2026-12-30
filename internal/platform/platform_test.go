@@ -2,8 +2,11 @@ package platform
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 func TestTheFourSupportedPairsPass(t *testing.T) {
@@ -53,5 +56,22 @@ func TestAnAmd64BinaryUnderRosettaStopsAndNamesTheArm64Binary(t *testing.T) {
 	}
 	if err := Check("darwin", "arm64", true); err != nil {
 		t.Errorf("arm64 の実行ファイルは訳されないので通る: %v", err)
+	}
+}
+
+func TestTheAdviceIsSpokenInBothLanguages(t *testing.T) {
+	japanese := regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}、。「」（）・]`)
+	for _, c := range []struct {
+		goos, goarch string
+		translated   bool
+	}{{"windows", "amd64", false}, {"darwin", "amd64", true}} {
+		var mismatch *MismatchError
+		if !errors.As(Check(c.goos, c.goarch, c.translated), &mismatch) {
+			t.Fatalf("%+v が通った", c)
+		}
+		ja, en := mismatch.Text().In(message.Japanese), mismatch.Text().In(message.English)
+		if ja != Advice(mismatch.Running, mismatch.Want, mismatch.Rosetta) || japanese.MatchString(en) || !strings.Contains(en, "loopctl-linux-arm64, loopctl-linux-amd64.") {
+			t.Errorf("%+v: %q %q", c, ja, en)
+		}
 	}
 }

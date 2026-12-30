@@ -4,12 +4,12 @@
     "name": "sogengineer",
     "email": "sogen0921@icloud.com"
   },
-  "description": "改善ループのスキル集（工程ごとのスキルと司令塔のスキル）と、無人で回すためのガードのフックのプラグイン。",
+  "description": "Skills for an improvement loop (one skill per phase plus an orchestrator skill), and a plugin of guard hooks for running it unattended.",
   "plugins": [
     {
       "name": "improvement-loop-skills",
       "source": "./",
-      "description": "改善ループの工程ごとのスキル（要求整理と要件定義・候補・要求の吟味と事実の調べ・画面の審査と棚卸し・設計書の作成・実装とエビデンス・第二意見・PR 本文の書き方。設計のレビュー・改訂のスキルは単体用）と、それらを順に呼ぶ司令塔のスキル。",
+      "description": "One skill per phase of the improvement loop (requirement definition, candidates, request intake and premise checks, UI audit, design docs, implementation with evidence, independent review, PR descriptions; the design review and revision skills are standalone), plus an orchestrator skill that calls them in order.",
       "tags": [
         "improvement-loop",
         "review",
@@ -20,7 +20,7 @@
     {
       "name": "improvement-loop-guards",
       "source": "./plugins/improvement-loop-guards",
-      "description": "改善ループを無人で回すためのガードのフック（push・PR の許可、コメントの決まり、画面の設計原則）。入れると常に効く。",
+      "description": "Guard hooks for running the improvement loop unattended (push and PR permissions, comment rules, UI design principles). Always active once installed.",
       "tags": [
         "hooks",
         "permissions",

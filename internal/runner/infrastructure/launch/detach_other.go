@@ -4,9 +4,9 @@
 
 package launch
 
-import "errors"
+import "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 // WHY: 配る実行ファイルは darwin と linux だけ。ほかの OS でも lint で組み立てられるよう、断るだけにする
 func Detach(string, []string, string) error {
-	return errors.New("この OS ではランナーを切り離して起こせない")
+	return message.Errorf("この OS ではランナーを切り離して起こせない", "The runner cannot be started detached on this OS")
 }

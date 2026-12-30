@@ -12,7 +12,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
-var ErrLockHeld = errors.New("ほかのプロセスがロックを持っている")
+var ErrLockHeld = message.Errorf("ほかのプロセスがロックを持っている", "another process holds the lock")
 
 // WHY: 後から来たランナーは待たずに終わる。ただし Held で見ているだけの相手は一瞬で離れるので、取り直す
 func TryLock(path string) (*os.File, error) {
@@ -31,14 +31,14 @@ func Hold(path string) (*os.File, error) {
 func hold(path string, how int) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return nil, message.Errorf("ロックのファイルを開けない: %w", "Cannot open the lock file: %w", err)
+		return nil, message.Errorf("ロックのファイルを開けない: %w", "cannot open the lock file: %w", err)
 	}
 	if err := syscall.Flock(int(f.Fd()), how); err != nil {
 		_ = f.Close() // WHY: ロックを取れなかったので、閉じる誤りより取れなかった理由を返す
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			return nil, ErrLockHeld
 		}
-		return nil, message.Errorf("ロックを取れない: %w", "Cannot take the lock: %w", err)
+		return nil, message.Errorf("ロックを取れない: %w", "cannot take the lock: %w", err)
 	}
 	return f, nil
 }

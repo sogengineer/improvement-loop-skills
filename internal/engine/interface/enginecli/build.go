@@ -19,6 +19,8 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/publish"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/worktree"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/interface/terminal"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -89,11 +91,12 @@ func Open(config string) (loop string, e *engine.Engine, ok bool, err error) {
 		return s.Loop, nil, false, err
 	}
 	if err != nil || len(entries) == 0 || entries[0].Kind() != domain.LoopStarted {
-		return "", nil, false, errors.New("まだ始めていないループ。loopctl runner で始める")
+		return "", nil, false, message.Errorf("まだ始めていないループ。loopctl runner で始める", "The loop has not started yet. Start it with loopctl runner")
 	}
 	pinned, err := settings.Read(settings.Pinned(s.Loop))
 	if err != nil {
-		return "", nil, false, fmt.Errorf("ループを始めたときの設定の写しを読めない: %w", err)
+		return "", nil, false, message.Errorf("ループを始めたときの設定の写しを読めない: %w",
+			"Cannot read the config copy made when the loop started: %w", err)
 	}
 	return s.Loop, Build(pinned), true, nil
 }
@@ -108,11 +111,23 @@ func open(config string) (settings.Settings, recordStore, error) {
 	return s, recordStore{port: recordfile.NewRecordFile(path, clock.Now, nil), reader: recordfile.NewRecordReader(path)}, nil
 }
 
+// WHY: 始めた後に元の設定の言語を変えると、続いているループの文の言語が途中で変わる
+func Spoken(s settings.Settings) message.Language {
+	// WHY: 開始の追記に失敗すると写しだけが残る。ロックを取る読みは未開始でも失敗するので、行の有無で見る
+	if _, written, err := recordfile.ReadRecordFormat(settings.Record(s.Loop)); err == nil && !written {
+		return s.Language
+	}
+	if pinned, err := settings.Read(settings.Pinned(s.Loop)); err == nil {
+		return pinned.Language
+	}
+	return s.Language
+}
+
 func say(w io.Writer, text string) {
 	_, _ = fmt.Fprintln(w, text) // WHY: 書けないときは知らせる先が無く、終了コードで伝える
 }
 
-func fail(w io.Writer, err error) int {
-	say(w, err.Error())
+func fail(term terminal.Terminal, err error) int {
+	term.Fail(err)
 	return exitError
 }

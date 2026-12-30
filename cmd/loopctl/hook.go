@@ -3,13 +3,15 @@ package main
 import (
 	"io"
 	"sort"
-	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/hooks/commentpolicy"
 	"github.com/sogengineer/improvement-loop-skills/internal/hooks/hookio"
 	"github.com/sogengineer/improvement-loop-skills/internal/hooks/propertyguard"
 	"github.com/sogengineer/improvement-loop-skills/internal/hooks/prpermission"
 	"github.com/sogengineer/improvement-loop-skills/internal/hooks/uiprinciples"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/infrastructure/locale"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/interface/terminal"
 )
 
 // WHY: hooks.json はこの名で起こすので、名を変えると使い方の誤りになりフックが判定しない
@@ -28,7 +30,11 @@ func runHook(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			names = append(names, name)
 		}
 		sort.Strings(names)
-		say(stderr, "使い方: loopctl hook <"+strings.Join(names, "｜")+">")
+		listed := message.New("%s", "%s", names[0])
+		for _, name := range names[1:] {
+			listed = message.New("%s｜%s", "%s|%s", listed, name)
+		}
+		terminal.New(stdout, stderr, locale.Detect()).Warn(message.New("使い方: loopctl hook <%s>", "Usage: loopctl hook <%s>", listed))
 		return 2
 	}
 	return hookio.Run(args[0], hooks[args[0]], stdin, hookio.OSEnv(), stdout, stderr)

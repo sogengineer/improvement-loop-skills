@@ -1,6 +1,10 @@
 package domain
 
-import "maps"
+import (
+	"maps"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+)
 
 type Lane struct {
 	name        string
@@ -116,12 +120,12 @@ func (l Lane) Apply(e Entry) (Lane, error) {
 		return l.end(e)
 	case CheckRan:
 		if !l.fenced(e) {
-			return l, refused(e, "開いている今の番号でない（古いフェンシングトークン）")
+			return l, refused(e, message.New("開いている今の番号でない（古いフェンシングトークン）", "this is not the open current number (stale fencing token)"))
 		}
 		return l, nil
 	case EscalatedKind:
 		if e.Cause() == "" {
-			return l, refused(e, "エスカレーションの訳が無い")
+			return l, refused(e, message.New("エスカレーションの訳が無い", "the escalation has no cause"))
 		}
 		next, err := l.move(e, Escalated, Pending, UpForReschedule)
 		if err == nil {
@@ -141,21 +145,21 @@ func (l Lane) Apply(e Entry) (Lane, error) {
 		return l.instruct(e)
 	case Steered:
 		if ThemeOf(l.name) != l.name || l.state == Closed || l.open && l.run.Step() == StepPublish {
-			return l, refused(e, "テーマのレーンでないか、閉じているか、公開が走っている")
+			return l, refused(e, message.New("テーマのレーンでないか、閉じているか、公開が走っている", "the lane is not a theme lane, is closed, or is publishing"))
 		}
 		l.steered = true
 		return l, nil
 	}
-	return l, refused(e, "レーンに当たらない記録の行の種類")
+	return l, refused(e, message.New("レーンに当たらない記録の行の種類", "this kind of record line does not apply to a lane"))
 }
 
 func (l Lane) issue(e Entry) (Lane, error) {
 	if l.state != Pending || e.Token() != l.token+1 {
-		return l, refused(e, "待ちでないか、番号が1つ増えていない")
+		return l, refused(e, message.New("待ちでないか、番号が1つ増えていない", "the lane is not pending, or the number did not go up by one"))
 	}
 	// WHY: 券を作った後に届いた指定を見ずに公開すると、指定を満たさない PR が出る
 	if l.steered && e.Run().Step() == StepPublish {
-		return l, refused(e, "まだ取り込んでいない追加の指定がある")
+		return l, refused(e, message.New("まだ取り込んでいない追加の指定がある", "there is steering that has not been taken in yet"))
 	}
 	l.steered = false
 	l.state, l.token, l.open, l.group, l.total = Running, e.Token(), true, Group{}, l.total+1
@@ -165,7 +169,7 @@ func (l Lane) issue(e Entry) (Lane, error) {
 
 func (l Lane) spawn(e Entry) (Lane, error) {
 	if !l.fenced(e) || l.group.Pgid() != 0 || e.Group().Pgid() == 0 {
-		return l, refused(e, "開いている今の番号でないか、組の番号を2度記録した")
+		return l, refused(e, message.New("開いている今の番号でないか、組の番号を2度記録した", "this is not the open current number, or the process group was recorded twice"))
 	}
 	l.group = e.Group()
 	return l, nil
@@ -173,7 +177,7 @@ func (l Lane) spawn(e Entry) (Lane, error) {
 
 func (l Lane) end(e Entry) (Lane, error) {
 	if !l.fenced(e) {
-		return l, refused(e, "開いている今の番号でない（古いフェンシングトークン）")
+		return l, refused(e, message.New("開いている今の番号でない（古いフェンシングトークン）", "this is not the open current number (stale fencing token)"))
 	}
 	l.open, l.group, l.leaseUntil, l.lastEnd, l.lastNote = false, Group{}, Instant(0), e.Reason(), e.Note()
 	l.ranFor, l.tokens = l.ranFor+e.At().Since(l.issuedAt), l.tokens+laneTokens(e.Usage())
@@ -207,7 +211,7 @@ func (l Lane) end(e Entry) (Lane, error) {
 			l.state, l.cause = Escalated, Occupied
 		}
 	default:
-		return l, refused(e, "知らない実行の終わり方")
+		return l, refused(e, message.New("知らない実行の終わり方", "unknown run outcome"))
 	}
 	return l, nil
 }
@@ -232,7 +236,7 @@ func (l Lane) move(e Entry, to LaneState, from ...LaneState) (Lane, error) {
 			return l, nil
 		}
 	}
-	return l, refused(e, "今の状態からは移れない")
+	return l, refused(e, message.New("今の状態からは移れない", "the lane cannot move from its current state"))
 }
 
 func (l Lane) instruct(e Entry) (Lane, error) {
@@ -246,11 +250,11 @@ func (l Lane) instruct(e Entry) (Lane, error) {
 		return next, err
 	case Abandon:
 		if l.Theme() == "" {
-			return l, refused(e, "周のステップのレーンはやめられない")
+			return l, refused(e, message.New("周のステップのレーンはやめられない", "a lane for a step of the round cannot be abandoned"))
 		}
 		return l.move(e, Closed, Escalated, AwaitingAnswer)
 	}
-	return l, refused(e, "レーンに当てる指示でない")
+	return l, refused(e, message.New("レーンに当てる指示でない", "this instruction does not apply to a lane"))
 }
 
 // WHY: 数えの写し（Lane は値で渡すので、map を共有しない）。step の数えは外す

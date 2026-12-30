@@ -123,7 +123,7 @@ func serve(server *boardhttp.Server, configs []string, port int, stdout io.Write
 	}
 	self, err := os.Executable()
 	if err != nil {
-		return message.Errorf("自分の実行ファイルの場所を引けない: %w", "Cannot resolve the path of this executable: %w", err)
+		return message.Errorf("自分の実行ファイルの場所を引けない: %w", "Cannot locate this executable: %w", err)
 	}
 	server.Run = command.Own{Path: self, Log: server.Log, Language: server.Language}.Run
 	if server.Screen, err = screen(term); err != nil {

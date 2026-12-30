@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/infrastructure/clock"
@@ -28,7 +29,7 @@ func processStart(t *testing.T, script string) (*child, string) {
 	if err := os.WriteFile(self, []byte(body), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	port := NewProcesses(filepath.Join(dir, "lanes"), self, os.Environ(), clock.NewClock())
+	port := NewProcesses(filepath.Join(dir, "lanes"), self, os.Environ(), clock.NewClock(), message.Japanese)
 	held, err := port.StartHeld(application.LaunchSpec{Lane: "r1/a", Cwd: dir, Token: 1, Order: filepath.Join(dir, "order.json"), Result: filepath.Join(dir, "reply.md")})
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +97,7 @@ func TestStopGroupSparesAGroupWithAnotherStartTime(t *testing.T) {
 	if err := c.Release(); err != nil {
 		t.Fatal(err)
 	}
-	port := NewProcesses(t.TempDir(), "", nil, clock.NewClock())
+	port := NewProcesses(t.TempDir(), "", nil, clock.NewClock(), message.Japanese)
 	if stopped, err := port.StopGroup(domain.NewGroup(c.pid, "Thu Jan  1 00:00:00 1970")); stopped || err != nil {
 		t.Fatalf("時刻の違う組を止めた: %v %v", stopped, err)
 	}
@@ -141,7 +142,7 @@ func TestStopGroupKillsMembersThatIgnoreTerm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := NewProcesses(dir, "", nil, clock.NewClock())
+	port := NewProcesses(dir, "", nil, clock.NewClock(), message.Japanese)
 	if stopped, err := port.StopGroup(domain.NewGroup(pgid, started)); !stopped || err != nil {
 		t.Fatalf("組を止められない: %v %v", stopped, err)
 	}
@@ -162,7 +163,7 @@ func TestTheStepWrapperIsStartedWithTheOrderAndWaitsForTheSignal(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := filepath.Join(dir, "steps", "out.json")
-	port := NewProcesses(filepath.Join(dir, "lanes"), self, os.Environ(), clock.NewClock())
+	port := NewProcesses(filepath.Join(dir, "lanes"), self, os.Environ(), clock.NewClock(), message.Japanese)
 	held, err := port.StartHeld(application.LaunchSpec{Lane: "r1/t", Cwd: "/no/such/worktree", Token: 1, Order: order, Result: result})
 	if err != nil {
 		t.Fatal(err)

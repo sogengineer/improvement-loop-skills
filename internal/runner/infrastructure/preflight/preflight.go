@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/domain"
@@ -26,12 +27,16 @@ const (
 // WHY: hooks.json の Bash の組と揃えないと、エージェントでは断られる操作が空打ちで通る
 var preflightBashHooks = []string{"pr-permission", "property-guard"}
 
+// WHY: git の失敗の文は引数を並べるので、コミットの文も言語の組にしないと英語の文に日本語が混じる
+var preflightCommitMessage = message.New("事前点検の空打ち", "preflight dry run")
+
 type Facts struct {
 	ProjectDir   string
 	WorktreesDir string
 	PushBranch   string
 	Env          map[string]string
 	Deny         []string
+	Language     message.Language
 }
 
 type preflight struct {
@@ -64,11 +69,11 @@ func (p *preflight) Try(ctx context.Context, op domain.PreflightOperation) error
 
 func preflightWrite(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("worktree を置くフォルダを作れない: %w", err)
+		return message.Errorf("worktree を置くフォルダを作れない: %w", "Cannot create the folder for worktrees: %w", err)
 	}
 	f, err := os.CreateTemp(dir, ".loop-preflight-*")
 	if err != nil {
-		return fmt.Errorf("worktree を置くフォルダに書けない: %w", err)
+		return message.Errorf("worktree を置くフォルダに書けない: %w", "Cannot write to the folder for worktrees: %w", err)
 	}
 	defer func() {
 		_ = os.Remove(f.Name()) // WHY: 消せなくても点検の結果は書けたかで決まる。残った一時のファイルは worktree の外
@@ -77,10 +82,10 @@ func preflightWrite(dir string) error {
 		_ = f.Close() // WHY: 書けたかは Write と Sync で確かめた
 	}()
 	if _, err := f.WriteString("事前点検の空打ち\n"); err != nil {
-		return fmt.Errorf("worktree を置くフォルダに書けない: %w", err)
+		return message.Errorf("worktree を置くフォルダに書けない: %w", "Cannot write to the folder for worktrees: %w", err)
 	}
 	if err := f.Sync(); err != nil {
-		return fmt.Errorf("worktree を置くフォルダに書いた物を残せない: %w", err)
+		return message.Errorf("worktree を置くフォルダに書いた物を残せない: %w", "Cannot keep what was written in the folder for worktrees: %w", err)
 	}
 	return nil
 }
@@ -88,11 +93,11 @@ func preflightWrite(dir string) error {
 // WHY: 本物のブランチと作業ツリーを動かさないよう、detach した一時の worktree でコミットする
 func (p *preflight) commit(ctx context.Context, facts Facts) error {
 	if err := os.MkdirAll(facts.WorktreesDir, 0o700); err != nil {
-		return fmt.Errorf("worktree を置くフォルダを作れない: %w", err)
+		return message.Errorf("worktree を置くフォルダを作れない: %w", "Cannot create the folder for worktrees: %w", err)
 	}
 	dir, err := os.MkdirTemp(facts.WorktreesDir, ".loop-preflight-commit-*")
 	if err != nil {
-		return fmt.Errorf("一時の worktree の場所を作れない: %w", err)
+		return message.Errorf("一時の worktree の場所を作れない: %w", "Cannot create a temporary worktree location: %w", err)
 	}
 	defer func() {
 		_ = p.run(context.WithoutCancel(ctx), facts.ProjectDir, "git", "worktree", "remove", "--force", dir) // WHY: 外せなくても下で消して prune する
@@ -105,14 +110,14 @@ func (p *preflight) commit(ctx context.Context, facts Facts) error {
 	if err := p.run(ctx, dir, "git", "read-tree", "HEAD"); err != nil {
 		return err
 	}
-	return p.run(ctx, dir, "git", "commit", "--allow-empty", "--no-verify", "-q", "-m", "事前点検の空打ち")
+	return p.run(ctx, dir, "git", "commit", "--allow-empty", "--no-verify", "-q", "-m", preflightCommitMessage.In(message.Japanese))
 }
 
 // WHY: 前に断られた操作（rm など）が渡るので、コマンドそのものは走らせない
 func (p *preflight) guard(ctx context.Context, facts Facts, op domain.PreflightOperation) error {
 	for _, rule := range facts.Deny {
 		if domain.PreflightDenyMatches(rule, op) {
-			return fmt.Errorf("permissions.deny の %s に当たる", rule)
+			return message.Errorf("permissions.deny の %s に当たる", "matches the permissions.deny rule %s", rule)
 		}
 	}
 	if op.Tool() != "Bash" {
@@ -121,7 +126,7 @@ func (p *preflight) guard(ctx context.Context, facts Facts, op domain.PreflightO
 	payload, err := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": "preflight", "cwd": facts.ProjectDir,
 		"tool_name": op.Tool(), "tool_input": map[string]string{"command": op.Input()}})
 	if err != nil {
-		return fmt.Errorf("フックへの入力を作れない: %w", err)
+		return message.Errorf("フックへの入力を作れない: %w", "Cannot build the hook input: %w", err)
 	}
 	env := append([]string(nil), p.env...)
 	for k, v := range facts.Env {
@@ -144,9 +149,9 @@ func (p *preflight) hook(ctx context.Context, dir string, env []string, hook str
 	var exit *exec.ExitError
 	switch {
 	case errors.As(err, &exit) && exit.ExitCode() == preflightBlocked:
-		return fmt.Errorf("フック %s が止めた: %s", hook, preflightHead(stderr.String()))
+		return p.refused(message.Errorf("フック %s が止めた: %s", "Hook %s stopped it: %s", hook, preflightHead(stderr.String())), hook, stderr.String())
 	case err != nil && !errors.As(err, &exit):
-		return fmt.Errorf("フック %s を起こせない: %w", hook, err)
+		return message.Errorf("フック %s を起こせない: %w", "Cannot run hook %s: %w", hook, err)
 	}
 	var out struct {
 		Hook struct {
@@ -155,9 +160,19 @@ func (p *preflight) hook(ctx context.Context, dir string, env []string, hook str
 		} `json:"hookSpecificOutput"`
 	}
 	if json.Unmarshal(stdout.Bytes(), &out) == nil && out.Hook.Decision == "deny" {
-		return fmt.Errorf("フック %s が断った: %s", hook, preflightHead(out.Hook.Reason))
+		return p.refused(message.Errorf("フック %s が断った: %s", "Hook %s refused it: %s", hook, preflightHead(out.Hook.Reason)), hook, out.Hook.Reason)
 	}
 	return nil
+}
+
+// WHY: フックの理由はエージェント向けの日本語で返るので、英語のループではそのまま差し込めない
+func (p *preflight) refused(whole error, hook, reason string) error {
+	japanese := func(r rune) bool { return unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Han) }
+	if p.facts.Language != message.English || !strings.ContainsFunc(preflightHead(reason), japanese) {
+		return whole
+	}
+	return message.Errorf("フック %s が断った（理由はエージェント向けの日本語）",
+		"Hook %s refused it. It words the reason for agents in Japanese only; try the operation in an agent session to read it", hook)
 }
 
 func (p *preflight) run(ctx context.Context, dir, name string, args ...string) error {
@@ -167,11 +182,20 @@ func (p *preflight) run(ctx context.Context, dir, name string, args ...string) e
 	var exit *exec.ExitError
 	switch {
 	case errors.As(err, &exit):
-		return fmt.Errorf("%s %s が終了コード %d で終わった: %s", name, strings.Join(args, " "), exit.ExitCode(), preflightHead(string(out)))
+		return message.Errorf("%s %s が終了コード %d で終わった: %s", "%s %s exited with code %d: %s",
+			name, preflightArgs(args), exit.ExitCode(), preflightHead(string(out)))
 	case err != nil:
-		return fmt.Errorf("%s を起こせない: %w", name, err)
+		return message.Errorf("%s を起こせない: %w", "Cannot run %s: %w", name, err)
 	}
 	return nil
+}
+
+func preflightArgs(args []string) message.Text {
+	line := strings.Join(args, " ")
+	if before, found := strings.CutSuffix(line, preflightCommitMessage.In(message.Japanese)); found {
+		return message.New("%s%s", "%s%s", before, preflightCommitMessage)
+	}
+	return message.New("%s", "%s", line)
 }
 
 func preflightHead(text string) string {

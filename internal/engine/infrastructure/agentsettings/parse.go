@@ -6,10 +6,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 // WHY: 同じ鍵が2回ある JSON は、黙って後の値を採らず読めないものにする（書き戻すと前の値が消えるため）。数は JSON の字のまま持つので、書き戻しで桁が変わらない
@@ -22,15 +23,15 @@ func parse(raw []byte, path string) (map[string]any, error) {
 	value, err := parseValue(dec)
 	if err == nil {
 		if _, tail := dec.Token(); !errors.Is(tail, io.EOF) {
-			err = errors.New("JSON の後に余りがある")
+			err = message.Errorf("JSON の後に余りがある", "Extra data after the JSON")
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, atPath(path, err)
 	}
 	obj, ok := value.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("%s: JSON の物でない", path)
+		return nil, message.Errorf("%s: JSON の物でない", "%s: not a JSON object", path)
 	}
 	return obj, nil
 }
@@ -76,7 +77,7 @@ func parseValue(dec *json.Decoder) (any, error) {
 	}
 	if len(repeated) > 0 {
 		slices.Sort(repeated)
-		return nil, refuse(errDuplicateKeys, "同じ鍵が2回ある: %s", strings.Join(repeated, ", "))
+		return nil, refuse(errDuplicateKeys, message.New("同じ鍵が2回ある: %s", "The same key appears twice: %s", strings.Join(repeated, ", ")))
 	}
 	return obj, nil
 }

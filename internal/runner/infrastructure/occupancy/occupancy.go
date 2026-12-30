@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
@@ -50,11 +51,12 @@ func (o occupancyLsof) Occupants(dirs []string) ([]string, error) {
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
-		return nil, fmt.Errorf("lsof に聞けない: %w", err)
+		return nil, message.Errorf("lsof に聞けない: %w", "Cannot ask lsof: %w", err)
 	}
 	rows, unfinished := occupancyParse(string(out))
 	if len(unfinished) > 0 {
-		return nil, errors.New("lsof が今いる場所を返していないプロセスがある（読めていない）")
+		return nil, message.Errorf("lsof が今いる場所を返していないプロセスがある（読めていない）",
+			"lsof did not return the current directory of some process (not read)")
 	}
 	return o.inside(rows, roots)
 }
@@ -79,7 +81,7 @@ func (o occupancyLsof) inside(rows []occupancyRow, roots []string) ([]string, er
 		}
 	}
 	if !seenSelf {
-		return nil, errors.New("lsof の出力にランナー自身が見えない（読めていない）")
+		return nil, message.Errorf("lsof の出力にランナー自身が見えない（読めていない）", "The runner itself is missing from the lsof output (not read)")
 	}
 	return found, nil
 }
@@ -123,7 +125,7 @@ func occupancyParse(text string) ([]occupancyRow, []int) {
 func occupancyUnder(path, root string) (bool, error) {
 	rootInfo, err := os.Stat(root)
 	if err != nil {
-		return false, fmt.Errorf("worktree を確かめられない: %w", err)
+		return false, message.Errorf("worktree を確かめられない: %w", "Cannot check the worktree: %w", err)
 	}
 	for here := filepath.Clean(path); ; here = filepath.Dir(here) {
 		if info, err := os.Stat(here); err == nil && os.SameFile(info, rootInfo) {

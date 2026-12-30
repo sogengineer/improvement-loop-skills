@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -43,8 +44,9 @@ func main() {
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	if err := platform.Current(); err != nil {
-		say(stderr, err.Error())
+	var mismatch *platform.MismatchError
+	if errors.As(platform.Current(), &mismatch) {
+		terminal.New(stdout, stderr, locale.Detect()).Warn(mismatch.Text())
 		return 2
 	}
 	if len(args) == 0 {
@@ -74,7 +76,6 @@ func usage() message.Text {
 		"Usage: loopctl <subcommand> [arguments]. Subcommands: %s. First time here? Run loopctl init in the target repository.", strings.Join(names, ", "))
 }
 
-//declscope:shared
 func say(w io.Writer, text string) {
 	_, _ = fmt.Fprintln(w, text) // WHY: 標準エラーに書けないときは知らせる先が無く、終了コードで伝える
 }

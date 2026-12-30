@@ -4,7 +4,6 @@ package guard
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/guards"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/guardsettings"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/agentsettings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const claudeCLI = "claude"
@@ -42,27 +42,37 @@ func text(raw map[string]any, key string) guardsettings.Text {
 func readConfig(path string) (map[string]any, error) {
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("設定を読めない: %w", err)
+		return nil, message.Errorf("設定を読めない: %w", "Cannot read the config: %w", err)
 	}
 	var raw map[string]any
 	if err := yaml.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("設定を YAML として読めない（%s）: %w", path, err)
+		return nil, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the config as YAML (%s): %w", path, err)
 	}
 	return raw, nil
+}
+
+// WHY: 読めない language は設定の読み込みが断るので、ここでは日本語に倒す
+func languageOf(raw map[string]any) message.Language {
+	written, _ := raw["language"].(string)
+	l, _ := message.NewLanguage(written)
+	return l
 }
 
 func valuesOf(raw map[string]any) guardsettings.Values {
 	return guardsettings.NewValues(text(raw, "repo"), text(raw, "project-dir"), text(raw, "worktrees-dir"), text(raw, "worktree-prefix"),
 		text(raw, "main-branch"), text(raw, "ui-paths-regex"), text(raw, "ui-principles-file"),
-		raw["auto-merge"] == true, raw["discussion-issues"] == true)
+		raw["auto-merge"] == true, raw["discussion-issues"] == true).In(languageOf(raw))
 }
 
 func Problems(raw map[string]any) []string { return valuesOf(raw).Problems() }
 
-type refusal struct{ lines []string }
+type refusal struct {
+	lines    []string
+	language message.Language
+}
 
 func (r refusal) Error() string {
-	return "ガードを入れられない（直してから再開する）\n" + strings.Join(r.lines, "\n")
+	return message.New("ガードを入れられない（直してから再開する）\n%s", "Cannot install the guards (fix this, then resume)\n%s", strings.Join(r.lines, "\n")).In(r.language)
 }
 
 func (g guard) Install(_ context.Context) error {
@@ -74,5 +84,5 @@ func (g guard) Install(_ context.Context) error {
 	if report.OK {
 		return nil
 	}
-	return refusal{lines: report.Lines}
+	return refusal{lines: report.Lines, language: languageOf(raw)}
 }

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 // WHY: 本物の CLI は入れると enabledPlugins に真を書くので、替え玉も同じに書く
@@ -143,13 +145,13 @@ func (f *fakeAgent) PluginEnabled(cwd, plugin string) bool {
 	return f.cliWorks && f.installed && f.enabledIn(plugin)
 }
 
-func (f *fakeAgent) InstallPlugin(cwd, plugin string) (int, string) {
+func (f *fakeAgent) InstallPlugin(cwd, plugin string) (int, message.Text) {
 	f.calls = append(f.calls, "install "+cwd)
 	if f.installCode != 0 {
-		return f.installCode, "入れられない（替え玉）"
+		return f.installCode, message.New("入れられない（替え玉）", "cannot install (fake)")
 	}
 	if !f.installTakes {
-		return 0, "入れたと答えたが効かない（替え玉）"
+		return 0, message.New("入れたと答えたが効かない（替え玉）", "answered installed but not in effect (fake)")
 	}
 	f.installed = true
 	path := filepath.Join(cwd, settingsLocal)
@@ -164,5 +166,5 @@ func (f *fakeAgent) InstallPlugin(cwd, plugin string) (int, string) {
 		data["enabledPlugins"] = plugins
 	}
 	plugins[plugin] = true
-	return 0, "入れた（替え玉）"
+	return 0, message.New("入れた（替え玉）", "installed (fake)")
 }

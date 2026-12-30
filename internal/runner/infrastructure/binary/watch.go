@@ -1,9 +1,9 @@
 package binary
 
 import (
-	"fmt"
 	"os"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/application"
 )
 
@@ -15,7 +15,7 @@ type watch struct {
 func NewWatch(path string) (application.BinaryPort, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return nil, fmt.Errorf("自分の実行ファイルを読めない: %w", err)
+		return nil, message.Errorf("自分の実行ファイルを読めない: %w", "Cannot read this executable: %w", err)
 	}
 	return &watch{path: path, start: info}, nil
 }

@@ -2,7 +2,7 @@
 
 package domain
 
-import "fmt"
+import "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 type LaneState string
 
@@ -17,15 +17,14 @@ const (
 
 type RefusedError struct {
 	kind EntryKind
-	lane string
-	why  string
 }
 
 func (e *RefusedError) Error() string {
-	return fmt.Sprintf("記録の行（%s・レーン %q）を受け付けない: %s", e.kind, e.lane, e.why)
+	return string(e.kind)
 }
 
 //declscope:shared
-func refused(e Entry, why string) error {
-	return &RefusedError{kind: e.Kind(), lane: e.Lane(), why: why}
+func refused(e Entry, why message.Text) error {
+	return message.Errorf("記録の行（%w・レーン %q）を受け付けない: %s", "The record line (%w, lane %q) was refused: %s",
+		&RefusedError{kind: e.Kind()}, e.Lane(), why)
 }

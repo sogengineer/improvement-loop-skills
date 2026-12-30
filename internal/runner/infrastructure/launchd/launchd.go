@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const labelHashChars = 12
@@ -96,12 +98,12 @@ func (s Service) path(label string) string {
 // WHY: 同じ名のジョブが入っていれば外してから、plist を置いて入れる（入れ直しで設定の変化が効く）
 func (s Service) Install(spec Spec) (string, error) {
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
-		return "", fmt.Errorf("LaunchAgents のフォルダを作れない: %w", err)
+		return "", message.Errorf("LaunchAgents のフォルダを作れない: %w", "Cannot create the LaunchAgents folder: %w", err)
 	}
 	path := s.path(spec.Label)
 	_ = s.run("bootout", s.domain+"/"+spec.Label) // WHY: 入っていなければ断られる。入っていた物を外せたかは、次の bootstrap の成否で分かる
 	if err := os.WriteFile(path, Plist(spec), 0o644); err != nil {
-		return "", fmt.Errorf("plist を書けない: %w", err)
+		return "", message.Errorf("plist を書けない: %w", "Cannot write the plist: %w", err)
 	}
 	if err := s.run("bootstrap", s.domain, path); err != nil {
 		return path, err
@@ -112,10 +114,11 @@ func (s Service) Install(spec Spec) (string, error) {
 func (s Service) Uninstall(label string) error {
 	stopErr := s.run("bootout", s.domain+"/"+label)
 	if err := os.Remove(s.path(label)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("plist を消せない: %w", err)
+		return message.Errorf("plist を消せない: %w", "Cannot remove the plist: %w", err)
 	}
 	if stopErr != nil {
-		return fmt.Errorf("ジョブを外せなかったかもしれない（入っていなければ気にしなくてよい）: %w", stopErr)
+		return message.Errorf("ジョブを外せなかったかもしれない（入っていなければ気にしなくてよい）: %w",
+			"The job may not have been removed (ignore this if it was not installed): %w", stopErr)
 	}
 	return nil
 }
@@ -132,7 +135,7 @@ func (s Service) Kick(label string) error {
 func (s Service) run(args ...string) error {
 	out, err := exec.Command(s.launchctl, args...).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("launchctl %s が断った: %s: %w", strings.Join(args, " "), strings.TrimSpace(string(out)), err)
+		return message.Errorf("launchctl %s が断った: %s: %w", "launchctl %s refused: %s: %w", strings.Join(args, " "), strings.TrimSpace(string(out)), err)
 	}
 	return nil
 }

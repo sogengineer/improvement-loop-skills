@@ -16,6 +16,23 @@ import (
 const bilingualPackage = "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 var bilingualPlaces = []string{
+	"internal/runner/",
+	"cmd/loopctl/runner.go",
+	"internal/engine/interface/enginecli/",
+	"internal/engine/application/engine/turn.go",
+	"internal/engine/application/engine/figures.go",
+	"internal/engine/infrastructure/settings/",
+	"internal/engine/infrastructure/agentsettings/",
+	"internal/engine/infrastructure/guard/",
+	"internal/engine/infrastructure/orderfile/",
+	"internal/engine/infrastructure/outcomefile/",
+	"internal/engine/infrastructure/stepfile/",
+	"internal/engine/infrastructure/signal/",
+	"internal/engine/application/guards/",
+	"internal/engine/domain/guardsettings/",
+	"cmd/loopctl/hook.go",
+	"internal/platform/",
+	"internal/record/",
 	"cmd/loopctl/main.go",
 	"internal/board/",
 	"internal/distribution/",
@@ -23,14 +40,24 @@ var bilingualPlaces = []string{
 	"internal/engine/application/wrap/space.go",
 	"internal/engine/domain/step/judge.go",
 	"internal/engine/domain/step/reason.go",
-	"internal/engine/infrastructure/orderfile/",
-	"internal/engine/infrastructure/outcomefile/",
-	"internal/engine/infrastructure/stepfile/",
 	"internal/i18n/",
 }
 
 // WHY: 決まりのファイルの節は読むフックとエージェントが日本語の字で探し、言語の名はどちらの文でもその言語で書く
 var bilingualFixed = map[string][]string{
+	// WHY: 理由の文の末尾から日本語の句点を落とすための字で、人に出す文ではない
+	"internal/runner/application/runner.go": {"。"},
+
+	// WHY: すぐ消す一時のファイルに書くだけの字で、人に出る文には入らない
+	"internal/runner/infrastructure/preflight/preflight.go": {"事前点検の空打ち"},
+
+	// WHY: YAML のキーは設定の字で引き、2つの文は実行の依頼文に入るので、言葉を替えると依頼文が変わる
+	"internal/engine/infrastructure/settings/project.go": {"軸", "問い", "観点", "分野", "見るもの", "名前", "取り方", "載せてよいもの",
+		"%s（見るもの: %s。取り方: %s。載せてよいもの: %s）", "直近 %d 本の PR のうち %d 本まで。%d 本未満なら、その周のテーマの1つをリファクタリングにする"},
+
+	// WHY: 性質の試験が日本語の字で見分けるので、定数は日本語のまま持ち、英語のループには別の定数を書く
+	"internal/record/domain/limit.go": {"テーマ全体の上限（テーマのレーンと下のレーンの合計の試行・実行中の時間・トークン）に当たった。「もう一度」で合計を0に戻すか、「やめる」で閉じる"},
+
 	"internal/distribution/infrastructure/loopfolder/draft.go": {"## プロジェクトの例外", "なし"},
 	"internal/distribution/interface/distributioncli/init.go":  {"日本語"},
 

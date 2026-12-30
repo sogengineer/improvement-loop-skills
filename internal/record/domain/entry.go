@@ -1,6 +1,6 @@
 package domain
 
-import "fmt"
+import "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 type Entry struct {
 	kind          EntryKind
@@ -58,7 +58,7 @@ func NewSpawnedEntry(stamp Stamp, group Group) Entry {
 func NewJudgedEntry(stamp Stamp, run Run, decision GateDecision, closes bool, stepResult string) (Entry, error) {
 	outcome, ok := decision.Outcome()
 	if !ok {
-		return Entry{}, fmt.Errorf("知らない通過判定の値 %q", decision)
+		return Entry{}, message.Errorf("知らない通過判定の値 %q", "unknown gate decision %q", decision)
 	}
 	closes = decision == GateAbandon || (decision == GatePass && closes)
 	return Entry{kind: RunEnded, stamp: stamp, run: run, outcome: outcome, reason: ReplyRecorded, decision: decision, closes: closes,

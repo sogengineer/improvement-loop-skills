@@ -16,6 +16,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/guardsettings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 )
 
@@ -245,6 +246,33 @@ func TestReadSettingsRefusesDuplicateKeysAndNonObjectsAndKeepsNumbers(t *testing
 	}
 }
 
+func TestRefusalsAreSpokenInBothLanguagesAndKeepTheirKind(t *testing.T) {
+	main := makeRepo(t)
+	g := testGateway()
+	broken := filepath.Join(main, "broken.json")
+	if err := os.WriteFile(broken, []byte(`{"a": 1, "a": 2}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := g.ReadSettings(broken)
+	if !errors.Is(err, errDuplicateKeys) {
+		t.Errorf("同じ鍵の断りの種類が違う %v", err)
+	}
+	englishIs(t, message.FromError(err), broken+": The same key appears twice: a: The same key appears twice")
+	gitIn(t, main, "add", "broken.json")
+	err = g.KeepOutOfGit(main, "broken.json")
+	if !errors.Is(err, errTracked) {
+		t.Errorf("追跡済みの断りの種類が違う %v", err)
+	}
+	englishIs(t, message.FromError(err), "git is tracking broken.json (decide whether to remove it with git rm --cached, then run again): git is tracking it")
+}
+
+func englishIs(t *testing.T, text message.Text, want string) {
+	t.Helper()
+	if en := text.In(message.English); en != want {
+		t.Errorf("%q（期待 %q）", en, want)
+	}
+}
+
 func TestMainBranchRuleMatchesGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git が無い")
@@ -254,7 +282,7 @@ func TestMainBranchRuleMatchesGit(t *testing.T) {
 		cmd := exec.Command("git", "check-ref-format", "--branch", name)
 		cmd.Dir, cmd.Env = dir, childEnv()
 		gitOK := cmd.Run() == nil
-		if oursOK := guardsettings.BranchProblem(name) == ""; gitOK != oursOK {
+		if oursOK := guardsettings.BranchProblem(name).In(message.Japanese) == ""; gitOK != oursOK {
 			fatalf("git は通す=%v だが検めは通す=%v: %q", gitOK, oursOK, name)
 		}
 	}

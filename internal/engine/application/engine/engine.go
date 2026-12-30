@@ -261,7 +261,7 @@ func (e *Engine) usageOf(out shape.Outcome, issued domain.Entry) domain.Usage {
 	case out.Usage.Missing() != "":
 		return out.Usage
 	case issued.Model() == "":
-		return domain.NewMissingUsage(message.New("起こしたモデルの名が分からない", "The name of the model that was run is unknown").In(e.opts.Language))
+		return domain.NewMissingUsage(message.New("起こしたモデルの名が分からない", "The name of the launched model is unknown").In(e.opts.Language))
 	}
 	return out.Usage
 }

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 type Record struct {
@@ -110,11 +112,11 @@ func (r Record) Apply(e Entry) (Record, error) {
 		return r.applyLoop(e)
 	}
 	if e.Kind() == Issued && (r.halted || r.stall != "") {
-		return r, refused(e, "ループを止めている・ループ全体のエスカレーションの間は新しく起こさない")
+		return r, refused(e, message.New("ループを止めている・ループ全体のエスカレーションの間は新しく起こさない", "nothing new is started while the loop is halted or a loop-wide escalation is open"))
 	}
 	current := r.Lane(e.Lane())
 	if current.State() == Closed {
-		return r, refused(e, "閉じたレーンは変えない")
+		return r, refused(e, message.New("閉じたレーンは変えない", "a closed lane cannot be changed"))
 	}
 	lane, err := current.Apply(e)
 	if err != nil {
@@ -160,12 +162,12 @@ func (r Record) applyLoop(e Entry) (Record, error) {
 		return r.escalateLoop(e)
 	case InstructionKind:
 		if e.Instruction() != Halt {
-			return r, refused(e, "ループ全体に当てる指示でない")
+			return r, refused(e, message.New("ループ全体に当てる指示でない", "this instruction does not apply to the whole loop"))
 		}
 		next.halted = true
 		return next, nil
 	}
-	return r, refused(e, "レーンの名が無い")
+	return r, refused(e, message.New("レーンの名が無い", "the lane name is missing"))
 }
 
 // WHY: 読めない行の件でループ全体を止めると、寄せて進めるのに新しく起こせなくなる
@@ -175,7 +177,7 @@ func (r Record) escalateLoop(e Entry) (Record, error) {
 	case e.Cause() == UnreadableLines:
 		next.unreadable += e.Count()
 	case r.stall != "" || e.Cause() == "":
-		return r, refused(e, "ループ全体のエスカレーションはもう出ている")
+		return r, refused(e, message.New("ループ全体のエスカレーションはもう出ている", "a loop-wide escalation is already open"))
 	default:
 		next.stall, next.stallReason, next.stallNote = e.Cause(), e.Reason(), e.Note()
 	}

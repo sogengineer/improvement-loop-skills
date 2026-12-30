@@ -5,6 +5,8 @@ package guardsettings
 import (
 	"fmt"
 	"slices"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 type Merged struct {
@@ -14,6 +16,7 @@ type Merged struct {
 	conflicts      []string
 	pluginConflict string
 	scopeConflicts []string
+	language       message.Language
 }
 
 func (m Merged) Settings() map[string]any {
@@ -27,28 +30,28 @@ func (m Merged) Added() bool {
 func (m Merged) Blockers() []string {
 	var out []string
 	if m.pluginConflict != "" {
-		out = append(out, "プラグインを入れない: "+m.pluginConflict)
+		out = append(out, message.New("プラグインを入れない: %s", "Not installing the plugin: %s", m.pluginConflict).In(m.language))
 	}
 	for _, line := range m.scopeConflicts {
-		out = append(out, "直す: "+line)
+		out = append(out, message.New("直す: %s", "Fix: %s", line).In(m.language))
 	}
 	return out
 }
 
 func (m Merged) Summary(written bool) []string {
-	head := "書かなかった"
+	head := message.New("書かなかった", "Not written")
 	if written {
-		head = "足した"
+		head = message.New("足した", "Added")
 	}
 	out := make([]string, 0, len(m.added)+len(m.same)+len(m.conflicts))
 	for _, label := range m.added {
-		out = append(out, head+": "+label)
+		out = append(out, message.New("%s: %s", "%s: %s", head, label).In(m.language))
 	}
 	for _, label := range m.same {
-		out = append(out, "同じ値があった: "+label)
+		out = append(out, message.New("同じ値があった: %s", "Same value already there: %s", label).In(m.language))
 	}
 	for _, label := range m.conflicts {
-		out = append(out, "食い違って足さなかった: "+label)
+		out = append(out, message.New("食い違って足さなかった: %s", "Not added because of a conflict: %s", label).In(m.language))
 	}
 	return out
 }
@@ -111,7 +114,7 @@ func (m *Merged) section(name string, labels []string) map[string]any {
 		return sec
 	}
 	for _, label := range labels {
-		m.conflicts = append(m.conflicts, fmt.Sprintf("%s（%s が物でないので触らない）", label, name))
+		m.conflicts = append(m.conflicts, message.New("%s（%s が物でないので触らない）", "%s (%s is not an object, so it is left as is)", label, name).In(m.language))
 	}
 	return nil
 }
@@ -128,7 +131,8 @@ func (m *Merged) put(sec map[string]any, label, key string, value any) {
 	case same(now, value):
 		m.same = append(m.same, label)
 	default:
-		m.conflicts = append(m.conflicts, fmt.Sprintf("%s（今は %s、設定からは %s。上書きしない）", label, Shown(now), Shown(value)))
+		m.conflicts = append(m.conflicts, message.New("%s（今は %s、設定からは %s。上書きしない）", "%s (now %s, the config gives %s; not overwritten)",
+			label, Shown(now), Shown(value)).In(m.language))
 	}
 }
 
@@ -145,10 +149,12 @@ func scopeConflicts(existing map[string]any, w Wanted) []string {
 		table, isTable := env.(map[string]any)
 		switch {
 		case !isTable:
-			out = append(out, fmt.Sprintf("env が物でない（今は %s）。env.%s を %s にする", Shown(env), e.key, Shown(e.value)))
+			out = append(out, message.New("env が物でない（今は %s）。env.%s を %s にする", "env is not an object (now %s). Set env.%s to %s",
+				Shown(env), e.key, Shown(e.value)).In(w.language))
 		default:
 			if now, found := table[e.key]; found && !same(now, e.value) {
-				out = append(out, fmt.Sprintf("env.%s を %s にする（今は %s。広い・違う範囲のまま回さない）", e.key, Shown(e.value), Shown(now)))
+				out = append(out, message.New("env.%s を %s にする（今は %s。広い・違う範囲のまま回さない）", "Set env.%s to %s (now %s; the loop does not run with a wider or different scope)",
+					e.key, Shown(e.value), Shown(now)).In(w.language))
 			}
 		}
 	}
@@ -158,7 +164,7 @@ func scopeConflicts(existing map[string]any, w Wanted) []string {
 // WHY: 食い違う値を上書きすると人の設定が壊れるので、足すだけにする
 func Merge(existing map[string]any, w Wanted) Merged {
 	out, _ := clone(existing).(map[string]any)
-	m := Merged{settings: out, scopeConflicts: scopeConflicts(existing, w)}
+	m := Merged{settings: out, scopeConflicts: scopeConflicts(existing, w), language: w.language}
 	pluginLabel := "enabledPlugins." + w.plugin
 	m.put(m.section("enabledPlugins", []string{pluginLabel}), pluginLabel, w.plugin, true)
 	if len(m.conflicts) > 0 {
@@ -186,7 +192,7 @@ func Merge(existing map[string]any, w Wanted) Merged {
 	deny, isList := perms["deny"].([]any)
 	if !isList {
 		for _, label := range denyLabels {
-			m.conflicts = append(m.conflicts, label+"（permissions.deny が並びでないので触らない）")
+			m.conflicts = append(m.conflicts, message.New("%s（permissions.deny が並びでないので触らない）", "%s (permissions.deny is not a list, so it is left as is)", label).In(m.language))
 		}
 		return m
 	}

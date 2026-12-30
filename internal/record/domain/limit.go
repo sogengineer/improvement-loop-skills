@@ -1,5 +1,7 @@
 package domain
 
+import "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+
 const (
 	limitTries          = 3
 	limitTotal          = 100
@@ -24,6 +26,7 @@ type Limits struct {
 	tokens         int64
 	restarts       Density
 	escalations    Density
+	language       message.Language
 }
 
 type limitStep struct {
@@ -34,7 +37,13 @@ type limitStep struct {
 func NewLimits(tries, total, reschedule int, lease, wait Span) Limits {
 	return Limits{steps: map[StepID]limitStep{}, tries: tries, total: total, reschedule: reschedule, lease: lease, wait: wait,
 		rescheduleTime: limitRescheduleTime, runTime: limitRunTime, tokens: limitTokens,
-		restarts: DefaultDensity(), escalations: DefaultDensity()}
+		restarts: DefaultDensity(), escalations: DefaultDensity()}.WithLanguage(message.Japanese)
+}
+
+// WHY: 記録の note は後から訳し直せないので、書くときのループの言語をここで持つ
+func (m Limits) WithLanguage(l message.Language) Limits {
+	m.language = l
+	return m
 }
 
 func DefaultLimits() Limits {
@@ -157,6 +166,9 @@ func (m Limits) ThemeReached(r Record, lane string) (EscalationCause, bool) {
 // WHY: 訳（cause）はステップの上限と同じなので、この note が無いとテーマ全体の上限を見分けられない
 const ThemeLimitNote = "テーマ全体の上限（テーマのレーンと下のレーンの合計の試行・実行中の時間・トークン）に当たった。「もう一度」で合計を0に戻すか、「やめる」で閉じる"
 
+const themeLimitNoteEnglish = "The theme-wide limit was reached (tries, running time or tokens, summed over the theme lane and the lanes under it). " +
+	"Retry to reset the totals to 0, or abandon to close the theme."
+
 func (m Limits) LimitEscalation(stamp Stamp, r Record, lane string, step StepID) (Entry, bool) {
 	l := r.Lane(lane)
 	cause, hit := m.ReachedIn(r, lane, step)
@@ -165,7 +177,11 @@ func (m Limits) LimitEscalation(stamp Stamp, r Record, lane string, step StepID)
 	}
 	e := NewEscalatedEntry(stamp, cause, l.LastEnd(), 0).WithNote(l.LastNote())
 	if _, own := m.reachedLane(l, step); !own {
-		e = e.WithNote(ThemeLimitNote)
+		note := ThemeLimitNote
+		if m.language == message.English {
+			note = themeLimitNoteEnglish
+		}
+		e = e.WithNote(note)
 	}
 	return e, true
 }

@@ -3,13 +3,12 @@
 package runnercli
 
 import (
-	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/infrastructure/binary"
 	"github.com/sogengineer/improvement-loop-skills/internal/runner/infrastructure/launchd"
@@ -26,44 +25,47 @@ func serviceAction(o options) error {
 			}
 		}
 	}
-	return errors.New("service には plist・install・uninstall のどれか1つを書く")
+	return message.Errorf("service には plist・install・uninstall のどれか1つを書く", "service takes one of plist, install or uninstall")
 }
 
 // WHY: 起動の引数には絶対パスと上限の設定をそのまま書く。PATH は今の環境を写す（launchd の素の PATH には claude・gh が無い）
 //
 //declscope:shared
 func service(o options, l loop, stdout, stderr io.Writer) int {
+	spoken := l.engine.Language
 	spec, err := serviceSpec(o, l)
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, spoken, err)
 	}
 	if o.rest[0] == "plist" {
 		say(stdout, string(launchd.Plist(spec)))
 		return exitOK
 	}
 	if runtime.GOOS != "darwin" {
-		say(stderr, "OS への登録は macOS の launchd だけ。ほかの OS では service plist の中身を参考に、OS の仕組みで起こし直すように登録する")
+		say(stderr, message.New("OS への登録は macOS の launchd だけ。ほかの OS では service plist の中身を参考に、OS の仕組みで起こし直すように登録する",
+			"Only macOS launchd registration is supported. On other OSes, use the service plist output as a reference "+
+				"and register a restart with the OS facility").In(spoken))
 		return exitError
 	}
 	svc, err := serviceLaunchd()
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, spoken, err)
 	}
 	if o.rest[0] == "uninstall" {
 		if err := svc.Uninstall(spec.Label); err != nil {
-			return fail(stderr, err)
+			return fail(stderr, spoken, err)
 		}
-		say(stdout, "外した: "+spec.Label)
+		say(stdout, message.New("外した: %s", "Removed: %s", spec.Label).In(spoken))
 		return exitOK
 	}
 	if err := binary.KeepFormat(runFormats(l), spec.Program, recordfile.LineFormat); err != nil {
-		say(stderr, "この形の版の実行ファイルを残せなかった: "+err.Error())
+		say(stderr, message.New("この形の版の実行ファイルを残せなかった: %v", "Could not keep the executable for this format version: %v", err).In(spoken))
 	}
 	path, err := svc.Install(spec)
 	if err != nil {
-		return fail(stderr, err)
+		return fail(stderr, spoken, err)
 	}
-	say(stdout, "入れた: "+path)
+	say(stdout, message.New("入れた: %s", "Installed: %s", path).In(spoken))
 	return exitOK
 }
 
@@ -71,7 +73,7 @@ func service(o options, l loop, stdout, stderr io.Writer) int {
 func serviceLaunchd() (launchd.Service, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return launchd.Service{}, fmt.Errorf("ホームの場所を引けない: %w", err)
+		return launchd.Service{}, message.Errorf("ホームの場所を引けない: %w", "Cannot locate the home directory: %w", err)
 	}
 	return launchd.NewService(filepath.Join(home, "Library", "LaunchAgents"), "launchctl", os.Getuid()), nil
 }
@@ -81,7 +83,7 @@ func serviceSpec(o options, l loop) (launchd.Spec, error) {
 	if bin == "" {
 		self, err := os.Executable()
 		if err != nil {
-			return launchd.Spec{}, fmt.Errorf("自分の実行ファイルの場所を引けない: %w", err)
+			return launchd.Spec{}, message.Errorf("自分の実行ファイルの場所を引けない: %w", "Cannot locate this executable: %w", err)
 		}
 		bin = self
 	}
@@ -89,7 +91,7 @@ func serviceSpec(o options, l loop) (launchd.Spec, error) {
 	for i, p := range []string{bin, o.config} {
 		a, err := filepath.Abs(p)
 		if err != nil {
-			return launchd.Spec{}, fmt.Errorf("%s の場所を引けない: %w", p, err)
+			return launchd.Spec{}, message.Errorf("%s の場所を引けない: %w", "Cannot resolve the path of %s: %w", p, err)
 		}
 		abs[i] = a
 	}

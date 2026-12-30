@@ -16,7 +16,7 @@ func Base(variable, underHome string) (string, error) {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", message.Errorf("ホームの場所を引けない: %w", "Cannot resolve the home folder: %w", err)
+		return "", message.Errorf("ホームの場所を引けない: %w", "cannot find the home directory: %w", err)
 	}
 	return filepath.Join(home, filepath.FromSlash(underHome)), nil
 }

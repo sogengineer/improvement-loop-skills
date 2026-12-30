@@ -5,8 +5,6 @@ package settings
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -30,7 +28,7 @@ const (
 	defaultSlots = 1 // WHY: 2以上にすると、公開どうしの git fetch が参照のロックでぶつかり、試行を失う
 )
 
-var ErrIncomplete = errors.New("設定に reports-dir と project-dir が要る")
+var ErrIncomplete = message.Errorf("設定に reports-dir と project-dir が要る", "The config needs reports-dir and project-dir")
 
 type file struct {
 	ReportsDir     string            `yaml:"reports-dir"`
@@ -97,12 +95,12 @@ type Settings struct {
 func Read(path string) (Settings, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return Settings{}, fmt.Errorf("設定を読めない: %w", err)
+		return Settings{}, message.Errorf("設定を読めない: %w", "Cannot read the config: %w", err)
 	}
 	var f file
 	f.Harness.CheckSlots = uint64(defaultSlots)
 	if err := yaml.Unmarshal(raw, &f); err != nil {
-		return Settings{}, fmt.Errorf("設定を YAML として読めない（%s）: %w", path, err)
+		return Settings{}, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the config as YAML (%s): %w", path, err)
 	}
 	if f.ReportsDir == "" || f.ProjectDir == "" {
 		return Settings{}, ErrIncomplete
@@ -118,19 +116,21 @@ func Read(path string) (Settings, error) {
 	s.CheckLeaseSeconds, s.PublishLeaseSeconds = f.Harness.Lease.CheckSeconds, f.Harness.Lease.PublishSeconds
 	s.GuardTest, s.GuardLint, s.GuardPaths, s.Notice = strings.TrimSpace(f.Harness.GuardTest), strings.TrimSpace(f.Harness.GuardLint), f.Harness.GuardPaths, strings.TrimSpace(f.Harness.QuestionNotify.Command)
 	if i := slices.IndexFunc(f.Harness.Disable, func(name string) bool { return name != "growth" }); i >= 0 {
-		return Settings{}, fmt.Errorf("harness.disable に書けるのは growth だけ（%q は外せない。市場の調べは market-topics を空にして外す）", f.Harness.Disable[i])
+		return Settings{}, message.Errorf("harness.disable に書けるのは growth だけ（%q は外せない。市場の調べは market-topics を空にして外す）",
+			"harness.disable accepts only growth (%q cannot be turned off; to drop market research, leave market-topics empty)", f.Harness.Disable[i])
 	}
 	s.NoGrowth = len(f.Harness.Disable) > 0
 	slots, ok := f.Harness.CheckSlots.(uint64)
 	if s.CheckSlots = int(slots); !ok || s.CheckSlots < 1 {
-		return Settings{}, fmt.Errorf("harness.check-concurrency は1以上の整数にする（%v は使えない。書かなければ %d）", f.Harness.CheckSlots, defaultSlots)
+		return Settings{}, message.Errorf("harness.check-concurrency は1以上の整数にする（%v は使えない。書かなければ %d）",
+			"harness.check-concurrency must be an integer of 1 or more (%v cannot be used; default: %d)", f.Harness.CheckSlots, defaultSlots)
 	}
 	if s.MinFree, err = sizeOf(f.Harness.MinFree); err != nil {
 		return Settings{}, err
 	}
 	// WHY: 欄の無い前の版の設定を機械の言語で読むと、続いているループの文の言語が途中で変わる
 	if s.Language, ok = message.NewLanguage(orDefault(f.Language, string(message.Japanese))); !ok {
-		return Settings{}, fmt.Errorf("language は ja か en にする（%q は使えない。書かなければ ja）", f.Language)
+		return Settings{}, message.Errorf("language は ja か en にする（%q は使えない。書かなければ ja）", "language must be ja or en (%q cannot be used; default: ja)", f.Language)
 	}
 	if f.PrePRCheck != nil {
 		s.PrePRCheck = strings.TrimSpace(*f.PrePRCheck)
@@ -155,7 +155,8 @@ func Read(path string) (Settings, error) {
 	}
 	for _, command := range []string{s.Agent, s.Review} {
 		if format, written := OutputFormat(command); IsClaude(command) && written && format != StreamFormat {
-			return Settings{}, fmt.Errorf("claude 互換の起動の文（%s）の --output-format が %q。使用量を stream-json で読むので、--output-format を消すか stream-json にする", command, format)
+			return Settings{}, message.Errorf("claude 互換の起動の文（%s）の --output-format が %q。使用量を stream-json で読むので、--output-format を消すか stream-json にする",
+				"The claude-compatible launch command (%s) has --output-format %q. Usage is read from stream-json, so remove --output-format or set it to stream-json", command, format)
 		}
 	}
 	if reviewer, seat := Program(s.Review), Program(s.Agent); reviewer == "" || seat == "" || reviewer == seat {
