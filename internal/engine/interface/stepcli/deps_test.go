@@ -94,6 +94,22 @@ func TestProductionDepsCarryTheProjectSettingsAndTheCheckCommand(t *testing.T) {
 	}
 }
 
+func TestTheDesignBriefNamesThePrePullCheckAndThePublishCommandOfTheConfig(t *testing.T) {
+	loop, project := t.TempDir(), t.TempDir()
+	text := "reports-dir: /r\nproject-dir: " + project + "\npre-pr-check-command: make pr\npublish-command: /s/publish.sh\n"
+	if err := os.WriteFile(settings.Pinned(loop), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := productionDeps(shape.Order{Loop: loop, Project: project})
+	if err != nil {
+		t.Fatal(err)
+	}
+	brief, err := d.RenderBrief(domain.StepDesign, wrap.BriefInputs{Order: shape.Order{Round: 1, Theme: "t", Lane: "r1/t", Step: domain.StepDesign, Attempt: 1}})
+	if err != nil || !strings.Contains(brief, "- PR の前の検査: make pr\n") || !strings.Contains(brief, "- PR の出し口（スクリプト）: /s/publish.sh\n") {
+		t.Fatalf("%v\n%s", err, brief)
+	}
+}
+
 func TestSeatCommandsFollowTheCompatibleNamesAndByRole(t *testing.T) {
 	s := settings.Settings{Agent: "wrap -p", Review: "codex exec", FallbackAgent: "wrap --model fable", Compatible: []string{"wrap"}}
 	if got := strings.Join(agentArgv(s, engine.SeatMain), " "); got != "wrap -p --output-format stream-json --verbose" {

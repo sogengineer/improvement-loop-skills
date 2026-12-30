@@ -84,6 +84,7 @@ func judgeCases() []judgeCase {
 		{name: "宣言の外を触った", run: impl, facts: step.NewImplementFacts(1, []string{"y"}, true, 0, false), want: domain.GateRedo},
 		{name: "衝突", run: impl, facts: step.NewImplementFacts(1, []string{"x"}, false, 1, false), want: domain.GateRedo},
 		{name: "要件の誤りの申告", run: impl, facts: step.NewImplementFacts(0, nil, false, 0, true), want: domain.GateBack},
+		{name: "宣言の外を触った後の申告", run: impl, facts: step.NewImplementFacts(1, []string{"y"}, true, 0, true), want: domain.GateBack},
 		{name: "2回目の申告", run: impl, facts: step.NewImplementFacts(0, nil, false, 0, true), want: domain.GateRedo,
 			entries: []domain.Entry{judgeEnded("r1/t/a", impl, domain.GateBack)}},
 		{name: "検査が落ちた", run: judgeRun(domain.StepCheck, ""), facts: step.NewCheckFacts(false, "w"), want: domain.GateBack},

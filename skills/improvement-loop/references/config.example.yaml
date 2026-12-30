@@ -35,7 +35,7 @@ verify: /path/to/checkout/.claude/skills/verify-app/SKILL.md  # <verify> アプ�
 second-opinion-command: >-             # <second-opinion-command> 独立レビューを起こすコマンド（別ベンダーの CLI など。例は codex）。空なら harness.runner.command で起こす。空白で分けて起こす
   codex exec --sandbox read-only
 second-opinion-fallback: fable          # second-opinion-fallback（任意）独立レビューの CLI が使用量の上限で終わったとき、待たずに1本だけ代える席（roles と同じモデルの名前）。書かなければ fable。空・none・null なら代えない。second-opinion-command と harness.runner.command が同じ CLI のときも代えない。起こすコマンドは harness.runner.by-role の second-opinion-fallback（無ければ harness.runner.command）。代わりの席も上限なら、上限が明けるまでループ全体が待つ
-pre-pr-check-command: null            # pre-pr-check-command（任意。使わないなら null か、キーごと消す。false や 0 を書くと、その文字がコマンドとして回る）PR の公開のステップで、PR を出す前に回すコマンド。端末の負荷が大きい検査（変異テストなど）を check のたびに回さず、PR の前にだけ回すときに書く。同じ木で通っていれば回さない。落ちたら PR を出さず、直しの実装へ戻す
+pre-pr-check-command: null            # pre-pr-check-command（任意。使わないなら null か、キーごと消す。false や 0 を書くと、その文字がコマンドとして回る）PR の公開のステップで、PR を出す前に回すコマンド。端末の負荷が大きい検査（変異テストなど）を check のたびに回さず、PR の前にだけ回すときに書く。同じ木で通っていれば回さない。落ちたら PR を出さず、直しの実装へ戻す。push されるのは全部のコミットなので、個人の情報などの中身を照らす検査は、<main-branch> との最後の差分だけでなく、コミットごとの中身を見る
 publish-command: null                 # publish-command（任意。使わないなら null か、キーごと消す。false や 0 を書くと、その文字がスクリプトのパスになる）PR を出す出し口のシェルのスクリプト。書かなければ、付属のスクリプトが draft の PR を出す。自分のスクリプトで出すときは、エンジンが bash <publish-command> <worktree> <base> <題名> <本文のファイル> の形で呼ぶので、シェルのスクリプトのパスを1つだけ書く（コマンドと引数の並びは書けない）。終了コード: 0=出した、3=前提が成り立たず拒否、ほかは失敗。開いている PR にだけ出すときは、環境変数 PUBLISH_EXISTING_ONLY=1 が付く
 
 # --- ループの設定 ---

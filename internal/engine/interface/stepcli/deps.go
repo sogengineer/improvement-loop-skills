@@ -53,6 +53,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		return wrap.Deps{}, err
 	}
 	project.Guarded, project.Work, project.Quota = s.GuardTest != "", step.IntakeWork(len(project.Market) > 0, !s.NoGrowth, settings.Inbox(s.Requests), s.ThemesPerRound), s.ThemesPerRound
+	project.PrePublish, project.Publish = s.PrePRCheck, s.Publish
 	if s.GuardTest != "" && s.GuardLint != "" {
 		project.LintPaths = s.GuardPaths
 	}

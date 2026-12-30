@@ -90,7 +90,7 @@ func TestEveryReasonOfTheGateIsWrittenInTheLanguageOfTheLoop(t *testing.T) {
 		"テーマのブランチへ取り込めなかった":  judgeImplement(sliced, NewImplementFacts(1, nil, false, 1, false), none),
 		"深刻度 high の指摘の直しのガード（試験の guard か lint の規則の lint）を受けなかった。直す前に落ち、直した後に通る試験か、直す前にだけ名を出す規則を足し、replies の guard か lint に書く\nf1": judgeImplement(sliced,
 			NewImplementFacts(1, nil, true, 0, false).WithGuardRefused([]string{"f1"}), none),
-		"スライスが宣言していないファイルを触った（前の試行の分も含む。宣言の外の変更を戻してからコミットする）": judgeImplement(sliced, NewImplementFacts(1, []string{"y"}, true, 0, false), none),
+		"スライスが宣言していないファイルを触った（前の試行の分も含む。宣言の外の変更を戻してからコミットする）。宣言の外の直しが要るなら、人に問わず、defect に要るファイルと訳を書く（設計へ戻る）": judgeImplement(sliced, NewImplementFacts(1, []string{"y"}, true, 0, false), none),
 		"中以上の指摘がある": judgeReview(NewReviewFacts(1, 0), none),
 		"満たさない受け入れの条件か、証拠の無い条件がある":                                judgeAccept(NewAcceptFacts(nil, 1), none),
 		"main の取り込みで衝突した":                                         judgePublish(published("draft", true, "", "", true), none),

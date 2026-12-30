@@ -86,6 +86,30 @@ func TestTheTaskOfAFixOutranksTheBanOnWorkOutsideTheDesign(t *testing.T) {
 	}
 }
 
+// WHY: 人が認めても通過判定は files の外を断るので、問わせると答え待ちが無駄になる
+func TestOnlyASliceIsToldToReportFilesOutsideItsDeclarationInsteadOfAsking(t *testing.T) {
+	for slice, lane := range map[string]string{"": "r1/t", "main-1": "r1/t/main-1", "s1": "r1/t/s1"} {
+		got := implementRulesBrief(t, domain.StepImplement, wrap.BriefInputs{Order: shape.Order{Slice: slice, Lane: lane}})
+		for _, want := range []string{
+			"\n- files の外のファイルを直さないと、受け入れの条件か検査を満たせないときは、直さず、人にも問わず、defect に要るファイルと訳を書いて返す。",
+			"\n- 上の files の外の直しが要るときのほかは、受け入れの条件そのものが",
+		} {
+			if strings.Contains(got, want) != (slice == "s1") {
+				t.Errorf("レーン %s の %q: %q", lane, want, got)
+			}
+		}
+	}
+}
+
+func TestTheDesignerChecksThatAnArtifactForThePullCanBePublishedOrAsks(t *testing.T) {
+	got := implementRulesBrief(t, domain.StepDesign, wrap.BriefInputs{Order: shape.Order{Lane: "r1/t"}})
+	for _, want := range []string{"「PR の前の検査」と「PR の出し口」", "確かめられなければ、条件に入れずに questions で問う"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("設計の依頼文に %q が無い: %q", want, got)
+		}
+	}
+}
+
 // WHY: 実装の通過判定は files の外を断るので、テストも files に書かせる
 func TestTheTestFilesAreDeclaredInFiles(t *testing.T) {
 	for id, want := range map[domain.StepID]string{

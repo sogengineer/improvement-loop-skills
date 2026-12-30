@@ -71,6 +71,38 @@ func TestAFixAfterAFailedCheckIsToldWhereTheWholeOutputOfThatRunIs(t *testing.T)
 	}
 }
 
+func TestTheNextDesignReadsWhyTheImplementationSentTheThemeBackSinceTheLastDesign(t *testing.T) {
+	const head = "\n- 実装からの申告"
+	reported := func(at domain.Instant, lane, why string) domain.Entry {
+		return wiringEnd(t, lane, domain.StepImplement, domain.GateBack, at, wiringText(t, result.Step{Implement: &result.Implement{Defect: why}}))
+	}
+	designed := func(at domain.Instant, d domain.GateDecision) domain.Entry {
+		return wiringEnd(t, movedThemeLane, domain.StepDesign, d, at, wiringText(t, result.Step{Design: &result.Design{Document: "/d.md"}}))
+	}
+	entries := []domain.Entry{
+		designed(1, domain.GatePass),
+		reported(2, "r1/t/a", "b.go も\n直す"),
+		reported(3, "r1/t2/a", "よそのテーマ"),
+		designed(4, domain.GateAsk),
+		designed(5, domain.GatePass),
+		reported(6, movedThemeLane, "c.go も直す"),
+	}
+	for _, c := range []struct {
+		upto int
+		want []string
+	}{{1, nil}, {3, []string{"r1/t/a）: b.go も 直す"}}, {4, []string{"r1/t/a）: b.go も 直す"}}, {5, nil}, {6, []string{movedThemeLane + "）: c.go も直す"}}} {
+		got := strings.Split(Briefs{}.documents(domain.StepDesign, wrap.BriefInputs{Order: shape.Order{Round: 1, Theme: "t", Lane: movedThemeLane}, Entries: entries[:c.upto]}), head)[1:]
+		if len(got) != len(c.want) {
+			t.Fatalf("%d 行目までの申告: %q（期待 %q）", c.upto, got, c.want)
+		}
+		for i, want := range c.want {
+			if !strings.HasSuffix(got[i], want) {
+				t.Errorf("%d 行目までの申告: %q（期待 %q）", c.upto, got[i], want)
+			}
+		}
+	}
+}
+
 const returnedPastHead = "（新しい順。もう直した物も含む）:\n"
 
 func returnedReview(t *testing.T, at domain.Instant, lane string, d domain.GateDecision, found ...result.Finding) domain.Entry {

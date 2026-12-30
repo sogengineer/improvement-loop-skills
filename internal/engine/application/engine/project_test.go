@@ -21,6 +21,17 @@ func TestEachStepGetsOnlyItsProjectSettings(t *testing.T) {
 	if d := p.section(domain.StepDesign); !strings.Contains(d, "| 明細のデータ | 外に出ないか |") || !strings.Contains(d, "作業の指示: AGENTS.md") {
 		t.Fatalf("要件と設計:\n%s", d)
 	}
+	const before, exit = "- PR の前の検査: ", "- PR の出し口（スクリプト）: "
+	if d := p.section(domain.StepDesign); strings.Contains(d, before) || strings.Contains(d, exit) {
+		t.Fatalf("設定に無い検査と出し口が出た:\n%s", d)
+	}
+	p.PrePublish, p.Publish = "make pr", "/s/publish.sh"
+	for _, id := range domain.StepIDs() {
+		s, design := p.section(id), id == domain.StepDesign
+		if strings.Contains(s, before+"make pr\n") != design || strings.Contains(s, exit+"/s/publish.sh\n") != design {
+			t.Errorf("%s の PR の前の検査と出し口:\n%s", id, s)
+		}
+	}
 	if a := p.section(domain.StepAccept); !strings.Contains(a, "/v/SKILL.md") || strings.Contains(a, "家計簿") {
 		t.Fatalf("受け入れ:\n%s", a)
 	}

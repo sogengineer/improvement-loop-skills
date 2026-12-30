@@ -20,7 +20,7 @@ func (b Briefs) documents(id domain.StepID, in wrap.BriefInputs) string {
 	case domain.StepIntake:
 		return "- 人の要求の受け箱: " + orText(b.requests) + retroRequests(in.Entries, o.Round-1) + pulls(in.Entries)
 	case domain.StepDesign:
-		return adoptedRequest(in.Entries, o.Round, o.Theme) + b.originals(in.Entries, o.Round, o.Theme)
+		return adoptedRequest(in.Entries, o.Round, o.Theme) + b.originals(in.Entries, o.Round, o.Theme) + defectReports(in.Entries, progress.ThemeLane(o.Round, o.Theme))
 	case domain.StepRetro:
 		return FiguresTableIn(in.Entries, o.Round, nil, b.language)
 	}
@@ -93,6 +93,21 @@ func (b Briefs) originals(entries []domain.Entry, round int, theme string) strin
 		return ""
 	}
 	return "\n- 人の要求の受け箱（採った要求の元の文を、id か題で探して読む。見つからなければ、上の「なぜ」だけで進める）: " + orText(b.requests)
+}
+
+// WHY: 通った設計より前の申告も渡すと、もう直した不足をまた設計に足す
+func defectReports(entries []domain.Entry, lane string) string {
+	out := ""
+	for _, e := range entries {
+		if recorded(e, lane, domain.StepDesign) && e.Decision() == domain.GatePass {
+			out = ""
+		}
+		r, ok := result.Decode(e.StepResult())
+		if ok && r.Implement != nil && r.Implement.Defect != "" && strings.HasPrefix(e.Lane()+"/", lane+"/") {
+			out += "\n- 実装からの申告（設計へ戻した訳。設計書とスライスの files に反映する。レーン " + e.Lane() + "）: " + strings.ReplaceAll(r.Implement.Defect, "\n", " ")
+		}
+	}
+	return out
 }
 
 func designSummary(entries []domain.Entry, lane string) string {
