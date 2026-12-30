@@ -144,7 +144,7 @@ func pullBody(l message.Language, in wrap.BriefInputs) string {
 	if body == "" {
 		body = shortBody(l, Adopted(in.Entries, o.Round, o.Theme))
 	}
-	for _, note := range []string{fallbackText(l, in.Entries, o.Round, lane), in.GuardNote} {
+	for _, note := range []string{fallbackText(l, in.Entries, o.Round, lane), in.GuardNote, formalNote(l, in.Entries, lane)} {
 		if note != "" {
 			body = strings.TrimRight(body, "\n") + "\n\n" + note + "\n"
 		}
