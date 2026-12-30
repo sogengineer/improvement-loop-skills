@@ -34,13 +34,18 @@ type Server struct {
 	// WHY: nil の起動（ブラウザ版）では、GitHub と設定へ書く口を開けない
 	Flow       *pullflow.Flow
 	SetApprove func(repo, mode string) error
-	Now        func() domain.Instant
-	Log        io.Writer
+	// WHY: nil の起動（ブラウザ版）では、動画の口を開けない
+	Video     *pullflow.VideoFlow
+	PickVideo func() (string, error)
+	Now       func() domain.Instant
+	Log       io.Writer
 	// WHY: 出力に書く知らせの言語。空なら日本語
 	Language message.Language
 	mu       sync.Mutex
 	kept     map[string]*keptLoop
 	merges   chan struct{}
+	videos   chan func(context.Context)
+	picks    map[string]videoTarget
 }
 
 type keptLoop struct {
@@ -137,6 +142,9 @@ func (s *Server) handler(g guard) http.HandlerFunc {
 		if s.Flow != nil {
 			posts = append(posts, pullPath, mergePath, settingsPath)
 		}
+		if s.Video != nil {
+			posts = append(posts, videoPath)
+		}
 		if slices.Contains(posts, r.URL.Path) {
 			allow, write = []string{http.MethodPost}, true
 		}
@@ -156,6 +164,8 @@ func (s *Server) handler(g guard) http.HandlerFunc {
 		case path == themePath || path == themePullsPath || path == conflictPath:
 			code, value := s.aboutTheme(r)
 			s.json(w, code, value)
+		case s.Video != nil && (path == videoStatusPath || path == videoFilePath):
+			s.videoRead(w, r)
 		case path == "/" || path == "/index.html":
 			s.index(w, g)
 		default:
@@ -224,8 +234,11 @@ func (s *Server) write(r *http.Request, g guard) (int, any) {
 	if !ok {
 		return http.StatusNotFound, said(refused)
 	}
-	if path == talkPath {
+	switch path {
+	case talkPath:
 		return s.talk(r.Context(), loop, body, languageOf(r))
+	case videoPath:
+		return s.video(loop, body, languageOf(r))
 	}
 	code, word := s.send(path, loop, body)
 	return code, said(word)

@@ -752,3 +752,31 @@ describe("読みの順番", () => {
     expect(reads.admits(first, reached)).toBe(true);
   });
 });
+
+describe("解説動画の手順", () => {
+  it("開いた要求の様子を読み、送る操作は口へ渡す", async () => {
+    const given = ports();
+    const item = { loop: KEY, lane: "r1/a" };
+    const session = boardSession({ ...given, urlHash: fakeLocation(`#loop=${KEY}&view=done&item=r1%2Fa`) });
+    const actions: ScreenAction[] = [];
+    const dispatch = (action: ScreenAction): void => {
+      actions.push(action);
+    };
+    session.watchVideo(dispatch, item);
+    session.video(dispatch, { act: "cancel", item, number: 1, pick: "ab" });
+    await settle();
+    expect(given.changes.videoAsked).toHaveLength(1);
+    expect(actions.map((action) => action.type)).toContain("videoAsked");
+  });
+
+  it("様子を入れる先が投げたら、取りに行きを止める", async () => {
+    const given = ports();
+    const item = { loop: KEY, lane: "r1/a" };
+    const session = boardSession({ ...given, urlHash: fakeLocation(`#loop=${KEY}&view=done&item=r1%2Fa`) });
+    session.watchVideo(() => {
+      throw new Error("x");
+    }, item);
+    await settle();
+    expect(given.source.videosFor).toHaveLength(1);
+  });
+});

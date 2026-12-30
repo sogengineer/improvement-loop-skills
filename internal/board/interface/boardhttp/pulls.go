@@ -10,6 +10,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
+	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/pulls"
 )
 
 const (
@@ -128,6 +129,12 @@ func (s *Server) themePulls(repo string, theme boardview.Theme) boardview.ThemeP
 	}
 	found, ok := s.GitHub.Details(repo, numbers)
 	out.Pulls = append(out.Pulls, found...)
+	for i := range out.Pulls {
+		out.Pulls[i].Video, _ = pulls.VideoIn(out.Pulls[i].Body)
+		if pulls.VideoMarked(out.Pulls[i].Body) != "" {
+			out.Pulls[i].VideoMark = pullflow.VideoSeen(out.Pulls[i].Body)
+		}
+	}
 	of := held(repo, theme)
 	s.lookAll(len(out.Pulls), func(i int) { s.look(of, &out.Pulls[i].Pull) })
 	if !ok {

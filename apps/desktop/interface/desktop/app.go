@@ -27,10 +27,10 @@ import (
 
 const (
 	appID      = "io.github.sogengineer.loop-board"
-	background = 2
+	background = 3
 )
 
-var dataPaths = []string{"/board.json", "/theme.json", "/pulls.json", "/pull.json"}
+var dataPaths = []string{"/board.json", "/theme.json", "/pulls.json", "/pull.json", "/video.json"}
 
 type Config struct {
 	Server      *boardhttp.Server
@@ -70,6 +70,7 @@ func Run(c Config) error {
 	defer stop()
 	s := &shell{config: c, notifier: notifications.New(), dock: dock.New(), ready: ready, running: running, state: menubar.Unread(c.Language)}
 	c.Server.Open = func(url string) error { return s.app.Browser.OpenURL(url) }
+	c.Server.PickVideo = s.chooseVideo
 	handler, err := c.Server.Handler(access(c.Language))
 	if err != nil {
 		return err
@@ -98,6 +99,7 @@ func Run(c Config) error {
 	s.app.OnShutdown(func() {
 		stop()
 		<-ready.Done()
+		c.Server.CloseVideos()
 	})
 	var group errgroup.Group
 	group.SetLimit(background)
@@ -116,6 +118,10 @@ func Run(c Config) error {
 	})
 	group.Go(func() error {
 		c.Server.RunMerges(running)
+		return nil
+	})
+	group.Go(func() error {
+		c.Server.RunVideos(running)
 		return nil
 	})
 	err = s.app.Run()

@@ -299,6 +299,8 @@ const pullDetail = z.object({
   additions: int,
   deletions: int,
   runs: z.array(z.object({ name: free, state: z.enum(["passed", "failed", "running"]) })),
+  video: z.enum(["none", "attached", "partial", "broken"]),
+  videoMark: z.string().optional(),
 });
 
 export const themePullsSchema = z.object({
@@ -306,6 +308,37 @@ export const themePullsSchema = z.object({
   pulls: z.array(pullDetail),
   unknown: z.array(z.string()),
 });
+
+const VIDEO_REFUSALS = [
+  "notMp4",
+  "empty",
+  "tooLarge",
+  "broken",
+  "closed",
+  "oldGh",
+  "busy",
+  "unreadable",
+  "noPick",
+  "nowPublic",
+  "changed",
+] as const;
+
+const videoRefusal = z.enum(VIDEO_REFUSALS);
+
+const videoJob = z.object({
+  number: int,
+  act: z.enum(["attach", "remove"]),
+  turn: int,
+  working: z.boolean(),
+  result: z.enum(["", "done", "partial", "unchanged", "unknown"]),
+  others: z.enum(["", "edited", "unchecked"]),
+  refused: z.enum(["", ...VIDEO_REFUSALS]),
+  said: free,
+});
+
+export const videoJobsSchema = z.object({ schema: z.literal(SCHEMA), jobs: z.array(videoJob) });
+
+const videoReview = z.object({ pick: z.string().min(1), name: free, size: int, public: z.boolean() });
 
 const conflictFile = z.object({ path: z.string(), mine: z.array(free), theirs: z.array(free) });
 
@@ -343,6 +376,20 @@ export type ParsedThemePulls =
   | { readonly kind: "ok"; readonly pulls: z.infer<typeof themePullsSchema> }
   | { readonly kind: "newerSchema" }
   | { readonly kind: "badShape" };
+
+export type VideoRefusal = z.infer<typeof videoRefusal>;
+
+export type ParsedVideoJobs =
+  | { readonly kind: "ok"; readonly jobs: z.infer<typeof videoJobsSchema>["jobs"] }
+  | { readonly kind: "newerSchema" }
+  | { readonly kind: "badShape" };
+
+/** 新設: 解説動画の送る口の返り。見直しの中身や断った理由を持つ（流用しない: ChangeResult は語だけ） */
+export type VideoReply =
+  | { readonly kind: "review"; readonly review: z.infer<typeof videoReview> }
+  | { readonly kind: "canceled" | "started" | "recorded" }
+  | { readonly kind: "refused"; readonly why: VideoRefusal }
+  | { readonly kind: "lost"; readonly result: "failed" | "refused" | "unreachable" };
 
 export type ParsedConflicts =
   | { readonly kind: "ok"; readonly conflicts: z.infer<typeof conflictsSchema> }
@@ -388,6 +435,12 @@ export function parsePulls(input: unknown): ParsedPulls {
 export function parseThemePulls(input: unknown): ParsedThemePulls {
   const read = parseVersioned(themePullsSchema, input);
   return read.kind === "ok" ? { kind: "ok", pulls: read.data } : read;
+}
+
+/** video.json の形を確かめる唯一の口 */
+export function parseVideoJobs(input: unknown): ParsedVideoJobs {
+  const read = parseVersioned(videoJobsSchema, input);
+  return read.kind === "ok" ? { kind: "ok", jobs: read.data.jobs } : read;
 }
 
 /** conflict.json の形を確かめる唯一の口 */
@@ -553,4 +606,30 @@ export function parseSteerDrafts(input: unknown): Record<string, z.infer<typeof 
 /** 保存してあった会話。途中の1つが欠けると話がつながらないので、形が1つでも違えば全部捨てる */
 export function parseTalks(input: unknown): Record<string, z.infer<typeof talkEntry>> {
   return z.record(z.string(), talkEntry).safeParse(input).data ?? {};
+}
+
+const VIDEO_STATUS: ReadonlyMap<"canceled" | "started" | "recorded" | "failed" | "refused", readonly number[]> =
+  new Map([
+    ["canceled", [200]],
+    ["started", [202]],
+    ["recorded", [200]],
+    ["failed", [500]],
+    ["refused", GUARD_STATUS],
+  ]);
+
+const REFUSED_STATUS = 409;
+
+/** 解説動画の送る口の返りを確かめる唯一の口。ファイルを選んだ返りだけは、result の無い中身 */
+export function parseVideoReply(status: number, input: unknown): VideoReply {
+  const review = status === 200 ? videoReview.safeParse(input).data : undefined;
+  if (review !== undefined) {
+    return { kind: "review", review };
+  }
+  const why =
+    status === REFUSED_STATUS ? videoRefusal.safeParse(replyBody.safeParse(input).data?.result).data : undefined;
+  if (why !== undefined) {
+    return { kind: "refused", why };
+  }
+  const result = parseReply(VIDEO_STATUS, status, input);
+  return result === "failed" || result === "refused" ? { kind: "lost", result } : { kind: result };
 }

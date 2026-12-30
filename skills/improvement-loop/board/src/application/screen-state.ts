@@ -58,6 +58,7 @@ import {
   talkStopped,
   talkTyped,
 } from "@/domain/talk";
+import { NO_VIDEO, type VideoAction, type VideoBoard, videoReduced } from "@/domain/video";
 import type { DoneGroup } from "@/domain/views/done.view";
 import type { ColumnId } from "@/domain/views/kanban.view";
 import type { MergeAskRow } from "@/domain/views/merge.view";
@@ -96,6 +97,7 @@ export type ScreenState = {
   readonly steerFrom: Route | null;
   readonly canceling: QueuedRequest | null;
   readonly talk: TalkState;
+  readonly video: VideoBoard;
   readonly language: Language;
 };
 
@@ -142,6 +144,7 @@ export type ScreenAction =
   | { readonly type: "solveClosed" }
   | SteerAction
   | TalkAction
+  | VideoAction
   | { readonly type: "sent"; readonly loop: string; readonly request: SendRequest }
   | {
       readonly type: "replied";
@@ -186,6 +189,7 @@ export function initialState(
     steerFrom: null,
     canceling: null,
     talk: NOTHING_SAID,
+    video: NO_VIDEO,
     language,
   };
 }
@@ -405,6 +409,12 @@ function talked(state: ScreenState, action: TalkAction): ScreenState {
   });
 }
 
+/** 再生の知らせは何度も来るので、何も変わらなければ同じ状態を返す */
+function videoed(state: ScreenState, action: VideoAction): ScreenState {
+  const video = videoReduced(state.video, action);
+  return video === state.video ? state : { ...state, video };
+}
+
 function applied(state: ScreenState, action: ScreenAction): ScreenState {
   switch (action.type) {
     case "routeChanged":
@@ -470,6 +480,15 @@ function applied(state: ScreenState, action: ScreenAction): ScreenState {
     case "draftSwapped":
     case "talkRenewed":
       return talked(state, action);
+    case "videoSelected":
+    case "videoAsked":
+    case "videoReplied":
+    case "videoHeard":
+    case "videoPlayed":
+    case "videoUnplayable":
+    case "videoRemoveAsked":
+    case "videoClosed":
+      return videoed(state, action);
     case "sent":
       return { ...state, sending: sent(state.sending, action.loop, action.request) };
     case "replied":

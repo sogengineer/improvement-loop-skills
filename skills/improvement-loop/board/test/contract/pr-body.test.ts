@@ -2,7 +2,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type BodyPart, bodyParts } from "@/contract/pr-body";
 
-type Plain = string | { readonly fold: string; readonly parts: readonly Plain[] } | { readonly figure: true };
+type Plain =
+  | string
+  | { readonly fold: string; readonly parts: readonly Plain[] }
+  | { readonly figure: true }
+  | { readonly video: true };
 
 const plain = (part: BodyPart): Plain => {
   switch (part.kind) {
@@ -10,6 +14,8 @@ const plain = (part: BodyPart): Plain => {
       return part.text.reveal();
     case "figure":
       return { figure: true };
+    case "video":
+      return { video: true };
     case "fold":
       return { fold: part.title.reveal(), parts: part.parts.map(plain) };
   }
@@ -189,5 +195,39 @@ describe("性質", () => {
         },
       ),
     );
+  });
+});
+
+describe("解説動画の目印", () => {
+  const url = "https://github.com/user-attachments/assets/0123";
+  const block = (eol: string): string =>
+    ["<!-- loop-board:video:start head=ab12 -->", "## 解説動画", "", url, "", "<!-- loop-board:video:end -->"].join(
+      eol,
+    );
+
+  it("動画の URL の行を動画にして、URL も目印も出さない", () => {
+    for (const eol of ["\n", "\r\n"]) {
+      const parts = read(`${block(eol)}${eol}人の本文`);
+      expect(parts).toEqual(["## 解説動画", { video: true }, "人の本文"]);
+      expect(JSON.stringify(parts)).not.toMatch(/loop-board|user-attachments/);
+    }
+  });
+
+  it("終わりの目印が無い壊れた本文でも、URL を字で出さない", () => {
+    const broken = block("\n").replace("\n<!-- loop-board:video:end -->", "");
+    expect(read(broken)).toEqual(["## 解説動画", { video: true }]);
+  });
+
+  it("URL の無い場所だけの本文は、動画にしない", () => {
+    expect(read(block("\n").replace(url, "![](foo.mp4)"))).toEqual(["## 解説動画\n\n![](foo.mp4)"]);
+  });
+
+  it("コードの囲みの中の目印と URL は、字のまま残す", () => {
+    const fenced = `${fence}\n${block("\n")}\n${fence}`;
+    expect(read(fenced)).toEqual([fenced]);
+  });
+
+  it("コメントは字に出さない", () => {
+    expect(read("<!-- ほかのコメント -->中")).toEqual(["中"]);
   });
 });

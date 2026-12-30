@@ -106,6 +106,7 @@ const UI: Copy["UI"] = {
   pullBody: "PR description",
   noBody: "No description.",
   figure: "View this diagram on GitHub",
+  video: "Video (view on GitHub)",
   foldBlank: "Details",
   approve: "Approve",
   approveUndraft: "Mark ready and approve",
@@ -1079,6 +1080,89 @@ const targetStateText: Copy["targetStateText"] = ({ stop, mark }) =>
 
 const queuedAtText: Copy["queuedAtText"] = ({ day, clock }) => `Added ${dayText(day)}, ${clock}`;
 
+const VIDEO: Copy["VIDEO"] = {
+  heading: "Explainer video",
+  has: "Has a video",
+  attach: "Attach a video",
+  replace: "Replace",
+  remove: "Remove from body",
+  choosePull: "PR to attach to",
+  broken: "The markers in the body are broken. Fix them on GitHub.",
+  halfway: "Only the video's place is left in the body.",
+  appOnly: "You can attach explainer videos in the Loop Board Mac app.",
+  choosing: "Choosing a file.",
+  attaching: "Uploading. It continues if you close the window.",
+  removing: "Removing. It continues if you close the window.",
+  attachTitle: "Attach this video?",
+  replaceTitle: "Replace the video?",
+  pull: "PR",
+  file: "File",
+  size: "Size",
+  viewers: "Who can view",
+  everyone: "Anyone can view it",
+  members: "Only people with access",
+  keepsFile: "You can't delete an uploaded file yourself.",
+  watch: "Play it to the end to attach it.",
+  unplayable: "This video won't play, so it can't be attached. Choose another file.",
+  player: "Chosen video",
+  confirm: "Attach",
+  again: "Choose again",
+  retry: "Try again",
+  removeTitle: "Remove from the body?",
+  removeBody: "Only the video part of the body is removed. The uploaded file stays on GitHub.",
+  removeKeep: "Keep it",
+};
+
+const VIDEO_REFUSALS: Copy["VIDEO_REFUSALS"] = {
+  notMp4: "This isn't an MP4 video.",
+  empty: "The file is empty.",
+  tooLarge: "The file is over 100MB.",
+  broken: "The markers in the body are broken. Fix them on GitHub, then try again.",
+  closed: "This PR is closed.",
+  oldGh: "Your gh is too old to attach files. Update gh.",
+  busy: "This PR is being worked on. Try again after it finishes.",
+  unreadable: "Couldn't read the file or the PR body.",
+  noPick: "The chosen file is gone. Choose it again.",
+  nowPublic: "Everyone can see it now, unlike when you reviewed it. Choose it again.",
+  changed: "The PR body changed after you checked it, or that couldn't be confirmed. Nothing was written; start over.",
+};
+
+const VIDEO_OTHERS = {
+  "": "",
+  edited: " The body also had other edits meanwhile. Check on GitHub that nothing was lost.",
+  unchecked: " Couldn't check whether there were other edits.",
+} as const;
+
+const VIDEO_HEADS = {
+  attach: {
+    done: "Attached.",
+    unchanged: "The chosen video wasn't attached.",
+    unknown: "Couldn't check whether it was attached.",
+  },
+  remove: { done: "Removed.", unchanged: "Not removed.", unknown: "Couldn't check whether it was removed." },
+} as const;
+
+const VIDEO_LIMIT = "The size limit is 10MB on free plans and 100MB on paid. You also need write access.";
+
+/** 変わらなかったときだけ理由を添える。断りが無ければ、GitHub に断られやすい条件を出す */
+function videoReason({ act, result, why }: Parameters<Copy["videoResultText"]>[0]): string {
+  if (result !== "unchanged") {
+    return "";
+  }
+  if (why !== null) {
+    return ` ${VIDEO_REFUSALS[why]}`;
+  }
+  return act === "attach" ? ` ${VIDEO_LIMIT}` : "";
+}
+
+const videoResultText: Copy["videoResultText"] = (status) => {
+  const { act, result, others } = status;
+  const head = result === "partial" ? VIDEO.halfway : VIDEO_HEADS[act][result];
+  return `${head}${videoReason(status)}${VIDEO_OTHERS[others]}`;
+};
+
+const videoSizeText: Copy["videoSizeText"] = (bytes) => `${Math.max(bytes / 1048576, 0.1).toFixed(1)}MB`;
+
 export const EN: Copy = {
   UI,
   VIEW_NAMES,
@@ -1192,4 +1276,8 @@ export const EN: Copy = {
   overText,
   targetStateText,
   queuedAtText,
+  VIDEO,
+  VIDEO_REFUSALS,
+  videoResultText,
+  videoSizeText,
 };
