@@ -40,6 +40,7 @@ type VideoGitHub interface {
 
 type VideoFiles interface {
 	Inspect(path string) (size int64, start []byte, err error)
+	Whole(path string) bool
 	// WHY: 見直した物と上げる物を同じにするため、自分だけが読める所に写す
 	Copy(path string) (string, error)
 	Drop(file string)
@@ -53,7 +54,9 @@ type VideoReview struct {
 }
 
 type VideoJob struct {
-	Act     VideoAct           `json:"act"`
+	Act VideoAct `json:"act"`
+	// WHY: 返事を失った画面が、前の仕事の結果と今回の結果を見分ける
+	Turn    int                `json:"turn"`
 	Working bool               `json:"working"`
 	Result  pulls.VideoResult  `json:"result"`
 	Others  pulls.VideoOthers  `json:"others"`
@@ -71,8 +74,12 @@ type videoKey struct {
 type videoPick struct {
 	key  videoKey
 	file string
-	// WHY: 上げる直前の読み。押し直しで、前の試行が書けていたかをこれと比べる
+	// WHY: 確かめの窓で見せた公開の範囲と動画。上げる直前に違えば、見直した前提が崩れている
+	public bool
+	marked string
+	// WHY: 上げる直前の読みと送った本文。押し直しで、前の試行が書けていたかをこれと比べる
 	tried *pulls.VideoBody
+	sent  string
 }
 
 type VideoFlow struct {
@@ -83,6 +90,7 @@ type VideoFlow struct {
 	mu    sync.Mutex
 	picks map[string]*videoPick
 	jobs  map[videoKey]VideoJob
+	turns int
 }
 
 func videoHeading(language message.Language) string {
@@ -92,11 +100,7 @@ func videoHeading(language message.Language) string {
 // WHY: path はアプリの選ぶ窓が返した物だけを渡す。画面から受けると手元のどのファイルも上げられる
 func (f *VideoFlow) Choose(repo string, number int, path string) (VideoReview, pulls.VideoRefusal) {
 	key := videoKey{repo, number}
-	size, start, err := f.Files.Inspect(path)
-	if err != nil {
-		return VideoReview{}, pulls.VideoUnreadable
-	}
-	if refused := pulls.CheckVideoFile(size, start); refused != pulls.VideoAccepted {
+	if _, refused := f.inspect(path); refused != pulls.VideoAccepted {
 		return VideoReview{}, refused
 	}
 	body, ok := f.GitHub.PullBody(repo, number)
@@ -110,13 +114,31 @@ func (f *VideoFlow) Choose(repo string, number int, path string) (VideoReview, p
 	if err != nil {
 		return VideoReview{}, pulls.VideoUnreadable
 	}
-	id, ok := f.keep(&videoPick{key: key, file: file})
+	// WHY: 確かめてから写すまでに元のファイルは替わりうるので、上げる写しを確かめ直す
+	size, refused := f.inspect(file)
+	if refused == pulls.VideoAccepted && !f.Files.Whole(file) {
+		refused = pulls.VideoNotMP4
+	}
+	if refused != pulls.VideoAccepted {
+		f.Files.Drop(file)
+		return VideoReview{}, refused
+	}
+	public := !body.Private()
+	id, ok := f.keep(&videoPick{key: key, file: file, public: public, marked: pulls.VideoMarked(body.Text())})
 	if !ok {
 		f.Files.Drop(file)
 		return VideoReview{}, pulls.VideoBusy
 	}
 	// WHY: 元の名は表示だけに使う。フォルダの道を画面へ出さない
-	return VideoReview{Pick: id, Name: filepath.Base(path), Size: size, Public: !body.Private()}, pulls.VideoAccepted
+	return VideoReview{Pick: id, Name: filepath.Base(path), Size: size, Public: public}, pulls.VideoAccepted
+}
+
+func (f *VideoFlow) inspect(path string) (int64, pulls.VideoRefusal) {
+	size, start, err := f.Files.Inspect(path)
+	if err != nil {
+		return 0, pulls.VideoUnreadable
+	}
+	return size, pulls.CheckVideoFile(size, start)
 }
 
 func (f *VideoFlow) refusal(body pulls.VideoBody, act VideoAct) pulls.VideoRefusal {
@@ -145,12 +167,8 @@ func (f *VideoFlow) keep(pick *videoPick) (string, bool) {
 	if f.picks == nil {
 		f.picks = map[string]*videoPick{}
 	}
-	for old, kept := range f.picks {
-		if kept.key == pick.key {
-			f.Files.Drop(kept.file)
-			delete(f.picks, old)
-		}
-	}
+	// WHY: 一度上げた写しを選び直しで消すと、やめた後の「もう一度」が前の試行を確かめられない
+	f.dropLocked(pick.key, func(_ string, old *videoPick) bool { return old.tried != nil })
 	f.picks[id] = pick
 	return id, true
 }
@@ -183,7 +201,21 @@ func (f *VideoFlow) Attach(id string, language message.Language) (func(context.C
 		return nil, pulls.VideoNoPick
 	}
 	heading := videoHeading(language)
-	return f.startLocked(kept.key, VideoJob{Act: VideoAttach}, func(ctx context.Context) VideoJob { return f.attach(ctx, kept, heading) })
+	work, refused := f.startLocked(kept.key, VideoJob{Act: VideoAttach}, func(ctx context.Context) VideoJob { return f.attach(ctx, kept, heading) })
+	if refused == pulls.VideoAccepted {
+		f.dropLocked(kept.key, func(other string, _ *videoPick) bool { return other == id })
+	}
+	return work, refused
+}
+
+// WHY: mu を持たずに呼ぶと、選びの表が壊れる
+func (f *VideoFlow) dropLocked(key videoKey, spare func(string, *videoPick) bool) {
+	for id, kept := range f.picks {
+		if kept.key == key && !spare(id, kept) {
+			f.Files.Drop(kept.file)
+			delete(f.picks, id)
+		}
+	}
 }
 
 func (f *VideoFlow) Remove(repo string, number int) (func(context.Context), pulls.VideoRefusal) {
@@ -205,11 +237,12 @@ func (f *VideoFlow) startLocked(key videoKey, started VideoJob, do func(context.
 	if f.jobs == nil {
 		f.jobs = map[videoKey]VideoJob{}
 	}
-	started.Working = true
+	f.turns++
+	started.Working, started.Turn = true, f.turns
 	f.jobs[key] = started
 	return func(ctx context.Context) {
 		job := do(ctx)
-		job.Act = started.Act
+		job.Act, job.Turn = started.Act, started.Turn
 		f.finish(key, job)
 	}, pulls.VideoAccepted
 }
@@ -238,12 +271,19 @@ func (f *VideoFlow) finish(key videoKey, job VideoJob) {
 	if job.Act != VideoAttach || job.Result != pulls.VideoDone {
 		return
 	}
-	for id, kept := range f.picks {
-		if kept.key == key {
-			f.Files.Drop(kept.file)
-			delete(f.picks, id)
-		}
+	f.dropLocked(key, func(string, *videoPick) bool { return false })
+}
+
+// WHY: URL が変わっただけでは、別の人の動画を自分の物と数える。failed は gh が失敗で終わった印
+func uploaded(before, after pulls.VideoBody, sent, file string, failed bool) (done, sure bool) {
+	url := attachedURL(after.Text())
+	if url == "" || url == attachedURL(before.Text()) || !pulls.SameUpload(sent, after.Text(), file) {
+		return false, true
 	}
+	if !failed {
+		return true, true
+	}
+	return pulls.OwnWrite(before, after)
 }
 
 func attachedURL(body string) string {
@@ -261,25 +301,46 @@ func (f *VideoFlow) attach(ctx context.Context, pick *videoPick, heading string)
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: pulls.VideoUnreadable}
 	}
 	// WHY: 返事が無くても書けていることがある。確かめずに上げ直すと2つ目が上がる
-	if url := attachedURL(before.Text()); tried != nil && url != "" && url != attachedURL(tried.Text()) {
-		f.GitHub.Fresh(repo, number)
-		return outcome(*tried, before, true, nil)
+	if tried != nil {
+		switch done, sure := uploaded(*tried, before, pick.sent, filepath.Base(pick.file), true); {
+		case done:
+			f.GitHub.Fresh(repo, number)
+			return outcome(*tried, before, true, nil)
+		case !sure:
+			f.GitHub.Fresh(repo, number)
+			return VideoJob{Result: pulls.VideoUnknown}
+		}
 	}
-	if refused := f.refusal(before, VideoAttach); refused != pulls.VideoAccepted {
+	if refused := f.refusalBeforeUpload(pick, before); refused != pulls.VideoAccepted {
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: refused}
 	}
 	body, ok := pulls.WithVideo(before.Text(), before.Head(), heading, filepath.Base(pick.file))
 	if !ok {
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: pulls.VideoMarksBad}
 	}
-	pick.tried = &before
+	pick.tried, pick.sent = &before, body
 	sent := f.GitHub.Attach(repo, number, body, pick.file)
 	after, ok := f.reread(ctx, pick.key)
 	if !ok {
 		return VideoJob{Result: pulls.VideoUnknown}
 	}
-	url := attachedURL(after.Text())
-	return outcome(before, after, url != "" && url != attachedURL(before.Text()), sent)
+	done, sure := uploaded(before, after, body, filepath.Base(pick.file), sent != nil)
+	if !sure {
+		return VideoJob{Result: pulls.VideoUnknown}
+	}
+	return outcome(before, after, done, sent)
+}
+
+func (f *VideoFlow) refusalBeforeUpload(pick *videoPick, before pulls.VideoBody) pulls.VideoRefusal {
+	switch refused := f.refusal(before, VideoAttach); {
+	case refused != pulls.VideoAccepted:
+		return refused
+	case !pick.public && !before.Private():
+		return pulls.VideoNowPublic
+	case pulls.VideoMarked(before.Text()) != pick.marked:
+		return pulls.VideoChanged
+	}
+	return pulls.VideoAccepted
 }
 
 func (f *VideoFlow) remove(ctx context.Context, key videoKey, last *pulls.VideoBody) VideoJob {

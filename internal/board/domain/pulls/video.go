@@ -4,6 +4,9 @@
 package pulls
 
 import (
+	"encoding/binary"
+	"io"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -78,6 +81,8 @@ const (
 	VideoBusy       VideoRefusal = "busy"
 	VideoUnreadable VideoRefusal = "unreadable"
 	VideoNoPick     VideoRefusal = "noPick"
+	VideoNowPublic  VideoRefusal = "nowPublic"
+	VideoChanged    VideoRefusal = "changed"
 )
 
 // WHY: 超える物を通すと、GitHub に断られるまで長く上げ続ける
@@ -92,21 +97,65 @@ const (
 	videoBrandAt = 8
 	videoHead    = 12
 	fenceRun     = 3
+	boxHead      = 8
+	boxLongHead  = 16
 )
 
 var videoStart = regexp.MustCompile(`^<!-- loop-board:video:start head=[0-9a-f]+ -->$`)
 
-// WHY: QuickTime（qt）も同じ ftyp の形なので、形の名で分ける
+// WHY: ftyp は画像や音声や QuickTime でも使うので、MP4 の動画の形の名だけを通す
+var videoBrands = []string{"isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "dash", "M4V ", "MSNV", "mmp4"}
+
 func CheckVideoFile(size int64, start []byte) VideoRefusal {
 	switch {
 	case size <= 0:
 		return VideoEmpty
 	case size > VideoSizeLimit:
 		return VideoTooLarge
-	case len(start) < videoHead || string(start[videoBoxAt:videoBrandAt]) != "ftyp" || string(start[videoBrandAt:videoHead]) == "qt  ":
+	case len(start) < videoHead || string(start[videoBoxAt:videoBrandAt]) != "ftyp" || !slices.Contains(videoBrands, string(start[videoBrandAt:videoHead])):
 		return VideoNotMP4
 	}
 	return VideoAccepted
+}
+
+// WHY: 先頭の形だけでは途中で切れたファイルも通るので、箱が末尾まで揃い moov があるかを見る
+func WholeMP4(size int64, file io.ReaderAt) bool {
+	moov := false
+	head := make([]byte, boxLongHead)
+	for at := int64(0); at < size; {
+		read, _ := file.ReadAt(head, at) // WHY: 末尾の短い読みは誤りになるので、読めた長さで決める
+		if read < boxHead {
+			return false
+		}
+		length, least := int64(binary.BigEndian.Uint32(head)), int64(boxHead)
+		switch {
+		case length == 0:
+			length = size - at
+		case length == 1 && read == boxLongHead:
+			length, least = int64(binary.BigEndian.Uint64(head[boxHead:])&math.MaxInt64), boxLongHead
+		}
+		if length < least || length > size-at {
+			return false
+		}
+		moov = moov || string(head[videoBoxAt:videoBrandAt]) == "moov"
+		at += length
+	}
+	return moov
+}
+
+// WHY: 別の人の動画と取り違えないよう、目印の間を丸ごと比べる。改行の違いは比べない
+func VideoMarked(body string) string {
+	state, block := findVideo(body)
+	if state != VideoAttached {
+		return ""
+	}
+	return strings.ReplaceAll(body[block.first.begin:block.last.end], "\r\n", "\n")
+}
+
+// WHY: head と見出しまで同じでないと、今回送った物とは言えない
+func SameUpload(sent, after, file string) bool {
+	state, url := VideoIn(after)
+	return state == VideoAttached && VideoMarked(after) == strings.Replace(VideoMarked(sent), "![]("+file+")", url, 1)
 }
 
 // WHY: begin と after は行の改行まで、end は改行の手前。差し替えで改行を変えないように分ける
@@ -248,16 +297,7 @@ func OtherEdits(before, after VideoBody, wrote bool) VideoOthers {
 	if !before.historyKnown || !after.historyKnown {
 		return VideoUnchecked
 	}
-	mine, theirs := 0, 0
-	for _, edit := range after.edits {
-		switch {
-		case slices.ContainsFunc(before.edits, func(old VideoEdit) bool { return old.id == edit.id }):
-		case edit.mine:
-			mine++
-		default:
-			theirs++
-		}
-	}
+	mine, theirs := newEdits(before, after)
 	own := 0
 	if wrote {
 		own = 1
@@ -269,4 +309,26 @@ func OtherEdits(before, after VideoBody, wrote bool) VideoOthers {
 		return VideoUnchecked
 	}
 	return VideoAlone
+}
+
+// WHY: gh が失敗で終わったときは、履歴に自分の行も他人の行も無ければ、どちらとも言い切れない
+func OwnWrite(before, after VideoBody) (wrote, sure bool) {
+	if !before.historyKnown || !after.historyKnown {
+		return false, false
+	}
+	mine, theirs := newEdits(before, after)
+	return mine > 0, mine > 0 || theirs > 0
+}
+
+func newEdits(before, after VideoBody) (mine, theirs int) {
+	for _, edit := range after.edits {
+		switch {
+		case slices.ContainsFunc(before.edits, func(old VideoEdit) bool { return old.id == edit.id }):
+		case edit.mine:
+			mine++
+		default:
+			theirs++
+		}
+	}
+	return mine, theirs
 }

@@ -41,6 +41,22 @@ func TestTheBodyIsReadWithItsHistoryEveryTime(t *testing.T) {
 	}
 }
 
+func TestAMergedPullIsReadAgainAfterAFailedFreshRead(t *testing.T) {
+	gh := newFakeGitHub(t)
+	merged := func(body string) string {
+		return node("1", "MERGED", "UNKNOWN", "null", `"title":"t","body":"`+body+`","additions":1,"deletions":1,`)
+	}
+	gh.say(merged("前"))
+	g := &GitHub{}
+	g.Details("owner/name", []int{1})
+	gh.say(`"p1":null`)
+	g.Fresh("owner/name", 1)
+	gh.say(merged("後"))
+	if got, ok := g.Details("owner/name", []int{1}); !ok || len(got) != 1 || got[0].Body != "後" {
+		t.Fatalf("%v %+v", ok, got)
+	}
+}
+
 func TestWhatGitHubDoesNotAnswerIsNotTakenAsSafe(t *testing.T) {
 	gh := newFakeGitHub(t)
 	for name, extra := range map[string]string{"欄が無い": "", "欄が null": `,"repository":null,"userContentEdits":null`, "多すぎる": edits(true)} {

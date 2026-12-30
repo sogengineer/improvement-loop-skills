@@ -124,6 +124,16 @@ func (videoFiles) Inspect(path string) (int64, []byte, error) {
 	return info.Size(), start[:n], nil
 }
 
+func (videoFiles) Whole(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }() // WHY: 読むだけなので閉じる失敗は結果を変えない
+	info, err := f.Stat()
+	return err == nil && pulls.WholeMP4(info.Size(), f)
+}
+
 // WHY: 元の名は使わない。上げた物の名から、手元のファイルの名が見える
 func (videoFiles) Copy(path string) (string, error) {
 	from, err := os.Open(path)

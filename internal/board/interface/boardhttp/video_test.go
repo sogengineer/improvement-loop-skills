@@ -30,7 +30,7 @@ import (
 const (
 	videoAssetURL = "https://github.com/user-attachments/assets/v1"
 	videoHuman    = "人の本文\n"
-	videoMP4      = "\x00\x00\x00\x18ftypisom0123456789"
+	videoMP4      = "\x00\x00\x00\x18ftypisom0123456789ab\x00\x00\x00\x08moov"
 	mergedLane    = "r1/乙"
 	openLane      = "r1/丙"
 )
@@ -345,6 +345,22 @@ func TestDetachingUploadsNothingAndMergeJudgementNeverChanges(t *testing.T) {
 	}
 	if attached != before || after != before {
 		t.Fatalf("判定が変わった: %+v %+v %+v", before, attached, after)
+	}
+}
+
+func TestAFileThatIsNotAWholeMP4IsRefused(t *testing.T) {
+	for name, content := range map[string]string{
+		"形の名の後で切れた": "\x00\x00\x00\x18ftypisom",
+		"ftyp だけ":   videoMP4[:24],
+		"中身の途中で切れた": videoMP4 + "\x00\x00\x10\x00mdat",
+		"画像の形":      "\x00\x00\x00\x18ftypavif0123456789ab\x00\x00\x00\x08moov",
+	} {
+		s := newVideoSite(t)
+		s.write(s.path, content)
+		s.expect(name, s.send(mergedLane, videoChoose, 8, ""), 409, string(pulls.VideoNotMP4))
+		if s.kept() != 0 {
+			t.Error(name, "写しを残した")
+		}
 	}
 }
 

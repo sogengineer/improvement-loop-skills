@@ -312,7 +312,7 @@ describe("pulls.json と pull.json の契約", () => {
 });
 
 describe("解説動画の口の契約", () => {
-  const job = { number: 1, act: "attach", working: false, result: "done", others: "", refused: "", said: "" };
+  const job = { number: 1, turn: 1, act: "attach", working: false, result: "done", others: "", refused: "", said: "" };
 
   it("pull.json は動画の有無を持ち、知らない値は断る", () => {
     expect(themePullsOf().pulls[0]?.video).toBe("none");

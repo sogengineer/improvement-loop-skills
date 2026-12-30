@@ -26,6 +26,7 @@ const review = (open: boolean): VideoReply => ({
 });
 const job = (over: Partial<VideoJob> = {}): VideoJob => ({
   number: 4,
+  turn: 1,
   act: "attach",
   working: false,
   result: "done",
@@ -91,6 +92,19 @@ describe("最後まで見たか", () => {
       ),
     ).toBe(false);
     expect(watchedAll([], 10)).toBe(false);
+  });
+
+  it("途中の短い飛ばしや、何も再生していない短い動画は、見たことにしない", () => {
+    expect(
+      watchedAll(
+        [
+          [0, 0.1],
+          [0.3, 10],
+        ],
+        10,
+      ),
+    ).toBe(false);
+    expect(watchedAll([], 0.2)).toBe(false);
   });
 
   it("長さが分からないうちは、見たことにしない", () => {
@@ -194,10 +208,17 @@ describe("送った後", () => {
     expect(done.jobs[key]?.working).toBe(true);
   });
 
-  it("返りを失った覚えは、動いていると分かるまで残す", () => {
-    const lost = run(asked(attach), replied(attach, { kind: "lost", result: "unreachable" }));
+  it("返りを失った覚えは、送る前の仕事の様子では消えず、動いていると分かれば消える", () => {
+    const lost = run(heard(job()), asked(attach), replied(attach, { kind: "lost", result: "unreachable" }));
     expect(videoReduced(lost, heard(job())).notes[key]).toEqual({ kind: "lost", result: "unreachable" });
     expect(videoReduced(lost, heard(job({ working: true, result: "" }))).notes).toEqual({});
+  });
+
+  it("返りを失っても、今回の仕事が終わったと読めれば結果を出す", () => {
+    const lost = run(heard(job()), asked(attach), replied(attach, { kind: "lost", result: "unreachable" }));
+    const done = videoReduced(lost, heard(job({ turn: 2, others: "edited" })));
+    expect(done.notes).toEqual({});
+    expect(done.jobs[key]?.others).toBe("edited");
   });
 
   it("読めない様子は何も替えない", () => {

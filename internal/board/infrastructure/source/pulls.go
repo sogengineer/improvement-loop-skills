@@ -87,6 +87,8 @@ func (g *GitHub) Fresh(repo string, number int) (boardview.Pull, bool) {
 	r := g.repo(repo)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// WHY: 聞けなかったときに控えを残すだけだと、merged の PR は書く前の本文のままになる
+	r.details.expire(number)
 	found, ok := askPulls(g, repo, []int{number}, listFields+listRollup, func(raw pullNode) (boardview.Pull, bool) { return raw.pull(repo) })
 	pull, has := found[number]
 	if !ok || !has {

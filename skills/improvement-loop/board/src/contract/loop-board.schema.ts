@@ -318,6 +318,8 @@ const VIDEO_REFUSALS = [
   "busy",
   "unreadable",
   "noPick",
+  "nowPublic",
+  "changed",
 ] as const;
 
 const videoRefusal = z.enum(VIDEO_REFUSALS);
@@ -325,6 +327,7 @@ const videoRefusal = z.enum(VIDEO_REFUSALS);
 const videoJob = z.object({
   number: int,
   act: z.enum(["attach", "remove"]),
+  turn: int,
   working: z.boolean(),
   result: z.enum(["", "done", "partial", "unchanged", "unknown"]),
   others: z.enum(["", "edited", "unchecked"]),

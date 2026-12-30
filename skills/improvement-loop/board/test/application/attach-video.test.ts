@@ -19,6 +19,7 @@ const item = { loop: "1", lane: "r1/a" };
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const job = (working: boolean): VideoJob => ({
   number: 4,
+  turn: 1,
   act: "attach",
   working,
   result: working ? "" : "done",

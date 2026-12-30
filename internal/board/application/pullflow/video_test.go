@@ -98,11 +98,18 @@ type fakeVideoFiles struct {
 	broken  bool
 	dropped []string
 	copies  int
+	// WHY: 元のファイルと写しで違う中身を返し、確かめた後の差し替えを起こす
+	grown, cut bool
 }
 
-func (s *fakeVideoFiles) Inspect(string) (int64, []byte, error) {
+func (s *fakeVideoFiles) Whole(string) bool { return !s.cut }
+
+func (s *fakeVideoFiles) Inspect(path string) (int64, []byte, error) {
 	if s.broken {
 		return 0, nil, errNoReply
+	}
+	if s.grown && strings.HasPrefix(path, "/tmp/c") {
+		return pulls.VideoSizeLimit + 1, []byte(s.start), nil
 	}
 	return s.size, []byte(s.start), nil
 }
@@ -320,6 +327,63 @@ func TestChoosingAgainAndCancelingDropTheCopy(t *testing.T) {
 	hub.private = true
 	if review, _ := f.Choose("o/r", 1, "/a.mp4"); review.Public {
 		t.Fatal("非公開が公開になった")
+	}
+}
+
+func TestAVideoReviewedAsPrivateIsNotUploadedOnceEveryoneCanSee(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	hub.private = true
+	pick := choose(t, f)
+	hub.private = false
+	if job := attachOnce(t, f, pick); job.Refused != "nowPublic" || hub.uploads != 0 {
+		t.Fatalf("%+v %d", job, hub.uploads)
+	}
+}
+
+func TestTheCopyToUploadIsCheckedAgain(t *testing.T) {
+	f, hub, files := newVideoFlow("x")
+	hub.private, files.grown = true, true
+	if _, refused := f.Choose("o/r", 1, "/a.mp4"); refused != pulls.VideoTooLarge || len(files.dropped) != 1 {
+		t.Fatal(refused, files.dropped)
+	}
+}
+
+func otherVideo(head string) string {
+	return "<!-- loop-board:video:start head=" + head + " -->\n## Explainer video\n\n" + assetURL + "other\n\n<!-- loop-board:video:end -->\nx"
+}
+
+func TestAVideoAttachedByAnotherDuringTheReviewIsNotReplaced(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	pick := choose(t, f)
+	hub.edit(otherVideo("abc"))
+	if job := attachOnce(t, f, pick); job.Refused != "changed" || hub.writes != 0 {
+		t.Fatalf("%+v %d", job, hub.writes)
+	}
+}
+
+func TestAnotherVideoIsNeverReportedAsThisUpload(t *testing.T) {
+	for _, head := range []string{"abc", "def"} {
+		f, hub, _ := newVideoFlow("x")
+		pick := choose(t, f)
+		hub.beforeWrite, hub.refuse = func() { hub.edit(otherVideo(head)) }, errNoReply
+		if job := attachOnce(t, f, pick); job.Result == pulls.VideoDone || job.Said == "" {
+			t.Errorf("%s: %+v", head, job)
+		}
+		if job := attachOnce(t, f, pick); job.Result == pulls.VideoDone || hub.uploads != 1 {
+			t.Errorf("%s の押し直し: %+v %d", head, job, hub.uploads)
+		}
+	}
+}
+
+func TestChoosingAgainAndCancelingKeepsTheTriedCopyForRetry(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	pick := choose(t, f)
+	hub.downAfterWrite, hub.lose = true, context.DeadlineExceeded
+	attachOnce(t, f, pick)
+	hub.down, hub.downAfterWrite = false, false
+	f.Cancel(choose(t, f))
+	if job := attachOnce(t, f, pick); job.Result != pulls.VideoDone || hub.uploads != 1 {
+		t.Fatalf("%+v %d", job, hub.uploads)
 	}
 }
 

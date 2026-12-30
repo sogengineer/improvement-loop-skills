@@ -1123,6 +1123,8 @@ const VIDEO_REFUSALS: Copy["VIDEO_REFUSALS"] = {
   busy: "This PR is being worked on. Try again after it finishes.",
   unreadable: "Couldn't read the file or the PR body.",
   noPick: "The chosen file is gone. Choose it again.",
+  nowPublic: "Everyone can see it now, unlike when you reviewed it. Choose it again.",
+  changed: "The video in the PR body changed after you reviewed it. Choose it again.",
 };
 
 const VIDEO_OTHERS = {

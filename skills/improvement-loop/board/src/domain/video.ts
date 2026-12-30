@@ -42,10 +42,11 @@ export type VideoBoard = {
   readonly notes: Readonly<Record<string, VideoNote>>;
   readonly jobs: Readonly<Record<string, VideoJob>>;
   readonly picks: Readonly<Record<string, string>>;
+  readonly seen: Readonly<Record<string, number>>;
   readonly selected: Readonly<Record<string, number>>;
 };
 
-export const NO_VIDEO: VideoBoard = { dialog: null, notes: {}, jobs: {}, picks: {}, selected: {} };
+export const NO_VIDEO: VideoBoard = { dialog: null, notes: {}, jobs: {}, picks: {}, seen: {}, selected: {} };
 
 export type VideoAction =
   | { readonly type: "videoSelected"; readonly item: Item; readonly number: number }
@@ -61,22 +62,26 @@ export type PlayedRange = readonly [number, number];
 
 export const videoKey = (item: Item, number: number): string => JSON.stringify([itemKey(item), number]);
 
-const ROUNDING = 0.25;
+const EDGE = 0.25;
+const EDGE_SHARE = 0.05;
+const SEAM = 0.001;
 
 const LOST_LIMIT = 10;
 
-/** ended は飛ばしても来るので、再生した範囲の合計で決める。端の丸めを超えて抜ければ見ていない */
+/** ended は飛ばしても来る。端の丸め（短い動画は割合）を途中の切れ目に使うと、飛ばした時間も通る */
 export function watchedAll(ranges: readonly PlayedRange[], duration: number): boolean {
   if (!(Number.isFinite(duration) && duration > 0)) {
     return false;
   }
-  let covered = 0;
+  const edge = Math.min(EDGE, duration * EDGE_SHARE);
   let reached = 0;
-  for (const [start, end] of ranges.toSorted(([a], [b]) => a - b)) {
-    covered += Math.max(0, Math.min(end, duration) - Math.max(start, reached));
+  for (const [index, [start, end]] of ranges.toSorted(([a], [b]) => a - b).entries()) {
+    if (start > reached + (index === 0 ? edge : SEAM)) {
+      return false;
+    }
     reached = Math.max(reached, end);
   }
-  return covered >= duration - ROUNDING;
+  return reached >= duration - edge;
 }
 
 /** だれでも見られる動画は、最後まで見てから付ける */
@@ -119,7 +124,8 @@ function asked(video: VideoBoard, ask: VideoAsk): VideoBoard {
     case "remove": {
       const sent = noted(video, key, { kind: "sending", act: ask.act });
       const picks = ask.act === "attach" ? { ...sent.picks, [key]: ask.pick } : sent.picks;
-      return { ...sent, dialog: null, picks, jobs: without(sent.jobs, key) };
+      const seen = { ...sent.seen, [key]: video.jobs[key]?.turn ?? video.seen[key] ?? 0 };
+      return { ...sent, dialog: null, picks, seen, jobs: without(sent.jobs, key) };
     }
   }
 }
@@ -156,16 +162,19 @@ function replied(video: VideoBoard, ask: VideoAsk, reply: VideoReply): VideoBoar
   }
 }
 
-/** 届いた様子があれば、送った直後の覚えは要らない。返りを失った覚えは、動いていると分かった時だけ捨てる */
-const answered = (note: VideoNote | undefined, job: VideoJob): boolean =>
-  note?.kind === "sending" || (note?.kind === "lost" && job.working);
+/** 返りを失った後は、送る前に見た仕事より新しい物だけを今回の物とする。古い物で消すと前の結果が出る */
+const answered = (note: VideoNote | undefined, job: VideoJob, seen: number): boolean =>
+  note?.kind === "sending" || (note?.kind === "lost" && (job.working || job.turn > seen));
 
 function heard(video: VideoBoard, item: Item, fetched: VideoFetch): VideoBoard {
   if (fetched.kind !== "ok") {
     return video;
   }
   const found = fetched.jobs.map((job) => [videoKey(item, job.number), job] as const);
-  const notes = found.reduce((left, [key, job]) => (answered(left[key], job) ? without(left, key) : left), video.notes);
+  const notes = found.reduce(
+    (left, [key, job]) => (answered(left[key], job, video.seen[key] ?? 0) ? without(left, key) : left),
+    video.notes,
+  );
   return { ...video, notes, jobs: { ...video.jobs, ...Object.fromEntries(found) } };
 }
 

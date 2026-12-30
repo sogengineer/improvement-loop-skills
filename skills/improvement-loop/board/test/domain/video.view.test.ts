@@ -45,6 +45,7 @@ const panel = (given: Given = {}): Panel => {
 
 const job = (over: Partial<VideoJob>): VideoJob => ({
   number: 1,
+  turn: 1,
   act: "attach",
   working: false,
   result: "done",

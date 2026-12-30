@@ -1181,6 +1181,8 @@ export const VIDEO_REFUSALS: Readonly<Record<VideoRefusal, string>> = {
   busy: "この PR は作業中です。終わってから試してください。",
   unreadable: "ファイルか PR の本文を読めませんでした。",
   noPick: "選んだファイルはもうありません。選び直してください。",
+  nowPublic: "見直した後に、だれでも見られるようになりました。選び直してください。",
+  changed: "見直した後に、本文の動画が替わりました。選び直してください。",
 };
 
 const VIDEO_OTHERS = {
