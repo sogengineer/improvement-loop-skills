@@ -37,12 +37,12 @@ func TestAnotherFormatVersionIsReportedAsErrFormat(t *testing.T) {
 	}
 }
 
-func TestTheBranchSurvivesTheOrderFile(t *testing.T) {
+func TestTheBranchAndTheLeaseSurviveTheOrderFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "order.json")
-	if err := NewWriter().Write(path, shape.Order{Theme: "t", Branch: "add-x"}, 1); err != nil {
+	if err := NewWriter().Write(path, shape.Order{Theme: "t", Branch: "add-x"}, 7000); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := Read(path); err != nil || o.Branch != "add-x" {
+	if o, err := Read(path); err != nil || o.Branch != "add-x" || o.LeaseUntil != 7000 {
 		t.Fatalf("%+v %v", o, err)
 	}
 }

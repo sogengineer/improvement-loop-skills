@@ -24,6 +24,14 @@ type Order struct {
 	Dirs       []string
 	Branch     string
 	ResultPath string
+	LeaseUntil domain.Instant
+}
+
+// WHY: Watch は agent を待つ間を見張り、残りを片付けて、上限で止めたかを返す
+type Formal struct {
+	Dir     string
+	Watch   func(agent func()) (expired bool)
+	Outputs func() (finished, passed bool)
 }
 
 type CheckResult struct {

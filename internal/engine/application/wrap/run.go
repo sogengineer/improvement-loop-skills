@@ -54,6 +54,9 @@ type Deps struct {
 	FreeSlot    func()
 	MinFree     int64
 	Language    message.Language
+	// WHY: 形式検証をしないループでは nil。返答の形は3通りで、どれを使うかは確かめた結果で決まる
+	Formal                    FormalPort
+	CheckFormal, CheckSkipped func(id domain.StepID, text string) (*result.Step, []string)
 }
 
 func Run(ctx context.Context, d Deps, o shape.Order) error {
@@ -187,12 +190,7 @@ func (w *work) fetchAdded(ctx context.Context) error {
 
 // WHY: 試行の先頭から数えると、返答を断られた試行のコミットを数え落とし、試行の上限に着く
 func startName(entries []domain.Entry, lane string) string {
-	var turn int64
-	for _, e := range entries {
-		if e.Lane() == lane && e.Kind() == domain.RunEnded && (e.Decision() == domain.GatePass || e.Decision() == domain.GateBack) {
-			turn = e.Token()
-		}
-	}
+	turn, _ := turnOf(entries, lane)
 	return fmt.Sprintf("%s-%d", LaneName(lane), turn)
 }
 
@@ -221,11 +219,14 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 
 // WHY: 証拠の場所が空でないだけで受けると、無いファイルを指す「満たす」が通る
 func (w *work) agentWork(ctx context.Context) error {
-	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused()})
+	formal := w.openFormal(ctx)
+	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused(), FormalDir: formal.run.Dir})
 	if err != nil {
 		return message.Errorf("依頼文を組めない: %w", "Cannot build the prompt: %w", err)
 	}
-	reply, usage, err := w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief)
+	var reply string
+	usage := w.out.Usage
+	formal.watch(func() { reply, usage, err = w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief) })
 	w.out.Usage = usage
 	if err != nil {
 		w.classify(err)
@@ -235,7 +236,8 @@ func (w *work) agentWork(ctx context.Context) error {
 		w.out.Reason = domain.NoReply
 		return nil
 	}
-	res, problems := w.d.CheckReply(w.o.Step, reply)
+	res, problems := w.checkOf(formal)(w.o.Step, reply)
+	problems = append(problems, w.judgeFormal(formal, res)...)
 	for i := 0; res != nil && res.Accept != nil && i < len(res.Accept.Criteria); i++ {
 		if c := res.Accept.Criteria[i]; c.Verdict == "met" && !w.d.Worktree.Exists(w.o.Cwd, c.Evidence) {
 			problems = append(problems, message.New("accept.criteria[%d].evidence の場所 %q に証拠が無い（保存した証拠のファイルの場所だけを書く）",

@@ -41,6 +41,10 @@ func runnerChooseEngine(config string) (runnercli.GoEngine, bool, error) {
 	}
 	leases := map[domain.StepID]time.Duration{domain.StepCheck: time.Duration(s.CheckLeaseSeconds) * time.Second,
 		domain.StepPublish: time.Duration(s.PublishLeaseSeconds) * time.Second}
+	// WHY: 形式検証の上限30分の前後に、設計を読む時間と直して返す時間を残す
+	if s.FormalCheck {
+		leases[domain.StepDesign] = time.Hour
+	}
 	return runnercli.GoEngine{Loop: loop, Engine: runnerEngineOf{e: e}, Project: s.Project, Worktrees: s.Worktrees, Leases: leases, Notice: s.Notice,
 		CheckSlots: s.CheckSlots, Baseline: s.BaselineCheck && s.CheckCommand != "", Language: spoken}, true, nil
 }

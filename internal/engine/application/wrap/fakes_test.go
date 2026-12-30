@@ -268,6 +268,23 @@ func (f *fakeAgent) Run(_ context.Context, _, _, _, brief string) (string, domai
 	return f.reply, f.usage, f.err
 }
 
+type fakeFormal struct {
+	skip                      string
+	expired, finished, passed bool
+	names                     []string
+	until                     domain.Instant
+	stopped                   int
+}
+
+func (f *fakeFormal) Open(_ context.Context, _, name string, until domain.Instant) (shape.Formal, string) {
+	f.names, f.until = append(f.names, name), until
+	if f.skip != "" {
+		return shape.Formal{}, f.skip
+	}
+	return shape.Formal{Dir: "/formal/" + name, Watch: func(agent func()) bool { agent(); f.stopped++; return f.expired },
+		Outputs: func() (bool, bool) { return f.finished, f.passed }}, ""
+}
+
 type fakeOutcomes struct {
 	wrote map[string]shape.Outcome
 }

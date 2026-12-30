@@ -200,7 +200,8 @@ func runAssemble(o options, l loop, stderr io.Writer) (*application.Runner, erro
 func runLimits(o options, g GoEngine) domain.Limits {
 	limits := o.limits.limits()
 	for id, lease := range g.Leases {
-		if lease > 0 {
+		// WHY: 設計は延ばすためだけの値なので、引数で長くした人の値を縮めない
+		if lease > 0 && (id != domain.StepDesign || runSpan(lease) > limits.StepLease(id)) {
 			limits = limits.WithStep(id, limits.StepTries(id), runSpan(lease))
 		}
 	}

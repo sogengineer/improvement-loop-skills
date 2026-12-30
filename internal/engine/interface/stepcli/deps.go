@@ -18,6 +18,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/agent"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/check"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/formal"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/outcomefile"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/publish"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
@@ -59,7 +60,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	}
 	env := os.Environ()
 	mainRef := worktree.NewMainline(o.Project, s.MainBranch, mainLimit).Ref(context.Background())
-	return wrap.Deps{
+	d := wrap.Deps{
 		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch, s.Language),
 		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, publishEnv(env, s)),
 		Checks:      checksOf(self, o.Project, s, mainRef, env, wrap.CheckOutput(o, o.Token)),
@@ -81,7 +82,13 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		Wait:        clock.Wait,
 		MinFree:     s.MinFree,
 		Language:    s.Language,
-	}, nil
+	}
+	if s.FormalCheck {
+		document, body := engine.DesignDocument(o), engine.PullBodyDocument(o)
+		d.Formal = formal.New(s.TakesModel(seatCommand(s, o.Seat)))
+		d.CheckFormal, d.CheckSkipped = reply.CheckFormalAt(document, body, s.Language), reply.CheckFormalSkippedAt(document, body, s.Language)
+	}
+	return d, nil
 }
 
 // WHY: 渡さないと公開のスクリプトが日本語で断り、後の値が勝つので人の環境の値も上書きする

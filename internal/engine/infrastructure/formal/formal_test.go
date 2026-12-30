@@ -1,0 +1,212 @@
+//declscope:core
+
+package formal
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+)
+
+// WHY: 見張りは別の流れで回るので、試験では間隔の待ちを止め、tick を直に呼んで進める
+type fake struct {
+	mu         sync.Mutex
+	mounts     map[string]string
+	ps         string
+	dockerDown bool
+	now        domain.Instant
+	ran        []string
+	signals    []string
+}
+
+func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ran = append(m.ran, strings.Join(argv[:min(2, len(argv))], " "))
+	switch {
+	case argv[0] == "ps":
+		return m.ps, nil
+	case m.dockerDown:
+		return "", errors.New("docker が無い")
+	case argv[1] == "ps":
+		var ids []string
+		for id := range m.mounts {
+			ids = append(ids, id)
+		}
+		return strings.Join(ids, "\n"), nil
+	case argv[1] == "inspect":
+		var rows []string
+		for _, id := range argv[4:] {
+			rows = append(rows, id+"\t"+m.mounts[id])
+		}
+		return strings.Join(rows, "\n"), nil
+	case argv[1] == "kill":
+		for _, id := range argv[2:] {
+			delete(m.mounts, id)
+		}
+	}
+	return "", nil
+}
+
+func newGate(t *testing.T, m *fake) gate {
+	t.Helper()
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gate{host: m, tmp: tmp, enabled: func(string) bool { return true },
+		signal: func(pid int, sig os.Signal) { m.signals = append(m.signals, fmt.Sprintf("%d:%v", pid, sig)) },
+		now:    func() domain.Instant { return m.now },
+		wait: func(ctx context.Context, d domain.Span) error {
+			if d == pollSpan {
+				<-ctx.Done()
+			}
+			return ctx.Err()
+		}}
+}
+
+// WHY: 走っている見張りが替え玉を同時に触らないよう、片付けの中身だけを確かめる回は期限を遠くする
+func open(t *testing.T, g gate, name string) (string, func(func()) bool, string) {
+	t.Helper()
+	run, skip := g.Open(context.Background(), "/w", name, domain.Instant(domain.Minute))
+	return run.Dir, run.Watch, skip
+}
+
+func row(pid, parent, uid int, command string) string {
+	return fmt.Sprintf("%d %d %d %s\n", pid, parent, uid, command)
+}
+
+func put(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func TestTheDeadlineIsNeverLaterThanTheLeaseAndOnlyOwnThingsStop(t *testing.T) {
+	const start = domain.Instant(1000)
+	uid := os.Getuid()
+	for name, until := range map[string]domain.Instant{"リースが先": start.Add(checkLimit / 2), "30分が先": start.Add(2 * checkLimit)} {
+		m := &fake{now: start}
+		g := newGate(t, m)
+		dir := filepath.Join(g.tmp, "r1-t-1")
+		put(t, filepath.Join(dir, "report.md"), "")
+		m.mounts = map[string]string{"mine": dir + "/lean", "other": dir + "2", "theirs": "/elsewhere"}
+		m.ps = row(10, 1, uid, "bash tlc.sh "+dir+" Spec.tla") + row(11, 10, uid, "docker run") +
+			row(20, 1, uid, "bash tlc.sh "+dir+"2 Spec.tla") + row(30, 1, uid+1, "cat "+dir+"/out/a.txt")
+		w := &watch{gate: g, dir: dir, until: until}
+		deadline := min(until, start.Add(checkLimit))
+		w.tick(context.Background())
+		m.now = deadline - 1
+		w.tick(context.Background())
+		if w.expired || len(m.signals) != 0 || m.mounts["mine"] == "" {
+			t.Fatalf("%s: 期限の前に止めた %v", name, m.signals)
+		}
+		m.now = deadline
+		w.tick(context.Background())
+		slices.Sort(m.signals)
+		want := []string{"10:killed", "10:terminated", "11:killed", "11:terminated"}
+		if !w.expired || !slices.Equal(m.signals, want) || m.mounts["mine"] != "" || m.mounts["other"] == "" || m.mounts["theirs"] == "" {
+			t.Fatalf("%s: %v %v %v", name, w.expired, m.signals, m.mounts)
+		}
+	}
+}
+
+func TestTheNextAttemptSweepsWhatACrashedOneLeftButNotALiveOne(t *testing.T) {
+	m := &fake{}
+	g := newGate(t, m)
+	root := filepath.Join(g.tmp, "loopctl-formal")
+	dir, lock := filepath.Join(root, "r1-t-1"), filepath.Join(g.tmp, "proofsniff-heavy.lock")
+	put(t, dir+ownerSuffix, "")
+	m.mounts = map[string]string{"left": dir}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	g.sweepOrphans(context.Background(), root)
+	if len(m.mounts) != 0 || exists(lock) || exists(dir+ownerSuffix) {
+		t.Fatalf("残りを片付けていない: %v", m.mounts)
+	}
+	live, watched, skip := open(t, g, "r1-u-1")
+	if skip != "" {
+		t.Fatal(skip)
+	}
+	if _, _, skip := open(t, g, "r1-u-1"); skip != wrap.SkipCollision {
+		t.Fatalf("持ち主がいるのに %q", skip)
+	}
+	if !exists(live + ownerSuffix) {
+		t.Fatal("走っている回を残りとして片付けた")
+	}
+	if watched(func() {}) || exists(live+ownerSuffix) {
+		t.Fatal("終わりの片付けが無い")
+	}
+}
+
+func TestSomeoneElsesHeavyLockIsLeftAlone(t *testing.T) {
+	g := newGate(t, &fake{})
+	dir, lock := filepath.Join(g.tmp, "work"), filepath.Join(g.tmp, "proofsniff-heavy.lock")
+	put(t, dir+heavySuffix, "1")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	g.sweep(context.Background(), dir)
+	if !exists(lock) {
+		t.Fatal("控えと違うロックを消した")
+	}
+}
+
+func TestAnUnusableMachineSkipsWithoutStartingAnything(t *testing.T) {
+	for want, broken := range map[string]func(*fake, *gate){
+		wrap.SkipNoPlugin: func(_ *fake, g *gate) { g.enabled = func(string) bool { return false } },
+		wrap.SkipNoDocker: func(m *fake, _ *gate) { m.dockerDown = true },
+		wrap.SkipDenied:   func(_ *fake, g *gate) { put(t, filepath.Join(g.tmp, ".git"), "") },
+	} {
+		m := &fake{}
+		g := newGate(t, m)
+		broken(m, &g)
+		dir, _, got := open(t, g, "r1-t-1")
+		if got != want || dir != "" || slices.ContainsFunc(m.ran, func(c string) bool { return c != "docker info" }) {
+			t.Fatalf("%s: %q %v", want, got, m.ran)
+		}
+	}
+}
+
+func TestTheWorkFolderIsOutsideEveryRepositoryAndLeftToTheTool(t *testing.T) {
+	g := newGate(t, &fake{})
+	dir, watched, skip := open(t, g, "r1-t-1")
+	if skip != "" || insideGit(dir) || !strings.HasPrefix(dir, g.tmp+"/") || exists(dir) {
+		t.Fatalf("%q %q", dir, skip)
+	}
+	watched(func() {})
+}
+
+func TestOnlyAFinishedOutputCountsAsChecked(t *testing.T) {
+	for text, want := range map[string][2]bool{
+		"starting":                        {false, false},
+		"12 distinct states found":        {true, false},
+		"No error has been found\n":       {false, true},
+		"Build completed successfully.\n": {true, true},
+	} {
+		dir := t.TempDir()
+		put(t, filepath.Join(dir, "out", "a.txt"), text)
+		if finished, passed := outputs(dir); finished != want[0] || passed != want[1] {
+			t.Fatalf("%q: %v %v", text, finished, passed)
+		}
+	}
+}
