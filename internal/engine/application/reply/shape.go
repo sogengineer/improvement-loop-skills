@@ -6,12 +6,13 @@ package reply
 import (
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
 type shape struct {
 	body  node
-	rules func(body map[string]any, asking bool) []string
+	rules func(body map[string]any, asking bool) []message.Text
 }
 
 func shapeOf(id domain.StepID) (shape, bool) {

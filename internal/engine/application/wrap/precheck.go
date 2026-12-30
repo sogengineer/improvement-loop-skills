@@ -98,7 +98,7 @@ func shortFailure(name string, err error) string {
 
 func baselineQuestion(l message.Language, name string, err error) result.Question {
 	say := func(t message.Text) string { return t.In(l) }
-	return result.Question{
+	q := result.Question{
 		ID: BaselineQuestion, Kind: "decision",
 		Title: say(message.New("main の検査が落ちている（基本の検証）", "The checks of main are failing (baseline check)")),
 		// WHY: 検査の出力はパスやハッシュを含むので、英語の問いには載せない
@@ -114,4 +114,14 @@ func baselineQuestion(l message.Language, name string, err error) result.Questio
 		Recommended: baselineRetry,
 		Why:         say(message.New("main が落ちたまま積むと、テーマの検査が main の落ちで止まる", "Building on a failing main stops the theme checks on the failures of main")),
 	}
+	var exit CheckExitError
+	// WHY: 起こせなかっただけで落ちたと言うと、壊れていない main を直しに行かせる
+	if l == message.English && err != nil && !errors.As(err, &exit) {
+		q.Title = "The checks of main could not be run (baseline check)"
+		q.Premise = "The checks run on the contents of main first, to avoid building on a broken main. " + shortFailure(name, err) +
+			" It is not known whether main passes. Fix what keeps the checks from running, then run again."
+		q.Choices[0].Label = "The checks can run now, run again"
+		q.Why = "Going on without this check means a failure of main, if there is one, stops the theme checks later"
+	}
+	return q
 }

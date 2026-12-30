@@ -13,9 +13,43 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
+	"github.com/sogengineer/improvement-loop-skills/internal/scenario/script"
 )
 
 var realJapanese = regexp.MustCompile(`[\p{Hiragana}\p{Katakana}\p{Han}、。「」（）・]`)
+
+func TestScenarioRealEnglishLoopNotifiesTheAttemptLimitWithoutJapanese(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	command, sent := filepath.Join(dir, "notify"), filepath.Join(dir, "sent")
+	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" \"$LOOP_TURN_TEXT\" >> '"+sent+"'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	w := realWorld(t, "  question-notify:", "    command: "+command+" {title} {message}", "language: en")
+	w.env = append(w.env, "LC_ALL=ja_JP.UTF-8")
+	w.rule(string(domain.StepDesign), script.DoRefuse)
+	runner := w.startRunner(false)
+	w.until("試行の上限が知らされる", realLimit, func() bool {
+		raw, err := os.ReadFile(sent)
+		return err == nil && strings.Contains(string(raw), string(domain.LimitReached)) && w.laneState(flowThemeLane) == "escalated"
+	})
+	if code := w.haltRunner(runner); code != 0 {
+		t.Fatalf("止めたランナーの終了コード %d\n%s", code, w.tail())
+	}
+	raw, err := os.ReadFile(sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string]string{"通知": string(raw)}
+	for _, e := range w.entries() {
+		said["記録の理由"] += e.Note() + "\n"
+	}
+	for name, text := range said {
+		if realJapanese.MatchString(text) || !strings.Contains(text, "The reply has no loop-result block") {
+			t.Errorf("%s が、返答の合わない所の英語の文でない:\n%s", name, text)
+		}
+	}
+}
 
 func TestScenarioRealEnglishLoopReachesThePullWithoutJapanese(t *testing.T) {
 	t.Parallel()

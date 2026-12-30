@@ -177,7 +177,7 @@ func englishRunning(t *testing.T, setting, want string) {
 	if !strings.Contains(rec.StallNote(), want) {
 		t.Errorf("止まった理由 %q（期待 %q）", rec.StallNote(), want)
 	}
-	englishExpect(t, 0, "", "status", "--config", l.config)
+	englishExpect(t, 0, "The runner is not running\nYour turn: 1\n- Whole loop\tEscalation preflight_denied: The preflight check found", "status", "--config", l.config)
 	for name, text := range map[string]string{"記録": rec.StallNote(), "通知": string(notified), "出力の行": lines.String()} {
 		t.Logf("%s:\n%s", name, text)
 		if text == "" || englishJapanese.MatchString(text) {

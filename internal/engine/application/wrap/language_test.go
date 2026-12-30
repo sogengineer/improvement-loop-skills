@@ -71,6 +71,24 @@ func TestTheEnglishBaselineQuestionSaysWhichCheckFailedAndHowWithoutItsOutput(t 
 	}
 }
 
+func TestTheEnglishBaselineQuestionDoesNotSayMainIsBrokenWhenTheChecksCouldNotBeRun(t *testing.T) {
+	failed := baselineQuestion(message.English, "base", message.Errorf("%w", "%w", CheckExitError(1)))
+	unrun := baselineQuestion(message.English, "base", errors.New("x"))
+	for _, said := range []string{"are failing", "and failed", "main is fixed", "a failing main"} {
+		if strings.Contains(questionText(unrun), said) || !strings.Contains(questionText(failed), said) {
+			t.Errorf("%q は、落ちたときだけの字:\n落ちた %s\n起こせない %s", said, questionText(failed), questionText(unrun))
+		}
+	}
+	for _, said := range []string{"could not be run", "not known whether main passes", "The checks can run now, run again"} {
+		if !strings.Contains(questionText(unrun), said) {
+			t.Errorf("起こせないときの問いに %q が無い: %s", said, questionText(unrun))
+		}
+	}
+	if unrun.Recommended != failed.Recommended || unrun.Choices[0].ID != failed.Choices[0].ID || unrun.Choices[1].ID != failed.Choices[1].ID {
+		t.Errorf("選択肢の id か推す選択肢が違う: %+v", unrun)
+	}
+}
+
 func TestTheReasonOfABranchThatDivergedIsInTheLanguageOfTheLoop(t *testing.T) {
 	o := orderFor(domain.StepPublish)
 	ja := "PR のブランチが、ループの手元と別々に進んだ（人が履歴を書き換えたか、公開前の直しがある間にコミットが足された）。手元のブランチ " +
@@ -149,6 +167,69 @@ func TestTheReasonsAGuardIsNotAcceptedAreInTheLanguageOfTheLoop(t *testing.T) {
 	}
 	entries := []domain.Entry{highReview(t, 5)}
 	languageInEnglish(t, "断り書き", guardNote(message.English, entries, "r1/t"))
+}
+
+func TestTheRefusalsMadeAfterReadingTheReplyAreInTheLanguageOfTheLoop(t *testing.T) {
+	branch := `intake.requests[0].branch "add-x" は使われている（%s）。使っていない別の名にする`
+	for ja, c := range map[string]struct {
+		step domain.StepID
+		rig  func() *rig
+	}{
+		`accept.criteria[0].evidence の場所 "none.txt" に証拠が無い（保存した証拠のファイルの場所だけを書く）`: {domain.StepAccept, func() *rig {
+			return newRig(nil, &result.Step{Accept: &result.Accept{Criteria: []result.CriterionVerdict{{ID: "c", Verdict: "met", Evidence: "none.txt"}}}}, nil)
+		}},
+		strings.Replace(branch, "%s", "手元のブランチ", 1): {domain.StepIntake, func() *rig {
+			r := intakeRig("add-x")
+			r.wt.local = map[string]bool{"feature/add-x": true}
+			return r
+		}},
+		strings.Replace(branch, "%s", "origin のブランチ", 1): {domain.StepIntake, func() *rig {
+			r := intakeRig("add-x")
+			r.wt.remote = map[string]bool{"feature/add-x": true}
+			return r
+		}},
+	} {
+		for _, l := range []message.Language{message.Japanese, message.English} {
+			r := c.rig()
+			r.deps.Language = l
+			got := mustRun(t, r, orderFor(c.step)).Refusal
+			if len(got) == 0 || l == message.Japanese && got[0] != ja {
+				t.Fatalf("%s の断り %q（期待 %q）", l, got, ja)
+			}
+			if l == message.English {
+				languageInEnglish(t, ja, strings.Join(got, "\n"))
+			}
+		}
+	}
+}
+
+func TestTheMergeCommitsOfAnEnglishLoopAreInEnglish(t *testing.T) {
+	r := newRig(nil, &result.Step{Implement: &result.Implement{}}, nil)
+	r.deps.Language = message.English
+	o := orderFor(domain.StepImplement)
+	o.Slice = "s1"
+	mustRun(t, r, o)
+	if len(r.wt.messages) != 3 {
+		t.Fatalf("取り込みの文: %v", r.wt.messages)
+	}
+	for at, said := range r.wt.messages {
+		languageInEnglish(t, at, said)
+	}
+}
+
+func TestARefusalToPublishIsShownInTheLanguageOfTheLoopWhileTheRecordKeepsItsWords(t *testing.T) {
+	for _, refused := range []string{movedRefusal, ciUnfinished + "some checks have not finished after 40 minutes"} {
+		shown := RefusalText(refused)
+		if shown.In(message.Japanese) != refused {
+			t.Errorf("日本語の理由が変わった: %q（期待 %q）", shown.In(message.Japanese), refused)
+		}
+		if en := shown.In(message.English); en == "" || languageJapanese.MatchString(en) {
+			t.Errorf("英語の理由に日本語が残るか、空: %q", en)
+		}
+	}
+	if other := RefusalText("exit 3"); other.In(message.Japanese) != "exit 3" || other.In(message.English) != "exit 3" {
+		t.Errorf("出し口の断りの字が変わった: %+v", other)
+	}
 }
 
 func TestTheReasonAnAgentFailedIsKeptForAnEnglishLoop(t *testing.T) {

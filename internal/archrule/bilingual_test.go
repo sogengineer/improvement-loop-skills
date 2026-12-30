@@ -31,6 +31,13 @@ var bilingualPlaces = []string{
 	"internal/engine/infrastructure/signal/",
 	"internal/engine/application/guards/",
 	"internal/engine/domain/guardsettings/",
+	"internal/engine/application/reply/",
+	"internal/engine/application/brief/",
+	"internal/engine/application/engine/read.go",
+	"internal/engine/application/wrap/run.go",
+	"internal/engine/domain/step/facts.go",
+	"internal/engine/infrastructure/templates/",
+	"internal/engine/infrastructure/worktree/",
 	"cmd/loopctl/hook.go",
 	"internal/platform/",
 	"internal/record/",
@@ -58,6 +65,22 @@ var bilingualFixed = map[string][]string{
 
 	// WHY: 性質の試験が日本語の字で見分けるので、定数は日本語のまま持ち、英語のループには別の定数を書く
 	"internal/record/domain/limit.go": {"テーマ全体の上限（テーマのレーンと下のレーンの合計の試行・実行中の時間・トークン）に当たった。「もう一度」で合計を0に戻すか、「やめる」で閉じる"},
+
+	// WHY: 依頼文だけに入る字。依頼文は、どちらの言語のループでも日本語で書く
+	"internal/engine/application/brief/brief.go":        {"英語", "日本語", "平易な英語の短い文", "です・ます調の短い文", "（", "）"},
+	"internal/engine/application/reply/sketch.go":       {"文字列（%d字まで）", "整数", "true か false"},
+	"internal/engine/application/reply/shape_design.go": {"。リポジトリの根からの相対。末尾が / ならその下の全部"},
+	"internal/engine/application/reply/shape_accept.go": {"。met なら、その条件の証拠のファイル1つの場所だけ（作業の場所の根からの相対か絶対）。説明・複数の場所・* は断られる",
+		"。全部の条件が met なら必須。PR の本文を書いたファイルの場所（「PR の本文を書く場所」のとおり）"},
+	"internal/engine/application/reply/shape_intake.go": {"。採る要求で必須。何をする PR かが分かる英語（例 tell-user-save-failed）",
+		"。採る要求で必須。誰が・どの場面で・何に困り、どうなればよいか。根拠の場所"},
+
+	// WHY: 日本語の問いだけが通る道の字と、日本語のかっこも読む型。英語の問いの断りには出ない
+	"internal/engine/application/reply/plain.go":    {"記号", `(^|[\s（(「])/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`, `([{<"'*“‘（「『`},
+	"internal/engine/application/reply/question.go": {"作りを見直す"},
+
+	// WHY: 控えのコミットの中だけに残る字で、記録にも画面にも出ない
+	"internal/engine/infrastructure/worktree/git.go": {"前の試行の残り"},
 
 	"internal/distribution/infrastructure/loopfolder/draft.go": {"## プロジェクトの例外", "なし"},
 	"internal/distribution/interface/distributioncli/init.go":  {"日本語"},

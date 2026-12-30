@@ -3,8 +3,6 @@
 package brief
 
 import (
-	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -49,17 +47,17 @@ type Inputs struct {
 func Render(id domain.StepID, in Inputs) (string, error) {
 	name, ok := templateOf(id)
 	if !ok {
-		return "", fmt.Errorf("ステップ %s は表に無い", id)
+		return "", message.Errorf("ステップ %s は表に無い", "Step %s is not in the table", id)
 	}
 	if name == "" {
-		return "", fmt.Errorf("ステップ %s はエンジンが行うので、依頼文を作らない", id)
+		return "", message.Errorf("ステップ %s はエンジンが行うので、依頼文を作らない", "Step %s is done by the engine, so it has no prompt", id)
 	}
 	if err := checkInputs(id, in); err != nil {
 		return "", err
 	}
 	sketch, known := reply.SketchIn(id, in.Language)
 	if !known {
-		return "", fmt.Errorf("ステップ %s の返答の形が無い", id)
+		return "", message.Errorf("ステップ %s の返答の形が無い", "Step %s has no reply shape", id)
 	}
 	values := map[string]string{
 		"step": string(id), "round": strconv.Itoa(in.Round), "theme": in.Theme, "slice": in.Slice,
@@ -72,7 +70,7 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 		body := pullBodyWriting(in.Language)
 		sample, err := in.Templates.Text(body.template)
 		if err != nil {
-			return "", fmt.Errorf("雛形 %s を読めない: %w", body.template, err)
+			return "", message.Errorf("雛形 %s を読めない: %w", "Cannot read the template %s: %w", body.template, err)
 		}
 		values["pull_body"] = strings.TrimRight(sample, "\n")
 		values["body_style"], values["body_runes"] = body.style, body.runes
@@ -84,11 +82,11 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 	for _, name := range []string{commonTemplate, name} {
 		text, err := in.Templates.Text(name)
 		if err != nil {
-			return "", fmt.Errorf("雛形 %s を読めない: %w", name, err)
+			return "", message.Errorf("雛形 %s を読めない: %w", "Cannot read the template %s: %w", name, err)
 		}
 		filled, err := layoutFillSlots(text, values)
 		if err != nil {
-			return "", fmt.Errorf("雛形 %s: %w", name, err)
+			return "", message.Errorf("雛形 %s: %w", "Template %s: %w", name, err)
 		}
 		parts = append(parts, strings.TrimRight(filled, "\n"))
 	}
@@ -124,15 +122,15 @@ func templateOf(id domain.StepID) (string, bool) {
 func checkInputs(id domain.StepID, in Inputs) error {
 	switch {
 	case in.Templates == nil:
-		return errors.New("雛形の置き場（Templates）が無い")
+		return message.Errorf("雛形の置き場（Templates）が無い", "There is no source of templates (Templates)")
 	case in.Round < 1 || in.Attempt < 1:
-		return fmt.Errorf("周 %d・試行 %d は1以上にする", in.Round, in.Attempt)
+		return message.Errorf("周 %d・試行 %d は1以上にする", "Round %d and attempt %d must be 1 or more", in.Round, in.Attempt)
 	case in.ReplyPath == "":
-		return errors.New("返答の置き場（ReplyPath）が無い")
+		return message.Errorf("返答の置き場（ReplyPath）が無い", "There is no place for the reply (ReplyPath)")
 	case id == taskStep && strings.TrimSpace(in.Task) == "":
-		return errors.New("implement は今回の仕事（Task）が要る")
+		return message.Errorf("implement は今回の仕事（Task）が要る", "implement needs the work to do (Task)")
 	case id != taskStep && in.Task != "":
-		return fmt.Errorf("今回の仕事（Task）を差し替えてよいのは %s だけ", taskStep)
+		return message.Errorf("今回の仕事（Task）を差し替えてよいのは %s だけ", "Only %s may replace the work to do (Task)", taskStep)
 	}
 	return nil
 }

@@ -245,7 +245,7 @@ func judgePublish(f Facts, t progress.Theme) Verdict {
 	case f.backWhy != "":
 		return sendBack(f)
 	case f.refused != "":
-		return redo(message.New("%s%s", "%s%s", whyUnpublished, f.refused))
+		return redo(message.New("%s%s", "%s%s", whyUnpublished, f.refusal))
 	case t.TreeChanged():
 		return redo(whyUnchecked)
 	case f.tree == "" || !t.Checked() || f.tree != t.CheckedTree():
@@ -265,7 +265,7 @@ func judgeMerge(f Facts, m progress.Merge) Verdict {
 	case f.backWhy != "":
 		return sendBack(f)
 	case f.refused != "":
-		return redo(message.New("%s%s", "%s%s", whyUnpublished, f.refused))
+		return redo(message.New("%s%s", "%s%s", whyUnpublished, f.refusal))
 	case m.TreeChanged():
 		return redo(whyUnchecked)
 	case f.tree == "" || f.tree != m.CheckedTree():
