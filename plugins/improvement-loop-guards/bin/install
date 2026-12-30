@@ -4,6 +4,7 @@
 # ソースの探し方: 引数 → $LOOP_SOURCE_DIR → マーケットプレイスの写し（${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills）
 # 置き場: ${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guards}/<plugin.json の version>/loopctl
 # ソースの plugin.json の版が、このプラグインの版と違うときは、古い写しを組まないよう断る。
+# 文の言語は、LC_ALL・Mac の OS の言語・LC_MESSAGES・LANG の順に見て、日本語のほかは英語にする。
 set -eu
 root=${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 source_dir=${1:-${LOOP_SOURCE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/improvement-loop-skills}}
@@ -11,12 +12,30 @@ home=${LOOP_BIN_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/improvement-loop-guar
 manifest=.claude-plugin/plugin.json
 pick() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" | head -n 1; }
 
+system_language() {
+	/usr/bin/defaults read -g AppleLanguages 2>/dev/null |
+		sed -n -e 's/^[^a-z]*\(ja\)\([^a-z].*\)*$/\1/p' -e 's/^[^a-z]*\(en\)\([^a-z].*\)*$/\1/p' | head -n 1
+}
+language=${LC_ALL:-$(system_language)}
+language=${language:-${LC_MESSAGES:-${LANG:-}}}
+
+# 引数: <日本語の文> <英語の文>
+say() {
+	case $language in
+	ja*) printf 'install: %s\n' "$1" ;;
+	*) printf 'install: %s\n' "$2" ;;
+	esac
+}
+refuse() { say "$1" "$2" >&2; exit 1; }
+
 version=$(pick "$root/$manifest")
-[ -n "$version" ] || { echo "install: $root/$manifest から版を読めない" >&2; exit 1; }
-[ -f "$source_dir/cmd/loopctl/main.go" ] || { echo "install: $source_dir に loopctl のソースが無い。引数か LOOP_SOURCE_DIR でソースのフォルダを指す" >&2; exit 1; }
+[ -n "$version" ] || refuse "$root/$manifest から版を読めない" "Cannot read the version from $root/$manifest"
+[ -f "$source_dir/cmd/loopctl/main.go" ] || refuse "$source_dir に loopctl のソースが無い。引数か LOOP_SOURCE_DIR でソースのフォルダを指す" \
+	"There is no loopctl source in $source_dir. Give the source folder as an argument or in LOOP_SOURCE_DIR"
 source_version=$(pick "$source_dir/plugins/improvement-loop-guards/$manifest")
-[ "$source_version" = "$version" ] || { echo "install: ソースの版（${source_version:-不明}）がこのプラグインの版（${version}）と違う。ソースを更新してから入れる" >&2; exit 1; }
-command -v go >/dev/null 2>&1 || { echo "install: go が無い。Go の toolchain を入れてからやり直す" >&2; exit 1; }
+[ "$source_version" = "$version" ] || refuse "ソースの版（${source_version:-不明}）がこのプラグインの版（${version}）と違う。ソースを更新してから入れる" \
+	"The source version (${source_version:-unknown}) differs from this plugin's version (${version}). Update the source, then install"
+command -v go >/dev/null 2>&1 || refuse "go が無い。Go の toolchain を入れてからやり直す" "Cannot find go. Install the Go toolchain, then try again"
 
 dest="$home/$version"
 mkdir -p "$dest"
@@ -26,7 +45,7 @@ trap 'rm -f "$tmp"' EXIT
 # 組んだ物が hook を知っているかを、置く前に確かめる（使い方の文と終わり番号 2 が返る）
 status=0
 "$tmp" hook >/dev/null 2>&1 || status=$?
-[ "$status" -eq 2 ] || { echo "install: 組んだ loopctl が hook を受け付けない（終わり番号 ${status}）" >&2; exit 1; }
+[ "$status" -eq 2 ] || refuse "組んだ loopctl が hook を受け付けない（終わり番号 ${status}）" "The loopctl just built does not accept hook (exit code ${status})"
 mv -f "$tmp" "$dest/loopctl"
 trap - EXIT
-echo "install: $dest/loopctl を置いた"
+say "$dest/loopctl を置いた" "Installed $dest/loopctl"
