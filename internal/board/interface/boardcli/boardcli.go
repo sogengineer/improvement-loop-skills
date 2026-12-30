@@ -61,6 +61,12 @@ func Main(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 		"Parent of loop folders (repeatable; the */config.yaml inside are listed again on each read)").In(language), absolute(&finder.Dirs))
 	port := f.Int("port", defaultPort, message.New("待ち受ける番号（0 は空いている番号）", "Port to listen on (0 picks a free one)").In(language))
 	printOnce := f.Bool("print", false, message.New("画面のデータを1回出して終わる", "Print the screen data once and exit").In(language))
+	var tailnet []string
+	f.Func("tailscale-name", message.New("この .ts.net の名前の https の画面からも受ける（1つだけ。例: mac.example.ts.net）",
+		"Also accept the https screen at this .ts.net name (only one, e.g. mac.example.ts.net)").In(language), func(v string) error {
+		tailnet = append(tailnet, v)
+		return nil
+	})
 	screenOnly := f.Bool("screen", false, message.New("画面を組み立てて、フォルダの場所を1行出して終わる（ほかの指定はできない）",
 		"Build the screen, print its folder on one line, and exit (takes no other options)").In(language))
 	usage := func() int {
@@ -70,7 +76,15 @@ func Main(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 			"With neither, loops in the user settings file (~/.config/improvement-loop/board.json) are used"))
 		return exitUsage
 	}
-	if f.Parse(args) != nil || f.NArg() > 0 || (*screenOnly && f.NFlag() > 1) {
+	if f.Parse(args) != nil || f.NArg() > 0 {
+		return usage()
+	}
+	names, err := tailnetNames(tailnet, *printOnce || *screenOnly)
+	if err != nil {
+		term.Fail(err)
+		return exitUsage
+	}
+	if *screenOnly && f.NFlag() > 1 {
 		return usage()
 	}
 	if *screenOnly {
@@ -83,7 +97,7 @@ func Main(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	server := &boardhttp.Server{Loops: finder.List, GitHub: &source.GitHub{}, Now: clock.Now, Log: stderr, Language: language}
-	show := func() error { return serve(server, finder.Configs, *port, stdout, term) }
+	show := func() error { return serve(server, finder.Configs, *port, names, stdout, term) }
 	if *printOnce {
 		show = func() error { return printView(server, stdout) }
 	}
@@ -92,6 +106,25 @@ func Main(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	return exitOK
+}
+
+// WHY: 組み立てや待ち受けの前に断らないと、指定が効かないまま起きたように見える
+func tailnetNames(given []string, idle bool) ([]boardhttp.TailnetName, error) {
+	switch {
+	case len(given) == 0:
+		return nil, nil
+	case len(given) > 1:
+		return nil, message.Errorf("--tailscale-name は1つだけ指定する（例: --tailscale-name mac.example.ts.net）",
+			"Give --tailscale-name only once (e.g. --tailscale-name mac.example.ts.net)")
+	case idle:
+		return nil, message.Errorf("--tailscale-name は --print・--screen と一緒に指定できない（例: loopctl board --tailscale-name mac.example.ts.net）",
+			"--tailscale-name cannot be combined with --print or --screen (e.g. loopctl board --tailscale-name mac.example.ts.net)")
+	}
+	name, err := boardhttp.NewTailnetName(given[0])
+	if err != nil {
+		return nil, err
+	}
+	return []boardhttp.TailnetName{name}, nil
 }
 
 // WHY: アプリを入れる手順が出力をそのまま場所として読むので、知らせは標準エラーへ出す
@@ -115,7 +148,7 @@ func printView(server *boardhttp.Server, stdout io.Writer) error {
 	return err
 }
 
-func serve(server *boardhttp.Server, configs []string, port int, stdout io.Writer, term terminal.Terminal) error {
+func serve(server *boardhttp.Server, configs []string, port int, names []boardhttp.TailnetName, stdout io.Writer, term terminal.Terminal) error {
 	for i, config := range configs {
 		if _, err := settings.Read(config); err != nil {
 			return message.Errorf("%d つ目のループ: %w", "Loop %d: %w", i+1, err)
@@ -140,7 +173,11 @@ func serve(server *boardhttp.Server, configs []string, port int, stdout io.Write
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	say(stdout, "http://"+ln.Addr().String()+"/")
-	return server.Serve(ctx, ln)
+	for _, name := range names {
+		say(stdout, name.URL()+" "+message.New("この名前につながる端末からは、ループへの指示も書けます。",
+			"Devices that can reach this name can also send instructions to your loops.").In(server.Language))
+	}
+	return server.Serve(ctx, ln, names...)
 }
 
 // WHY: 元の既定は loopctl を組むスクリプトと同じ所にする。違うと、画面と loopctl の版がずれる
