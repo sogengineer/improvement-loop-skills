@@ -28,6 +28,7 @@ var pullBodySections = []string{"## そもそもこの PR は何か", "<summary>
 	"## レビューで見てほしいこと", "## 動作確認", pullBodyRemaining}
 
 type bodyRules struct {
+	language  message.Language
 	sections  []string
 	remaining string
 	runeMax   int
@@ -37,12 +38,13 @@ type bodyRules struct {
 	id        *regexp.Regexp
 }
 
-var japaneseBody = bodyRules{pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし", false, regexp.MustCompile(`[^0-9]`)}
+var japaneseBody = bodyRules{message.Japanese, pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし", false, regexp.MustCompile(`[^0-9]`)}
 
 const englishRemaining = "## Findings left open"
 
 // WHY: met と英字だけの id（export など）は英語の普通の語なので、照らすと正しい本文を断る
 var englishBody = bodyRules{
+	language: message.English,
 	sections: []string{"## What this PR is about", "<summary>Background and approach</summary>", "<summary>What changes and what stays the same</summary>",
 		"## What to look at in review", "## How it was checked", englishRemaining},
 	remaining: englishRemaining,
@@ -72,16 +74,22 @@ func EnglishPullBodyProblems(text string, left int, ids []string, hasDoc func(st
 	return englishBody.problems(text, left, ids, hasDoc)
 }
 
+func (r bodyRules) say(ja, en string, args ...any) string {
+	return message.New(ja, en, args...).In(r.language)
+}
+
 func (r bodyRules) problems(text string, left int, ids []string, hasDoc func(string) bool) []string {
 	lines := strings.Split(text, "\n")
 	problems := append(r.sectionProblems(lines, left), r.bannedProblems(text, ids)...)
 	for _, doc := range bodyDoc.FindAllString(bodyURL.ReplaceAllString(text, ""), -1) {
 		if !hasDoc(doc) {
-			problems = append(problems, fmt.Sprintf("本文が指す %s がブランチに無い。ある文書を指すか、指すのをやめる", doc))
+			problems = append(problems, r.say("本文が指す %s がブランチに無い。ある文書を指すか、指すのをやめる",
+				"The description points to %s, which is not on the branch. Point to a document that exists, or drop the reference", doc))
 		}
 	}
 	if shown, runes := r.shownOutside(lines); shown > bodyLineMax || runes > r.runeMax {
-		problems = append(problems, fmt.Sprintf("畳む欄の外が %d 行・%d 字ある。空行を除いて %d 行・%d 字までにする（長い説明は <details> に畳む）", shown, runes, bodyLineMax, r.runeMax))
+		problems = append(problems, r.say("畳む欄の外が %d 行・%d 字ある。空行を除いて %d 行・%d 字までにする（長い説明は <details> に畳む）",
+			"Outside the folds there are %d lines and %d characters. Keep it to %d lines, not counting blank ones, and %d characters (fold long explanations in <details>)", shown, runes, bodyLineMax, r.runeMax))
 	}
 	return problems
 }
@@ -174,7 +182,8 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 	for _, mark := range r.sections {
 		i := r.headingAt(lines, kinds, mark)
 		if i < 0 {
-			problems = append(problems, "節 "+mark+" が無い。見本の節を見本の順に書く（畳む節は <details><summary>…</summary> の形）")
+			problems = append(problems, r.say("節 %s が無い。見本の節を見本の順に書く（畳む節は <details><summary>…</summary> の形）",
+				"The section %s is missing. Write the sections of the sample in its order (a folded section has the form <details><summary>…</summary>)", mark))
 		}
 		at = append(at, i)
 	}
@@ -182,7 +191,8 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 		return problems
 	}
 	if !slices.IsSorted(at) || len(slices.Compact(slices.Clone(at))) < len(at) {
-		return []string{"節の順が違う。節ごとに行を分け、" + strings.Join(r.sections, " → ") + " の順にする"}
+		return []string{r.say("節の順が違う。節ごとに行を分け、%s の順にする",
+			"The sections are out of order. Give each its own line, in the order %s", strings.Join(r.sections, " → "))}
 	}
 	at = append(at, len(lines))
 	for n, mark := range r.sections {
@@ -190,8 +200,11 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 		bullets := 0
 		for j := at[n] + 1; j < at[n+1]; j++ {
 			line := lines[j]
-			t := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), "</details>"))
-			if t != "" && kinds[j] != bodyComment && !strings.HasPrefix(t, "<details") {
+			t := strings.TrimSpace(line)
+			if r.markdown {
+				t = strings.TrimSpace(strings.TrimSuffix(t, "</details>"))
+			}
+			if t != "" && kinds[j] != bodyComment && !strings.HasPrefix(t, "<details") && t != "</details>" {
 				said = append(said, t)
 			}
 			if kinds[j] == bodySeen && bodyBullet.MatchString(line) {
@@ -199,10 +212,12 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 			}
 		}
 		if r.saysNothing(said) {
-			problems = append(problems, "節 "+mark+" が空か「"+r.nothing+"」だけ。書くことが無ければ、無いことと理由を文で書く")
+			problems = append(problems, r.say("節 %s が空か「%s」だけ。書くことが無ければ、無いことと理由を文で書く",
+				"The section %s is empty or says only \"%s\". If there is nothing to write, say so and why in a sentence", mark, r.nothing))
 		}
 		if mark == r.remaining && bullets < left {
-			problems = append(problems, fmt.Sprintf("節 %s の箇条が %d 件で、依頼文の残した指摘は %d 件。1件につき行頭が - の箇条を1つ書く（多ければ <details> に畳む）", mark, bullets, left))
+			problems = append(problems, r.say("節 %s の箇条が %d 件で、依頼文の残した指摘は %d 件。1件につき行頭が - の箇条を1つ書く（多ければ <details> に畳む）",
+				"The section %s has too few bullets (%d). Findings left open in the prompt: %d. Write one bullet starting with - for each (fold them in <details> if there are many)", mark, bullets, left))
 		}
 	}
 	return problems
@@ -247,7 +262,8 @@ func (r bodyRules) bannedProblems(text string, ids []string) []string {
 	found = slices.Compact(found)
 	problems := make([]string, 0, len(found))
 	for _, f := range found {
-		problems = append(problems, fmt.Sprintf("本文に %q がある。手元の場所・ハッシュ・判定の語・要求の id は書かず、読み手に分かる言葉に置き換える", f))
+		problems = append(problems, r.say("本文に %q がある。手元の場所・ハッシュ・判定の語・要求の id は書かず、読み手に分かる言葉に置き換える",
+			"The description contains %q. Do not write local paths, hashes, verdict words or request ids. Use words the reader understands", f))
 	}
 	return problems
 }
@@ -321,7 +337,8 @@ func (w *work) pullBodyProblems(a *result.Accept) []string {
 	}
 	text, err := w.d.Document(a.PullBody)
 	if err != nil {
-		return []string{fmt.Sprintf("accept.pull_body の場所 %s に本文が無い（この場所に Markdown を書いてから返す）", a.PullBody)}
+		return []string{message.New("accept.pull_body の場所 %s に本文が無い（この場所に Markdown を書いてから返す）",
+			"There is no description at %s, the path in accept.pull_body (write the Markdown there before you reply)", a.PullBody).In(w.d.Language)}
 	}
 	var ids []string
 	for _, e := range w.entries {

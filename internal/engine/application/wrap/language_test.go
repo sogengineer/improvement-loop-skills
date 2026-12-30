@@ -71,6 +71,24 @@ func TestTheEnglishBaselineQuestionSaysWhichCheckFailedAndHowWithoutItsOutput(t 
 	}
 }
 
+func TestTheEnglishBaselineQuestionDoesNotSayMainIsBrokenWhenTheChecksCouldNotBeRun(t *testing.T) {
+	failed := baselineQuestion(message.English, "base", message.Errorf("%w", "%w", CheckExitError(1)))
+	unrun := baselineQuestion(message.English, "base", errors.New("x"))
+	for _, said := range []string{"are failing", "and failed", "main is fixed", "a failing main"} {
+		if strings.Contains(questionText(unrun), said) || !strings.Contains(questionText(failed), said) {
+			t.Errorf("%q は、落ちたときだけの字:\n落ちた %s\n起こせない %s", said, questionText(failed), questionText(unrun))
+		}
+	}
+	for _, said := range []string{"could not be run", "not known whether main passes", "The checks can run now, run again"} {
+		if !strings.Contains(questionText(unrun), said) {
+			t.Errorf("起こせないときの問いに %q が無い: %s", said, questionText(unrun))
+		}
+	}
+	if unrun.Recommended != failed.Recommended || unrun.Choices[0].ID != failed.Choices[0].ID || unrun.Choices[1].ID != failed.Choices[1].ID {
+		t.Errorf("選択肢の id か推す選択肢が違う: %+v", unrun)
+	}
+}
+
 func TestTheReasonOfABranchThatDivergedIsInTheLanguageOfTheLoop(t *testing.T) {
 	o := orderFor(domain.StepPublish)
 	ja := "PR のブランチが、ループの手元と別々に進んだ（人が履歴を書き換えたか、公開前の直しがある間にコミットが足された）。手元のブランチ " +
