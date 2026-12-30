@@ -1,5 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
 import type { ReactNode } from "react";
+import type { SendRequest } from "@/domain/sending";
 import type { AttentionView } from "@/domain/views/attention.view";
 import type { SendStatus } from "@/domain/views/drawer.view";
 import { useCopy } from "@/interface/app/CopyContext";
@@ -38,7 +39,7 @@ export function AttentionBar({
   readonly view: AttentionView;
   readonly named: boolean;
   readonly status: SendStatus | null;
-  readonly onResume: (loop: string) => void;
+  readonly onResume: (loop: string, request: SendRequest) => void;
 }): ReactNode {
   const { attentionText, loopTitleText, UI } = useCopy();
   const { count, first, resume } = view;
@@ -57,7 +58,7 @@ export function AttentionBar({
             status,
             loop: named ? loopTitleText(resume.title) : null,
             onResume: () => {
-              onResume(resume.loop);
+              onResume(resume.loop, resume.request);
             },
           }}
         />

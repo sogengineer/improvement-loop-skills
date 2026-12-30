@@ -82,10 +82,9 @@ export type EscalationAsk = AskBase & {
   readonly number: number | null;
 };
 
-export type Panel =
-  | QuestionAsk
-  | EscalationAsk
-  | { readonly kind: "sent"; readonly outcome: "waiting" | "closed" | "resumed" | "gone" };
+export type Ask = QuestionAsk | EscalationAsk;
+
+export type Panel = Ask | { readonly kind: "sent"; readonly outcome: "waiting" | "closed" | "resumed" | "gone" };
 
 /** 新設: 要求の道と受け渡し。読めるまでは読み込みの様子だけを持つ（流用しない） */
 export type ThemeBody =
@@ -254,8 +253,24 @@ const answerOf = ({ lane, at }: Turn): SendRequest => ({
   choice: "",
   text: "",
 });
-const retryOf = ({ lane, at }: Turn): SendRequest => ({ kind: "instruct", instruction: "retry", lane, at });
-const abandonOf = ({ lane, at }: Turn): SendRequest => ({ kind: "instruct", instruction: "abandon", lane, at });
+type Asked = Pick<AskBase, "lane" | "at">;
+
+const retryOf = ({ lane, at }: Asked): SendRequest => ({ kind: "instruct", instruction: "retry", lane, at });
+export const abandonOf = ({ lane, at }: Asked): SendRequest => ({ kind: "instruct", instruction: "abandon", lane, at });
+
+/** 案が読めない問いと、案に無い値を選んだ問いは送らない */
+export function requestOf(ask: Ask): SendRequest | null {
+  if (ask.kind === "escalation") {
+    return retryOf(ask);
+  }
+  const { lane, at, question, choice, text } = ask;
+  return question.choices.some((c) => c.id === choice)
+    ? { kind: "answer", lane, at, question: question.id, choice, text }
+    : null;
+}
+
+/** 番が替わった後も確認の窓を開いたままにすると、見ていない番をやめさせる */
+export const isQuitting = ({ turnKey: key }: Ask, confirming: string | null): boolean => confirming === key;
 
 /** どれか1つを送っている間は、同じ番の全部のボタンを止める */
 function askBase(

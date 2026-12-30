@@ -6,7 +6,7 @@ import { isImeKeyEvent } from "@astryxdesign/core/utils";
 import type { ReactNode } from "react";
 import type { TalkAsk } from "@/domain/talk";
 import type { SteerView } from "@/domain/views/steer.view";
-import type { TalkView } from "@/domain/views/talk.view";
+import { holdsEnter, type TalkView } from "@/domain/views/talk.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import type { Copy } from "@/interface/copy/ui-copy";
 import { FAILED_ICON, SEND_ICON } from "@/interface/copy/ui-icons";
@@ -65,7 +65,6 @@ function Act({ view, talk, moves }: BoxProps): ReactNode {
   );
 }
 
-/** 部品は Enter で、送れたかを見ずに自分の字を消す。送れない間は Enter を渡さない */
 function Input({ view, talk, moves }: BoxProps): ReactNode {
   const { TALK } = useCopy();
   return (
@@ -81,7 +80,8 @@ function Input({ view, talk, moves }: BoxProps): ReactNode {
         moves.onTalkTyped(view.key, input);
       }}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.shiftKey && !isImeKeyEvent(event.nativeEvent) && talk.ask === null) {
+        const { key, shiftKey, nativeEvent } = event;
+        if (holdsEnter(talk, { key, shiftKey, composing: isImeKeyEvent(nativeEvent) })) {
           event.preventDefault();
         }
       }}

@@ -49,7 +49,11 @@ describe("あなたの対応待ちの行", () => {
   });
 
   it("再開待ちだけなら、開く番は無い", () => {
-    expect(view(stopped("s"))).toMatchObject({ count: 1, first: null, resume: { loop: "s" } });
+    expect(view(stopped("s"))).toMatchObject({
+      count: 1,
+      first: null,
+      resume: { loop: "s", request: { kind: "restart" } },
+    });
   });
 
   it("両方あれば合計し、再開待ちが2つなら並びの先頭から出す", () => {

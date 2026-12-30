@@ -1,5 +1,5 @@
 import type { ApproveMode, Board } from "@/contract/loop-board.types";
-import { type ChangeFailure, type Changes, modeKey } from "@/domain/changes";
+import { type Change, type ChangeFailure, type Changes, modeKey } from "@/domain/changes";
 import { newestFirst, projectHeads } from "@/domain/scope";
 
 /** 新設: 設定の窓のリポジトリ1つ（流用しない） */
@@ -16,6 +16,12 @@ export type ApproveProject = {
   readonly name: string;
   readonly repos: readonly ApproveRepo[];
 };
+
+export const modeChange = ({ id }: ApproveRepo, value: string): Change => ({
+  kind: "mode",
+  repo: id,
+  approve: value === "required" ? "required" : "optional",
+});
 
 function repoOf(id: string, mode: ApproveMode, changes: Changes): ApproveRepo {
   const changing = changes[modeKey(id)];

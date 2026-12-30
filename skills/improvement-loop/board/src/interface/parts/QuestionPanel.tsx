@@ -1,11 +1,10 @@
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import type { ReactNode, Ref } from "react";
+import { ANSWER_LIMIT } from "@/domain/sending";
 import type { QuestionAsk } from "@/domain/views/drawer.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { Prose } from "@/interface/parts/Prose";
-
-const TEXT_LIMIT = 2000;
 
 type Edit = (choice: string, text: string) => void;
 
@@ -98,7 +97,7 @@ export function QuestionPanel({
             <TextArea
               label={UI.comment}
               value={ask.text}
-              htmlMaxLength={TEXT_LIMIT}
+              htmlMaxLength={ANSWER_LIMIT}
               isDisabled={locked}
               onChange={(text) => {
                 onEdit(ask.choice, text);

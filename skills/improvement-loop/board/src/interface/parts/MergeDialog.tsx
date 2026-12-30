@@ -1,7 +1,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import type { ReactNode } from "react";
 import { type Changes, MERGE_KEY } from "@/domain/changes";
-import type { MergeAskRow } from "@/domain/views/merge.view";
+import { type MergeAskRow, mergeOf } from "@/domain/views/merge.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
 import { BoardDialog } from "@/interface/parts/BoardDialog";
@@ -50,7 +50,7 @@ function Ask({ rows, changing, onAsk, onChange }: AskProps): ReactNode {
           label={mergeAskAct(rows.length)}
           isLoading={sending}
           onClick={() => {
-            onChange({ kind: "merge", targets: rows.map((row) => row.target) });
+            onChange(mergeOf(rows));
           }}
         />
         <Button

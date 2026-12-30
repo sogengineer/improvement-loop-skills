@@ -2,8 +2,25 @@ import { describe, expect, it } from "vitest";
 import type { Board, LoopBoard, Theme, ThemeDetail } from "@/contract/loop-board.types";
 import type { OpenDetail } from "@/domain/open-detail";
 import type { Route, Scope } from "@/domain/route";
-import { drafted, itemKey, NOTHING_SENT, replied, type SendingState, type SendRequest, sent } from "@/domain/sending";
-import { drawerView, statusOf, type ThemeBody } from "@/domain/views/drawer.view";
+import {
+  drafted,
+  draftKey,
+  itemKey,
+  NOTHING_SENT,
+  replied,
+  type SendingState,
+  type SendRequest,
+  sent,
+} from "@/domain/sending";
+import {
+  type Ask,
+  abandonOf,
+  drawerView,
+  isQuitting,
+  requestOf,
+  statusOf,
+  type ThemeBody,
+} from "@/domain/views/drawer.view";
 import { boardWith, detailOf, JST_OFFSET, loopOf, loopWith, NOW, themeOf, unreadableOf } from "../support/boards";
 
 const board = loopOf("scene2");
@@ -260,5 +277,59 @@ describe("どのループの引き出しか", () => {
     const written = drafted(NOTHING_SENT, mine.draftKey, { choice: "keep", text: "字" });
     expect(open(routeTo(asking.lane), written)?.panel).toMatchObject({ choice: "keep", text: "字" });
     expect(open(routeTo(asking.lane, "other"), written)?.panel).toMatchObject({ text: "" });
+  });
+});
+
+describe("引き出しから送る中身", () => {
+  const twin = loopWith(board, { key: "twin" });
+  const turnLane = asking.turns[0]?.lane ?? "";
+  const answered = { kind: "answer", lane: turnLane, at, question: "q1", choice: "keep", text: "" };
+  const askOn = (on: LoopBoard, lane: string, sending: SendingState = NOTHING_SENT): Ask => {
+    const panel = drawerView(
+      boardWith(loopWith(board, { key: "first" }), on),
+      routeTo(lane, on.key),
+      null,
+      sending,
+      JST_OFFSET,
+    )?.panel;
+    if (panel === undefined || panel === null || panel.kind === "sent") {
+      throw new Error("対応待ちが無い");
+    }
+    return panel;
+  };
+  const recommending = (recommended: string): LoopBoard =>
+    changed({
+      turns: asking.turns.map((turn) =>
+        turn.kind === "question" ? { ...turn, question: { ...turn.question, recommended } } : turn,
+      ),
+    });
+
+  it("問いは、開いたループの番へ、選んだ案と書いた字を送る", () => {
+    const written = drafted(NOTHING_SENT, draftKey("twin", turnLane, "q1", at), { choice: "keep", text: "字" });
+    const ask = askOn(twin, asking.lane, written);
+    expect(ask.item).toEqual({ loop: "twin", lane: asking.lane });
+    expect(requestOf(ask)).toEqual({ ...answered, text: "字" });
+  });
+
+  it("案に無い値を選んだままの問いは送らない", () => {
+    expect(requestOf(askOn(recommending("none"), asking.lane))).toBeNull();
+    expect(requestOf(askOn(recommending("keep"), asking.lane))).toEqual(answered);
+  });
+
+  it("エスカレーションは、その番のもう一度を送る", () => {
+    const { lane, turns } = themeOf(board, "escalated");
+    const want = { kind: "instruct", instruction: "retry", lane: turns[0]?.lane, at: turns[0]?.at };
+    expect(requestOf(askOn(board, lane))).toEqual(want);
+  });
+
+  it("やめるは見ている番だけに送り、番が替われば確認の窓を閉じる", () => {
+    const ask = askOn(board, asking.lane);
+    const later = askOn(changed({ turns: asking.turns.map((turn) => ({ ...turn, at: turn.at + 1 })) }), asking.lane);
+    expect(abandonOf(ask)).toEqual({ ...abandon, lane: turnLane });
+    expect([isQuitting(ask, ask.turnKey), isQuitting(later, ask.turnKey), isQuitting(ask, null)]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FreeText } from "@/contract/free-text";
 import {
   actsForgotten,
   type Change,
@@ -10,7 +11,8 @@ import {
   modesForgotten,
   seenOf,
 } from "@/domain/changes";
-import { approveProjects } from "@/domain/views/approve-modes.view";
+import { approveProjects, modeChange } from "@/domain/views/approve-modes.view";
+import { type MergeAskRow, mergeOf } from "@/domain/views/merge.view";
 import { boardWith, loopOf, loopWith, pullWith, unreadableOf } from "../support/boards";
 
 const item = { loop: "k", lane: "a" };
@@ -61,6 +63,27 @@ describe("書く操作の様子", () => {
   });
 });
 
+describe("まとめてマージで送る中身", () => {
+  it("確かめた行の要求を、見た先頭のまま全部送る", () => {
+    const targets = ["a", "b"].map((lane) => ({
+      item: { loop: "k", lane },
+      pulls: [{ repo: "o/r", number: 1, base: "main", head: `見た ${lane}` }],
+    }));
+    const rows = targets.map(
+      (target): MergeAskRow => ({
+        key: target.item.lane,
+        target,
+        title: new FreeText("題"),
+        prs: [],
+        unapproved: false,
+        unchecked: false,
+        intoMain: true,
+      }),
+    );
+    expect(mergeOf(rows)).toEqual({ kind: "merge", targets });
+  });
+});
+
 describe("Approve の要否の窓の中身", () => {
   const base = loopOf("scene1");
   const loop = (key: string, startedAt: number, project: string, repo: string, approve: "required" | "optional") =>
@@ -94,6 +117,13 @@ describe("Approve の要否の窓の中身", () => {
       ["q", "qの名", [["o/q", "required"]]],
       ["u", "u の名", [["o/u", "optional"]]],
     ]);
+  });
+
+  it("選んだ値を、その行のリポジトリへ送る", () => {
+    const [row] = approveProjects(boardWith(loop("1", 1, "p", "o/r", "required")), {})[0]?.repos ?? [];
+    const sentFor = (value: string) => row && modeChange(row, value);
+    expect(sentFor("optional")).toEqual({ kind: "mode", repo: "o/r", approve: "optional" });
+    expect(sentFor("required")).toEqual({ kind: "mode", repo: "o/r", approve: "required" });
   });
 
   it("送っている行と、送れなかった行の理由を持つ", () => {

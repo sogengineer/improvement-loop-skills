@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseSync } from "vite";
 import { z } from "zod";
 import {
   ALLOWED_DEPENDENCIES,
@@ -43,16 +45,10 @@ const REQUIRED_PROPERTY_TESTS = [
   "test/domain/poll-delay.property.test.ts",
   "test/domain/kanban.property.test.ts",
 ];
-const UI_TESTS: ReadonlyMap<string, number> = new Map([["test/interface/sends.test.tsx", 5]]);
-const DRAWS = new RegExp(
-  `["'\`](?:${[
-    "@testing-library/(?!user-event\\b)",
-    "(?:happy-dom|jsdom|react-dom|react-test-renderer)\\b",
-    "(?:@vitest/browser|vitest/browser|vitest-browser)",
-    "(?:@|(?:\\.\\.?/)+src)/(?:interface/(?!(?:copy|theme)/)|composition/|main\\b)",
-  ].join("|")})`,
-);
-const IT = /(?<![\w.])(?:it|test)(?:\.\w+)*\s*\(/g;
+const UI_TESTS: ReadonlyMap<string, string> = new Map([["test/interface/sends.test.tsx", "b163a58598a84202"]]);
+const DRAWS =
+  /^(?:react-dom|react-test-renderer|@testing-library\/react|@?vitest[/-]browser[\w-]*)(?:\/|$)|(?:^@|\/src)\/(?:interface\/(?!copy\/)|composition\/|main(?:\.|$))/;
+const GLOB = /^\.glob\b[^(]*\(([^)]*)\)/;
 const UI_TEST_WHY =
   "見た目はスクリーンショットで確かめるので、画面を組み立てるテストは足さない（TS8）。確かめたい判断は domain か application の純粋な関数に出し、ロジックのテストを書く";
 const MIN_RELEASE_AGE_MINUTES = 10080;
@@ -166,17 +162,32 @@ export function requiredTestProblems(exists: (path: string) => boolean, read: (p
   );
 }
 
-/** 名前だけを見ると *.test.ts に替えて足せるため、描く道具と画面の部品の読み込みも見る（TS8） */
+/** 読み込む先。字で書いていない import は先が分からないので null、glob は見本の JSON だけを許すので、ほかの形は null */
+function importsOf(path: string, text: string): readonly (string | null)[] {
+  const { staticImports, staticExports, dynamicImports, importMetas } = parseSync(path, text).module;
+  const literal = (start: number, end: number): string | null =>
+    /^(["'`])([^$]*)\1$/.exec(text.slice(start, end))?.[2] ?? null;
+  const globs = importMetas.flatMap(({ end }) => GLOB.exec(text.slice(end))?.[1] ?? []);
+  return [
+    ...staticImports.map((one) => one.moduleRequest.value),
+    ...staticExports.flatMap(({ entries }) => entries.flatMap((entry) => entry.moduleRequest?.value ?? [])),
+    ...dynamicImports.map(({ moduleRequest: { start, end } }) => literal(start, end)),
+    ...globs
+      .flatMap((args) => [...args.matchAll(/["'`]([^"'`]*\/[^"'`]*)["'`]/g)])
+      .flatMap(([, glob = ""]) => (glob.endsWith(".json") ? [] : [null])),
+  ];
+}
+
+/** 名前だけを見ると *.test.ts に替えて足せるため、読み込む先を見る。許したファイルは中身ごと固める（TS8） */
 export function uiTestProblems(files: readonly { path: string; text: string }[]): string[] {
   return files.flatMap(({ path, text }) => {
-    const limit = UI_TESTS.get(path);
-    if (limit !== undefined) {
-      const count = [...text.matchAll(IT)].length;
-      return count === limit
-        ? []
-        : [`${path}: it が ${String(count)} 件（表 UI_TESTS では ${String(limit)} 件）。${UI_TEST_WHY}`];
+    const fixed = UI_TESTS.get(path);
+    if (fixed !== undefined) {
+      const hash = createHash("sha256").update(text).digest("hex").slice(0, 16);
+      return hash === fixed ? [] : [`${path}: 中身が表 UI_TESTS（${fixed}）と違う（今は ${hash}）。${UI_TEST_WHY}`];
     }
-    return extname(path) !== ".ts" || DRAWS.test(text) ? [`${path}: ${UI_TEST_WHY}`] : [];
+    const draws = /\.[cm]?[jt]sx?$/.test(path) && importsOf(path, text).some((to) => to === null || DRAWS.test(to));
+    return draws ? [`${path}: ${UI_TEST_WHY}`] : [];
   });
 }
 
@@ -196,9 +207,7 @@ function git(args: string[]): string {
 
 function sourceChecks(): string[] {
   const src = walk("src");
-  const tests = walk("test")
-    .filter((path) => extname(path) !== ".json")
-    .map((path) => ({ path, text: readFileSync(path, "utf8") }));
+  const tests = walk("test").map((path) => ({ path, text: readFileSync(path, "utf8") }));
   const repoRoot = git(["rev-parse", "--show-toplevel"]).trim();
   const docs = git(["-C", repoRoot, "ls-files", "-z", "--", "*AGENTS.md", "*CLAUDE.md"])
     .split("\0")

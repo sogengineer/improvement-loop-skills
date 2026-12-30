@@ -1,2 +1,3 @@
 import { it } from "vitest";
-it("x", () => undefined);
+import { ThemeCard } from "@/interface/parts/ThemeCard";
+it("x", () => <ThemeCard />);

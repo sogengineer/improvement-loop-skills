@@ -212,6 +212,20 @@ describe("解消の窓の見せる形", () => {
     });
   }
 
+  it("任せて送るのは、止まったループの再開だけで、ほかの様子では何も送らない", () => {
+    expect(viewOf({ runner: { canResume: true } }).restart).toEqual(restart);
+    const quiet: readonly Given[] = [
+      {},
+      { runner: { state: "limited" } },
+      { runner: { state: "stopping" } },
+      { runner: { state: "finished" } },
+      { pulls: [conflicted(1, { blocked: "busy" })] },
+      { board: boardHolding({ canResume: true }, { ...theme, ...answered }) },
+      { runner: { canResume: true }, pulls: [conflicted(1, { conflict: "none", blocked: "" })] },
+    ];
+    expect(quiet.map((given) => viewOf(given).restart)).toEqual(quiet.map(() => null));
+  });
+
   it("送っている間は、再開を送った窓のループの再開だけを見て、ほかの様子では見ない", () => {
     const asked = solvingWith("reading", "resumed");
     expect(viewOf({ solving: asked, look: { sending: sending() } }).sending).toBe(true);

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boardSession } from "@/application/use-cases/board-session.use-case";
-import type { Board, ChangeResult, LoopBoard, Pulls, SendResult } from "@/contract/loop-board.types";
+import type { Board, LoopBoard, Pulls } from "@/contract/loop-board.types";
 import { formatRoute, type Item, type Route, type Scope, viewOf } from "@/domain/route";
 import { TALK_LIMIT } from "@/domain/talk";
 import { BoardRoot } from "@/interface/app/BoardRoot";
@@ -72,28 +72,25 @@ const steerItem: Item = {
   lane: steered?.themes.find(({ steers }) => steers === 1)?.lane ?? "",
 };
 
-const pullsAt = (head: string, draft: boolean): Pulls => ({
+const pullsAt = (head: string): Pulls => ({
   schema: 2,
   unknown: [],
   canMerge: true,
   merging: null,
-  pulls: [appPullWith({ ...seen, ...merging, head, draft })],
+  pulls: [appPullWith({ ...seen, ...merging, head })],
 });
 
-/** 新設: 開く画面と、送る口の返り（流用しない） */
+/** 新設: 開く画面（流用しない） */
 type Given = {
   readonly item?: Item | null;
   readonly scope?: Scope;
   readonly view?: Route["view"];
-  readonly draft?: boolean;
-  readonly answer?: Promise<SendResult>;
-  readonly change?: Promise<ChangeResult>;
 };
 
 /** 本物の手順と reducer で画面を動かし、送った物を口ごとに残す。push は、別の先頭のコミットを届ける */
-function open(board: Board, { item = null, scope = { kind: "all" }, view, draft = false, ...reply }: Given = {}) {
-  const answers = fakeAnswerSink(reply.answer ?? "recorded", true);
-  const changes = fakeChangeSink(reply.change ?? "recorded");
+function open(board: Board, { item = null, scope = { kind: "all" }, view }: Given = {}) {
+  const answers = fakeAnswerSink("recorded", true);
+  const changes = fakeChangeSink("recorded");
   const steers = fakeSteerSink();
   const talks = fakeTalkSink();
   const waits: (() => void)[] = [];
@@ -102,11 +99,11 @@ function open(board: Board, { item = null, scope = { kind: "all" }, view, draft 
   const session = boardSession({
     source: {
       ...source,
-      fetchPulls: () => Promise.resolve({ kind: "ok", pulls: pullsAt(head, draft) }),
+      fetchPulls: () => Promise.resolve({ kind: "ok", pulls: pullsAt(head) }),
       fetchThemePulls: () =>
         Promise.resolve({
           kind: "ok",
-          pulls: themePullsWith({ ...pullsAt(head, draft).pulls[0], body: "", runs: [] }),
+          pulls: themePullsWith({ ...pullsAt(head).pulls[0], body: "", runs: [] }),
         }),
     },
     clock: { ...fakeClock(NOW), wait: () => new Promise<void>((resolve) => waits.push(resolve)) },
@@ -166,13 +163,13 @@ const CONFIRMED = [
     want: { loop: base.key, request: { kind: "instruct", instruction: "halt", lane: "" } },
   },
   {
-    name: "テーマをやめる",
-    start: () => open(boardWith(base), { item: { loop: base.key, lane: asking.lane } }),
+    name: "テーマをやめる（同じレーンの名を持つ別のループではなく、開いたループへ）",
+    start: () => open(boardWith(base, loopWith(base, { key: "twin" })), { item: { loop: "twin", lane: asking.lane } }),
     ask: "このテーマをやめる",
     back: "やめずに戻る",
     act: "このテーマをやめる",
     want: {
-      loop: base.key,
+      loop: "twin",
       request: { kind: "instruct", instruction: "abandon", lane: asking.turns[0]?.lane, at: asking.turns[0]?.at },
     },
   },
@@ -208,41 +205,6 @@ describe("画面から送る操作の守り", () => {
     expect(run.sent()).toEqual([]);
     await userEvent.click(confirm);
     expect(run.sent()).toEqual([want]);
-  });
-
-  it("問いの答えは、送るまで送らず、選んだ案と書いた字を、開いたループの番へ1回だけ送る", async () => {
-    const twin = loopWith(base, { key: "twin" });
-    const run = open(boardWith(base, twin), {
-      item: { loop: "twin", lane: asking.lane },
-      answer: new Promise<SendResult>(() => undefined),
-    });
-    await userEvent.click(await field(".lb-drawer input[type='radio']:not(:checked)"));
-    await userEvent.type(await field(".lb-drawer textarea"), "x");
-    expect(run.sent()).toEqual([]);
-    const send = await button("選んだ答えを送る");
-    await userEvent.click(send);
-    send.click();
-    const { lane, at } = asking.turns[0] ?? {};
-    expect(run.sent()).toEqual([
-      { loop: "twin", request: { kind: "answer", lane, at, question: "q1", choice: "keep", text: "x" } },
-    ]);
-  });
-
-  it.each([
-    ["Approve する", "approve", false],
-    ["draft を外す", "ready", true],
-  ] as const)("%s は、画面で見た PR の先頭のコミットへ1回だけ送る", async (label, act, draft) => {
-    const run = open(mergeable, {
-      item: merging,
-      view: "done",
-      draft,
-      change: new Promise<ChangeResult>(() => undefined),
-    });
-    const send = await button(label);
-    expect(run.sent()).toEqual([]);
-    await userEvent.click(send);
-    send.click();
-    expect(run.sent()).toEqual([{ kind: "act", item: merging, act, pulls: [seen] }]);
   });
 
   it("会話の欄は、変換の途中の Enter で送らず、送れない長さの字を Enter で消さない", async () => {

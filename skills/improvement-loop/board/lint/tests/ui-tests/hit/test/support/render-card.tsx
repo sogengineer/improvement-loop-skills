@@ -1,1 +1,1 @@
-export const card = null;
+export { BoardRoot } from "@/interface/app/BoardRoot";

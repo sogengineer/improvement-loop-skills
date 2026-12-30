@@ -27,6 +27,12 @@ export type TalkSeat = {
   readonly freeText: (text: string) => FreeText;
 };
 
+/** 部品は Enter で、送れたかを見ずに自分の字を消す。送れない間は Enter を渡さない */
+export const holdsEnter = (
+  { ask }: Pick<TalkView, "ask">,
+  { key, shiftKey, composing }: { readonly key: string; readonly shiftKey: boolean; readonly composing: boolean },
+): boolean => key === "Enter" && !shiftKey && !composing && ask === null;
+
 const openingOf = (item: Item | null): TalkView["opening"] => {
   if (item === null) {
     return "none";

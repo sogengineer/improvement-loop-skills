@@ -23,6 +23,7 @@ import {
   talkTyped,
 } from "@/domain/talk";
 import { steerView } from "@/domain/views/steer.view";
+import { holdsEnter, talkView } from "@/domain/views/talk.view";
 import { boardWith, detailOf, JST_OFFSET, loopOf, loopWith } from "../support/boards";
 
 const theme: Item = { loop: "k", lane: "r1/a" };
@@ -106,6 +107,31 @@ describe("送る", () => {
     expect(
       askOf(talked(theme, { input: "a", lines: full.talk.talks[key]?.lines.slice(2) ?? [] }), theme),
     ).not.toBeNull();
+  });
+
+  it("送れない間の Enter は欄に渡さず、送れる間・改行・変換の途中は渡す", () => {
+    const enter = { key: "Enter", shiftKey: false, composing: false };
+    const holds = (over: Partial<Talk>, event = enter): boolean =>
+      holdsEnter(
+        talkView({
+          desk: talked(theme, { input: "書いた字", ...over }),
+          key,
+          item: theme,
+          sending: false,
+          freeText: (text) => new FreeText(text),
+        }),
+        event,
+      );
+    const full = { lines: Array.from({ length: LINE_LIMIT }, () => ({ from: "ai", text: "a" }) as const) };
+    expect([holds(full), holds({ input: "a".repeat(TALK_LIMIT + 1) }), holds({ input: " " })]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(holds({})).toBe(false);
+    for (const over of [{ key: "a" }, { shiftKey: true }, { composing: true }]) {
+      expect(holds(full, { ...enter, ...over })).toBe(false);
+    }
   });
 });
 
