@@ -1,8 +1,9 @@
 package reply
 
 import (
-	"fmt"
 	"slices"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 //declscope:shared
@@ -19,16 +20,18 @@ func shapeAccept() shape {
 	}
 }
 
-func shapeAcceptRules(body map[string]any, _ bool) []string {
-	var problems []string
+func shapeAcceptRules(body map[string]any, _ bool) []message.Text {
+	var problems []message.Text
 	rows := rowsOf(body, "criteria")
 	unmet := slices.ContainsFunc(rows, func(row map[string]any) bool { return row["verdict"] != "met" })
 	if len(rows) > 0 && !unmet && !filled(body["pull_body"]) {
-		problems = append(problems, "accept.pull_body が要る（全部の条件が met なら、PR の本文を「PR の本文を書く場所」に書き、その場所を返す）")
+		problems = append(problems, message.New("accept.pull_body が要る（全部の条件が met なら、PR の本文を「PR の本文を書く場所」に書き、その場所を返す）",
+			"accept.pull_body is required (when every criterion is met, write the PR description at the path given in the prompt and return that path)"))
 	}
 	for i, row := range rows {
 		if row["verdict"] == "met" && !filled(row["evidence"]) {
-			problems = append(problems, fmt.Sprintf("accept.criteria[%d].evidence が要る（met は証拠の場所を書く）", i))
+			problems = append(problems, message.New("accept.criteria[%d].evidence が要る（met は証拠の場所を書く）",
+				"accept.criteria[%d].evidence is required (for met, write the path of the evidence)", i))
 		}
 	}
 	return problems

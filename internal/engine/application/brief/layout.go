@@ -1,9 +1,10 @@
 package brief
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 var (
@@ -20,11 +21,11 @@ func layoutFillSlots(template string, values map[string]string) (string, error) 
 		parts := layoutSectionPattern.FindStringSubmatch(block)
 		name, body := parts[2], parts[3]
 		if parts[4] != name {
-			failure = fmt.Errorf("節 %s が %s で閉じている", name, parts[4])
+			failure = message.Errorf("節 %s が %s で閉じている", "Section %s is closed with %s", name, parts[4])
 			return ""
 		}
 		if _, known := values[name]; !known {
-			failure = fmt.Errorf("知らない差し込み口 %s", name)
+			failure = message.Errorf("知らない差し込み口 %s", "Unknown placeholder %s", name)
 			return ""
 		}
 		if (strings.TrimSpace(values[name]) == "") != (parts[1] == "^") {
@@ -39,7 +40,7 @@ func layoutFillSlots(template string, values map[string]string) (string, error) 
 		name := layoutSlotPattern.FindStringSubmatch(slot)[1]
 		value, known := values[name]
 		if !known {
-			failure = fmt.Errorf("知らない差し込み口 %s", name)
+			failure = message.Errorf("知らない差し込み口 %s", "Unknown placeholder %s", name)
 		}
 		return value
 	})

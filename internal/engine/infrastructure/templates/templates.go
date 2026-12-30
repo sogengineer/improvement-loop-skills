@@ -3,10 +3,10 @@ package templates
 
 import (
 	"embed"
-	"fmt"
 	"io/fs"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/brief"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 //go:embed text/*.md english/*.md
@@ -25,7 +25,7 @@ func (e embedded) Text(name string) (string, error) {
 	}
 	raw, err := fs.ReadFile(e.files, path)
 	if err != nil {
-		return "", fmt.Errorf("雛形 %s が無い: %w", name, err)
+		return "", message.Errorf("雛形 %s が無い: %w", "There is no template %s: %w", name, err)
 	}
 	return string(raw), nil
 }

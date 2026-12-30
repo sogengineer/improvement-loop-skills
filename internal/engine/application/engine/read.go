@@ -4,13 +4,13 @@ package engine
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -24,7 +24,7 @@ const (
 func encodeResult(r *result.Step) (string, error) {
 	raw, err := json.Marshal(r)
 	if err != nil {
-		return "", fmt.Errorf("結果を記録の字にできない: %w", err)
+		return "", message.Errorf("結果を記録の字にできない: %w", "Cannot turn the result into the text of a log entry: %w", err)
 	}
 	return string(raw), nil
 }
@@ -122,9 +122,14 @@ func emptyFacts(id domain.StepID) step.Facts {
 	case domain.StepAccept:
 		return step.NewAcceptFacts(nil, 1)
 	case domain.StepPublish:
-		return step.NewPublishFacts("", false, "", "結果に PR の欄が無い", false)
+		return noPullFacts()
 	}
 	return step.NewRetroFacts(false)
+}
+
+func noPullFacts() step.Facts {
+	why := message.New("結果に PR の欄が無い", "The result has no PR field")
+	return step.NewPublishFacts("", false, "", why.In(message.Japanese), false).WithRefusal(why)
 }
 
 func designFacts(d *result.Design) step.Facts {
@@ -193,7 +198,7 @@ func publishFacts(p *result.Publish) step.Facts {
 	if conflict || back != "" {
 		refused = ""
 	}
-	return step.NewPublishFacts(p.State, p.Head != "", p.Tree, refused, conflict).WithBack(back)
+	return step.NewPublishFacts(p.State, p.Head != "", p.Tree, refused, conflict).WithBack(back).WithRefusal(wrap.RefusalText(refused))
 }
 
 // WHY: 包みがスライスをテーマへ取り込む前に、通過判定と同じ畳みで宣言を引く（取り込みと判定で宣言の読み方を分けない）

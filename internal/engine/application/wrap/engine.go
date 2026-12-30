@@ -33,6 +33,17 @@ const (
 	ciLogLimit = 2
 )
 
+// WHY: 断りの字は記録の行を読み分けるので日本語のまま残し、人に見せる理由だけを組にする
+func RefusalText(refused string) message.Text {
+	if refused == movedRefusal {
+		return message.Rendered(refused, "A commit the loop didn't make was added to the PR. The next attempt takes it in and starts again from checks.")
+	}
+	if rest, ok := strings.CutPrefix(refused, ciUnfinished); ok {
+		return message.Rendered(refused, "CI didn't finish: "+rest)
+	}
+	return message.Rendered(refused, refused)
+}
+
 const (
 	stateDraft  = "draft"
 	stateOpen   = "open"

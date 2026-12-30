@@ -1,6 +1,6 @@
 package reply
 
-import "fmt"
+import "github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 
 const (
 	shapeImplementFixed    = "fixed"
@@ -35,11 +35,12 @@ func shapeImplement() shape {
 	}
 }
 
-func shapeImplementRules(body map[string]any, _ bool) []string {
-	var problems []string
+func shapeImplementRules(body map[string]any, _ bool) []message.Text {
+	var problems []message.Text
 	for i, row := range rowsOf(body, "replies") {
 		if row["action"] == shapeImplementRebutted && !filled(row["evidence"]) {
-			problems = append(problems, fmt.Sprintf("implement.replies[%d].evidence が要る（退けるときは証拠を書く）", i))
+			problems = append(problems, message.New("implement.replies[%d].evidence が要る（退けるときは証拠を書く）",
+				"implement.replies[%d].evidence is required (give the evidence when you rebut a finding)", i))
 		}
 	}
 	return problems

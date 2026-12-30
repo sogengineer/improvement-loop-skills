@@ -59,7 +59,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	env := os.Environ()
 	mainRef := worktree.NewMainline(o.Project, s.MainBranch, mainLimit).Ref(context.Background())
 	return wrap.Deps{
-		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch),
+		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch, s.Language),
 		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, publishEnv(env, s)),
 		Checks:      checksOf(self, o.Project, s, mainRef, env),
 		Agent:       agentOf(s, o.Seat, env),

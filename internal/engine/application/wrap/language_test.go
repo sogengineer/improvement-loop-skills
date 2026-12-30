@@ -169,6 +169,69 @@ func TestTheReasonsAGuardIsNotAcceptedAreInTheLanguageOfTheLoop(t *testing.T) {
 	languageInEnglish(t, "断り書き", guardNote(message.English, entries, "r1/t"))
 }
 
+func TestTheRefusalsMadeAfterReadingTheReplyAreInTheLanguageOfTheLoop(t *testing.T) {
+	branch := `intake.requests[0].branch "add-x" は使われている（%s）。使っていない別の名にする`
+	for ja, c := range map[string]struct {
+		step domain.StepID
+		rig  func() *rig
+	}{
+		`accept.criteria[0].evidence の場所 "none.txt" に証拠が無い（保存した証拠のファイルの場所だけを書く）`: {domain.StepAccept, func() *rig {
+			return newRig(nil, &result.Step{Accept: &result.Accept{Criteria: []result.CriterionVerdict{{ID: "c", Verdict: "met", Evidence: "none.txt"}}}}, nil)
+		}},
+		strings.Replace(branch, "%s", "手元のブランチ", 1): {domain.StepIntake, func() *rig {
+			r := intakeRig("add-x")
+			r.wt.local = map[string]bool{"feature/add-x": true}
+			return r
+		}},
+		strings.Replace(branch, "%s", "origin のブランチ", 1): {domain.StepIntake, func() *rig {
+			r := intakeRig("add-x")
+			r.wt.remote = map[string]bool{"feature/add-x": true}
+			return r
+		}},
+	} {
+		for _, l := range []message.Language{message.Japanese, message.English} {
+			r := c.rig()
+			r.deps.Language = l
+			got := mustRun(t, r, orderFor(c.step)).Refusal
+			if len(got) == 0 || l == message.Japanese && got[0] != ja {
+				t.Fatalf("%s の断り %q（期待 %q）", l, got, ja)
+			}
+			if l == message.English {
+				languageInEnglish(t, ja, strings.Join(got, "\n"))
+			}
+		}
+	}
+}
+
+func TestTheMergeCommitsOfAnEnglishLoopAreInEnglish(t *testing.T) {
+	r := newRig(nil, &result.Step{Implement: &result.Implement{}}, nil)
+	r.deps.Language = message.English
+	o := orderFor(domain.StepImplement)
+	o.Slice = "s1"
+	mustRun(t, r, o)
+	if len(r.wt.messages) != 3 {
+		t.Fatalf("取り込みの文: %v", r.wt.messages)
+	}
+	for at, said := range r.wt.messages {
+		languageInEnglish(t, at, said)
+	}
+}
+
+func TestARefusalToPublishIsShownInTheLanguageOfTheLoopWhileTheRecordKeepsItsWords(t *testing.T) {
+	for _, refused := range []string{movedRefusal, ciUnfinished + "some checks have not finished after 40 minutes"} {
+		shown := RefusalText(refused)
+		if shown.In(message.Japanese) != refused {
+			t.Errorf("日本語の理由が変わった: %q（期待 %q）", shown.In(message.Japanese), refused)
+		}
+		if en := shown.In(message.English); en == "" || languageJapanese.MatchString(en) {
+			t.Errorf("英語の理由に日本語が残るか、空: %q", en)
+		}
+	}
+	if other := RefusalText("exit 3"); other.In(message.Japanese) != "exit 3" || other.In(message.English) != "exit 3" {
+		t.Errorf("出し口の断りの字が変わった: %+v", other)
+	}
+}
+
 func TestTheReasonAnAgentFailedIsKeptForAnEnglishLoop(t *testing.T) {
 	for l, want := range map[message.Language]string{message.English: "The agent failed: exit status 1", message.Japanese: "", "": ""} {
 		r := newRig(nil, nil, nil)
