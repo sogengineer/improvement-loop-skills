@@ -347,7 +347,11 @@ func (g gate) Left(ctx context.Context, name string) string {
 		raw, err := os.ReadFile(path)
 		if found := violated.FindString(string(raw)); err == nil && found != "" {
 			// WHY: 性質の名だけだと、前に残すと答えた反例と、直した仕様の別の反例が同じ字になる
-			return strings.TrimSpace(found + " " + explored.FindString(string(raw)))
+			said := traceWords(found) + " " + traceWords(explored.FindString(string(raw)))
+			if order := traceOrder(string(raw)); order != "" {
+				said += ": " + order
+			}
+			return strings.TrimSpace(said)
 		}
 	}
 	return ""

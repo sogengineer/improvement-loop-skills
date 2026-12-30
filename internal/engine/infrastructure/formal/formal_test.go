@@ -4,6 +4,7 @@ package formal
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,7 +14,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/reply"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -313,6 +316,42 @@ func TestTheOutputOfACrashedAttemptIsReadWithoutOpeningAgain(t *testing.T) {
 	m.mounts = map[string]string{"left": dir}
 	if got := g.Left(context.Background(), "r1-t-1"); got != "Invariant Safe is violated 30 distinct states" || len(m.mounts) != 0 {
 		t.Fatalf("%q %v", got, m.mounts)
+	}
+}
+
+// WHY: 出力から作る順番は同じ字のまま問い直すので、記号が1つでも残ると問いが人に届かない
+func TestTheOrderReadFromAnOutputCanBeAskedAgainInPlainWords(t *testing.T) {
+	const output = "Error: Invariant NoDoubleOwner2 is violated.\nError: The behavior up to this point is:\n" +
+		"State 1: <Initial predicate>\n/\\ owners = 0\n/\\ lock_file = \"/tmp/a.lock\"\n/\\ proof = {}\n\n" +
+		"State 2: <TakeLock(p1) line 5, col 9 to line 5, col 42 of module Own>\n/\\ owners = 2\n/\\ lock_file = \"/tmp/a.lock\"\n" +
+		"/\\ proof = [aB_1 |-> <<\"x.go\", \"#3\", -1>>,\n  deadbeef9 |-> TRUE]\n\n" +
+		"Back to state 1: <Next line 6, col 1 to line 6, col 9 of module Own>\n\n30 distinct states found\n"
+	g := newGate(t, &fake{})
+	put(t, filepath.Join(g.tmp, "loopctl-formal", "r1-t-1", "out", "a.txt"), output)
+	order := g.Left(context.Background(), "r1-t-1")
+	const want = "Invariant No Double Owner 2 is violated 30 distinct states: Initial predicate owners 0 lock file tmp a lock" +
+		" → Take Lock p 1 owners 2 a B 1 x go 3 -1 deadbeef 9 TRUE → Back to state 1 Next line 6 col 1 to line 6 col 9 of module Own"
+	if order != want {
+		t.Fatalf("起きる順番が違う:\n%q\n%q", order, want)
+	}
+	quoted, err := json.Marshal(order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := "```loop-result\n" + `{"design":{"document":"d","premises":[],"criteria":[{"id":"c1","text":"t","verify":"v"}],` +
+		`"slices":[{"id":"s1","title":"t","files":["a_test.go"],"criteria":["c1"]}],` +
+		`"formal_check":{"verdict":"skipped","reason":"r","target":"t","skip":"no_docker",` +
+		`"counterexamples":[{"order":` + string(quoted) + `,"state":"open","criterion":"c1","test":"a_test.go"}]}},` +
+		`"questions":[{"id":"formal-check-left","kind":"decision","title":"t","premise":` + string(quoted) + `,"why":"w","recommended":"stop",` +
+		`"choices":[{"id":"proceed","label":"a","effect":"b"},{"id":"stop","label":"c","effect":"d"}]}]}` + "\n```"
+	for _, l := range []message.Language{message.Japanese, message.English} {
+		if _, problems := reply.CheckFormalAt("d", "", l)(domain.StepDesign, answer); len(problems) != 0 {
+			t.Errorf("問い直せない: %q", problems)
+		}
+		marked := strings.ReplaceAll(answer, string(quoted), `"NoDoubleOwner の順番 in a/b/c"`)
+		if _, problems := reply.CheckFormalAt("d", "", l)(domain.StepDesign, marked); len(problems) == 0 {
+			t.Error("記号やパスのある順番が、後で問い直せないまま記録に残る")
+		}
 	}
 }
 
