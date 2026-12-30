@@ -274,7 +274,10 @@ type fakeFormal struct {
 	names                     []string
 	until                     domain.Instant
 	stopped                   int
+	left                      string
 }
+
+func (f *fakeFormal) Left(context.Context, string) string { return f.left }
 
 func (f *fakeFormal) Open(_ context.Context, _, name string, until domain.Instant) (shape.Formal, string) {
 	f.names, f.until = append(f.names, name), until

@@ -301,6 +301,21 @@ func TestAFailureThatIsNotACounterexampleIsNeverExcused(t *testing.T) {
 	}
 }
 
+func TestTheOutputOfACrashedAttemptIsReadWithoutOpeningAgain(t *testing.T) {
+	m := &fake{}
+	g := newGate(t, m)
+	dir := filepath.Join(g.tmp, "loopctl-formal", "r1-t-1")
+	if got := g.Left(context.Background(), "r1-t-1"); got != "" {
+		t.Fatalf("作業フォルダが無いのに %q", got)
+	}
+	put(t, dir+ownerSuffix, "")
+	put(t, filepath.Join(dir, "out", "a.txt"), "Invariant Safe is violated.\n30 distinct states found\n")
+	m.mounts = map[string]string{"left": dir}
+	if got := g.Left(context.Background(), "r1-t-1"); got != "Invariant Safe is violated 30 distinct states" || len(m.mounts) != 0 {
+		t.Fatalf("%q %v", got, m.mounts)
+	}
+}
+
 func TestTheHeavyLockStaysWhileAnyCheckContainerRuns(t *testing.T) {
 	m := &fake{images: "proofsniff-lean:abc\n"}
 	g := newGate(t, m)

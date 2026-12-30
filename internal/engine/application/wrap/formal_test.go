@@ -241,3 +241,36 @@ func TestAnAnswerDoesNotCoverAnotherCounterexampleNamedInThePremise(t *testing.T
 		t.Fatal("前提の一部に書いた反例まで、残すと答えたことになる")
 	}
 }
+
+// WHY: 反例が返答に載る前に切れた回は、記録に反例が無く出力だけが残る
+func TestACounterexampleLeftOnlyInTheOutputIsAsked(t *testing.T) {
+	const found = "Invariant Safe is violated 30 distinct states"
+	for name, c := range map[string]struct {
+		open    string
+		expired bool
+		entries []domain.Entry
+		check   *result.FormalCheck
+	}{
+		"前の試行が切れた":       {entries: []domain.Entry{formalEnded(1, domain.LeaseExpired)}},
+		"Docker が無い":     {open: SkipNoDocker},
+		"エージェントが飛ばしたと返す": {check: &result.FormalCheck{Verdict: "skipped"}},
+		"上限で止まった":        {expired: true, check: &result.FormalCheck{Verdict: "checked"}},
+	} {
+		f := &fakeFormal{skip: c.open, left: found, expired: c.expired, finished: true, passed: true}
+		questions := formalLeft(t, f, c.entries, c.check)
+		if len(questions) != 1 || !formalAsksAbout(questions, questions[0].Premise) || !strings.Contains(questions[0].Premise, found) {
+			t.Fatalf("%s: 出力の反例が、問いも無く実装へ進む: %+v", name, questions)
+		}
+		entries := append(c.entries, formalAsked(t, questions[0].Premise), formalAnswered(FormalQuestion, FormalProceed))
+		if c.check != nil {
+			c.check.Counterexamples = []result.Counterexample{{Order: questions[0].Premise, State: "accepted"}}
+		}
+		if again := formalLeft(t, f, entries, c.check); len(again) != 0 {
+			t.Fatalf("%s: 残すと答えた後も問う: %+v", name, again)
+		}
+	}
+	r, _ := formalRig(&fakeFormal{left: found}, nil, &result.FormalCheck{Verdict: "not_needed"})
+	if got := mustRun(t, r, formalOrder()); got.Reason == domain.ReplyRecorded {
+		t.Fatal("反例の出力があるのに、要らないで通る")
+	}
+}

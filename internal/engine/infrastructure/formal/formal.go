@@ -331,6 +331,26 @@ func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
 	return true
 }
 
+// WHY: 飛ばす回は Open を通らないので、ここで片付けないと落ちた回のコンテナが走り続ける
+func (g gate) Left(ctx context.Context, name string) string {
+	root, err := filepath.EvalSymlinks(filepath.Join(g.tmp, "loopctl-formal"))
+	if err != nil {
+		return ""
+	}
+	g.sweepOrphans(ctx, root)
+	paths, _ := filepath.Glob(filepath.Join(root, name, "out", "*.txt")) // WHY: 誤りは型の書き損じだけ
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if found := violated.FindString(string(raw)); err == nil && found != "" {
+			// WHY: 性質の名だけだと、前に残すと答えた反例と、直した仕様の別の反例が同じ字になる
+			return strings.TrimSpace(found + " " + explored.FindString(string(raw)))
+		}
+	}
+	return ""
+}
+
+var explored = regexp.MustCompile(`[0-9]+ distinct states`)
+
 // WHY: tlc.sh が反例と呼ぶ物と同じ字。ほかの失敗まで反例と読むと、人が残すと答えた1つで通る
 var violated = regexp.MustCompile(`(Invariant|Action property) .* is violated|Temporal properties were violated|Deadlock reached`)
 

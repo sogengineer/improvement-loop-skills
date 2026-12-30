@@ -40,6 +40,7 @@ type formalTurn struct {
 	found   map[string]result.Counterexample
 	proceed map[string]bool
 	expired bool
+	left    func() string
 }
 
 // WHY: 答えは問いの id しか持たないので、問うた前提を反例の順番そのものにして、字の一致で照らす
@@ -124,13 +125,14 @@ func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 		}
 	}
 	until := w.o.LeaseUntil.Add(-formalMargin)
+	name := fmt.Sprintf("%s-%.6x-%d", LaneName(w.o.Lane), sha256.Sum256([]byte(w.o.Loop)), turn)
+	f.left = func() string { return w.d.Formal.Left(ctx, name) }
 	switch {
 	case ended[domain.PermissionDenied]:
 		f.skip = SkipDenied
 	case ended[domain.LeaseExpired] || until <= w.d.Now():
 		f.skip = SkipTimeLimit
 	default:
-		name := fmt.Sprintf("%s-%.6x-%d", LaneName(w.o.Lane), sha256.Sum256([]byte(w.o.Loop)), turn)
 		f.run, f.skip = w.d.Formal.Open(ctx, w.o.Cwd, name, until)
 	}
 	return f
@@ -182,6 +184,7 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	if f.skip != "" {
 		reason := message.New("エンジンが飛ばした", "Skipped by the engine").In(w.d.Language)
 		res.Design.FormalCheck = &result.FormalCheck{Verdict: "skipped", Skip: f.skip, Reason: reason, Counterexamples: f.carried()}
+		w.keepUnreported(f, res.Design.FormalCheck)
 		w.askLeft(res)
 		// WHY: 飛ばす回の依頼文には形式検証の節が無く、反例の試験の条件が設計の書き直しで落ちる
 		for _, t := range untestedExamples(res.Design) {
@@ -204,6 +207,13 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 		say(t)
 	}
 	if c.Verdict != "checked" {
+		switch {
+		case c.Verdict == "skipped":
+			w.keepUnreported(f, c)
+		case f.left() != "":
+			say(message.New("作業フォルダの out/ に反例の出力があるので、verdict を not_needed にできない",
+				"out/ in the work folder has a counterexample, so the verdict cannot be not_needed"))
+		}
 		w.askLeft(res)
 		return out
 	}
@@ -211,11 +221,25 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	case !finished:
 		say(message.New("verdict が checked なのに、作業フォルダの out/ に method の検査が終わった出力が無いか、成功でも反例でもない出力（書き損じ・Lean の build の失敗）がある",
 			"The verdict is checked, but out/ in the work folder has no finished output for the method, or has an output that is neither a pass nor a counterexample (a mistake in the spec, or a failed Lean build)"))
-	case !passed && !has("open") && !has("accepted"):
-		say(message.New("残した反例が無いのに、作業フォルダの out/ に通った出力が無い",
-			"No counterexample is left, but out/ in the work folder has no output of a passed check"))
+	// WHY: 残す反例の失敗した出力があると、同じ回の直しは確かめられないまま陰に隠れる
+	case !passed && !has("open") && (has("fixed") || !has("accepted")):
+		say(message.New("作業フォルダの out/ が全部は通っていないので、fixed の反例と、反例の無い checked は受けない。人が残すと答えた順番を仕様から除いて調べ直し、通った出力にする",
+			"Not every output in out/ passed, so neither a fixed counterexample nor checked without counterexamples is accepted. Exclude the orderings a person chose to leave from the spec, check again and make every output pass"))
 	}
 	return out
+}
+
+// WHY: 反例が返答に載る前に止まった回は出力だけが残る。読まないと問いも無く実装へ進む
+func (w *work) keepUnreported(f formalTurn, c *result.FormalCheck) {
+	found := f.left()
+	// WHY: 問う反例がほかにある回は、その答えの後の回でここを見る
+	if found == "" || slices.ContainsFunc(c.Counterexamples, func(x result.Counterexample) bool { return x.State != "accepted" }) {
+		return
+	}
+	order := message.New("機械が見つけ、返答に載る前に止まった反例（%s）", "A counterexample found by the machine but never reported (%s)", found).In(w.d.Language)
+	if !slices.ContainsFunc(c.Counterexamples, func(x result.Counterexample) bool { return x.Order == order }) {
+		c.Counterexamples = append(c.Counterexamples, result.Counterexample{Order: order, State: "open"})
+	}
 }
 
 // WHY: 調べ直せない回に黙って載せると、直していない穴が実装へ進む。通すのは人が残すと答えた物だけ

@@ -68,3 +68,15 @@ func TestASkippedDesignKeepsTheTestOfACounterexample(t *testing.T) {
 		t.Fatal("反例の試験の条件が設計に無いのに通る")
 	}
 }
+
+func TestAFixIsNotCoveredByAnotherCounterexampleThatIsLeft(t *testing.T) {
+	entries := []domain.Entry{formalAsked(t, "取る前に切れる"), formalAnswered(FormalQuestion, FormalProceed)}
+	check := &result.FormalCheck{Verdict: "checked", Counterexamples: []result.Counterexample{
+		{Order: "取る前に切れる", State: "accepted"}, {Order: "再開が重なる", State: "fixed"}}}
+	for passed, ok := range map[bool]bool{false: false, true: true} {
+		r, _ := formalRig(&fakeFormal{finished: true, passed: passed}, entries, check)
+		if got := mustRun(t, r, formalOrder()); (got.Reason == domain.ReplyRecorded) != ok {
+			t.Fatalf("通った出力 %v: %s %v", passed, got.Reason, got.Refusal)
+		}
+	}
+}
