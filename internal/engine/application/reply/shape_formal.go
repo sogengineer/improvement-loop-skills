@@ -26,6 +26,9 @@ const (
 
 var shapeFormalOverclaim = regexp.MustCompile(`(?i)証明($|[^書])|正しいと保証|正しさを保証|\bprov(e|ed|en|es)\b|\bproofs?\b`)
 
+// WHY: PR の本文の見分け方は一時フォルダの一部を通す。そちらを広げると off のループの確かめが変わる
+var shapeFormalLocal = regexp.MustCompile("(^|[^A-Za-z0-9._/-])(~|\\$[A-Z_]+|/(Users|home|private|tmp|var|opt|root|mnt|Volumes|workspaces?))/[^\\s\\x{FF08}\\x{FF09}()\\x{300C}\\x{300D}`]*")
+
 //declscope:shared
 type shapeFormalMode int
 
@@ -170,7 +173,7 @@ func shapeFormalTextProblems(check map[string]any) []message.Text {
 	paths, hashes := wrap.LocalPatterns()
 	look := func(path string, value any) {
 		text, _ := value.(string)
-		found := paths.FindAllString(text, -1)
+		found := append(paths.FindAllString(text, -1), shapeFormalLocal.FindAllString(text, -1)...)
 		for _, h := range hashes.FindAllString(text, -1) {
 			if strings.ContainsAny(h, "0123456789") && strings.ContainsAny(h, "abcdefABCDEF") {
 				found = append(found, h)

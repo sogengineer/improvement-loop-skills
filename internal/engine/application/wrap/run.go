@@ -238,6 +238,11 @@ func (w *work) agentWork(ctx context.Context) error {
 	}
 	res, problems := w.checkOf(formal)(w.o.Step, reply)
 	problems = append(problems, w.judgeFormal(formal, res)...)
+	unwritten, err := w.unwrittenFormalTests()
+	if err != nil {
+		return err
+	}
+	problems = append(problems, unwritten...)
 	for i := 0; res != nil && res.Accept != nil && i < len(res.Accept.Criteria); i++ {
 		if c := res.Accept.Criteria[i]; c.Verdict == "met" && !w.d.Worktree.Exists(w.o.Cwd, c.Evidence) {
 			problems = append(problems, message.New("accept.criteria[%d].evidence の場所 %q に証拠が無い（保存した証拠のファイルの場所だけを書く）",

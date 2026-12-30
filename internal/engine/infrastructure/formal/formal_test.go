@@ -27,6 +27,7 @@ type fake struct {
 	ran        []string
 	signals    []string
 	killFails  bool
+	images     string
 }
 
 func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
@@ -38,6 +39,8 @@ func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
 		return m.ps, nil
 	case m.dockerDown:
 		return "", errors.New("docker が無い")
+	case argv[1] == "ps" && argv[2] == "--format":
+		return m.images, nil
 	case argv[1] == "ps":
 		var ids []string
 		for id := range m.mounts {
@@ -271,10 +274,11 @@ func TestOnlyAFinishedOutputOfTheMethodCountsAsChecked(t *testing.T) {
 		finished, passed bool
 	}{
 		{"tla", "starting", false, false},
-		{"tla", "12 distinct states found", true, false},
+		{"tla", "Invariant Safe is violated.\n12 distinct states found\n", true, false},
+		{"tla", "12 distinct states found", false, false},
 		{"tla", "No error has been found\n", false, true},
 		{"lean", "Build completed successfully.\n", true, true},
-		{"lean", "error: build failed\n", true, false},
+		{"lean", "error: build failed\n", false, false},
 		{"tla", "Build completed successfully.\n", false, true},
 		{"both", "Build completed successfully.\n", false, true},
 		{"both", "12 distinct states found\nNo error has been found\n", false, true},
@@ -284,6 +288,46 @@ func TestOnlyAFinishedOutputOfTheMethodCountsAsChecked(t *testing.T) {
 		if finished, passed := outputs(dir, c.method); finished != c.finished || passed != c.passed {
 			t.Fatalf("%s %q: %v %v", c.method, c.text, finished, passed)
 		}
+	}
+}
+
+func TestAFailureThatIsNotACounterexampleIsNeverExcused(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "out", "a.txt"), "Invariant Safe is violated.\n30 distinct states found\n")
+	put(t, filepath.Join(dir, "out", "b.txt"), "Build completed successfully.\n")
+	put(t, filepath.Join(dir, "out", "c.txt"), "error: build failed\n")
+	if finished, _ := outputs(dir, "both"); finished {
+		t.Fatal("反例の陰で、落ちた検査が終わった物になる")
+	}
+}
+
+func TestTheHeavyLockStaysWhileAnyCheckContainerRuns(t *testing.T) {
+	m := &fake{images: "proofsniff-lean:abc\n"}
+	g := newGate(t, m)
+	lock := filepath.Join(g.tmp, "proofsniff-heavy.lock")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	g.dropStaleLock(context.Background(), nil)
+	if !exists(lock) {
+		t.Fatal("ほかの検査のコンテナが動いているのに、ロックを外した")
+	}
+}
+
+func TestTheLimitCountsFromBeforeTheFolderWasSeen(t *testing.T) {
+	const start = domain.Instant(1000)
+	m := &fake{now: start}
+	g := newGate(t, m)
+	dir := filepath.Join(g.tmp, "r1-t-1")
+	w := &watch{gate: g, dir: dir, until: start.Add(2 * checkLimit)}
+	w.tick(context.Background())
+	put(t, filepath.Join(dir, "report.md"), "")
+	m.now = start.Add(pollSpan)
+	w.tick(context.Background())
+	m.now = start.Add(checkLimit)
+	w.tick(context.Background())
+	if !w.expired {
+		t.Fatal("フォルダができてから30分を超えても止めない")
 	}
 }
 

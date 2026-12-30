@@ -138,7 +138,7 @@ func TestEveryCheckedOrderNeedsACriterionAndATestInTheSlice(t *testing.T) {
 
 func TestTheReplyRefusesTextThatCannotGoIntoThePullRequest(t *testing.T) {
 	for _, bad := range []string{
-		"/Users/someone/work を調べた", "コミット 1a2b3c4d5e を調べた", "性質は証明されました", "正しいと保証します", "It is proved.", "Proven safe", "実装が正しいことを証明しました", "設計の正しさの証明です", "This is a proof.",
+		"/Users/someone/work を調べた", "/var/folders/ab/user/T/loopctl-formal/ に出力なし", "出力は~/work/out にある", "コミット 1a2b3c4d5e を調べた", "性質は証明されました", "正しいと保証します", "It is proved.", "Proven safe", "実装が正しいことを証明しました", "設計の正しさの証明です", "This is a proof.",
 	} {
 		for key, check := range map[string]shapeFormalFields{
 			"reason":      shapeFormalEdited("reason", bad),

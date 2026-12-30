@@ -12,6 +12,8 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -34,31 +36,31 @@ const (
 type formalTurn struct {
 	run     shape.Formal
 	skip    string
-	asked   []string
+	found   map[string]result.Counterexample
 	proceed map[string]bool
 	expired bool
 }
 
 // WHY: 答えは問いの id しか持たないので、問うた前提を反例の順番そのものにして、字の一致で照らす
 func (f *formalTurn) answered(order string, proceed bool) {
-	if f.proceed == nil {
-		f.proceed = map[string]bool{}
-	}
-	if _, known := f.proceed[order]; !known {
-		f.asked = append(f.asked, order)
+	if _, known := f.found[order]; !known {
+		f.found[order] = result.Counterexample{Order: order}
 	}
 	f.proceed[order] = proceed
 }
 
-// WHY: 飛ばした回の記録から問うた反例が消えると、残した穴も直すと決めた穴も PR で読めない
+// WHY: 飛ばした回の記録から反例が消えると、残した穴も直すと決めた穴も PR で読めない
 func (f formalTurn) carried() (out []result.Counterexample) {
-	for _, order := range f.asked {
-		state := "open"
-		if f.proceed[order] {
-			state = "accepted"
+	for order, x := range f.found {
+		switch {
+		case f.proceed[order]:
+			x.State = "accepted"
+		case x.State != "fixed":
+			x.State = "open"
 		}
-		out = append(out, result.Counterexample{Order: order, State: state})
+		out = append(out, x)
 	}
+	slices.SortFunc(out, func(a, b result.Counterexample) int { return strings.Compare(a.Order, b.Order) })
 	return out
 }
 
@@ -90,6 +92,7 @@ func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 	if w.d.Formal == nil || w.o.Step != domain.StepDesign {
 		return f
 	}
+	f.found, f.proceed = map[string]result.Counterexample{}, map[string]bool{}
 	turn, after := turnOf(w.entries, w.o.Lane)
 	ended := map[domain.Reason]bool{}
 	premise := ""
@@ -99,6 +102,13 @@ func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 		case e.Lane() != w.o.Lane:
 		case e.Kind() == domain.RunEnded:
 			ended[e.Reason()] = true
+			if r, ok := result.Decode(e.StepResult()); ok && r.Design != nil && r.Design.FormalCheck != nil {
+				// WHY: 問うた1つだけを覚えると、同時に見つかったほかの反例が次の返答から消えても気づけない
+				for _, x := range r.Design.FormalCheck.Counterexamples {
+					x.Order = strings.TrimSpace(x.Order)
+					f.found[x.Order] = x
+				}
+			}
 			if e.Decision() == domain.GateAsk {
 				premise = formalPremise(e)
 			}
@@ -150,10 +160,10 @@ func (f formalTurn) mismatched(c *result.FormalCheck) (out []message.Text) {
 		}
 	}
 	// WHY: 反例を書かずに済むと、直すと答えた穴が、直しも調べ直しも無しで実装へ進む
-	for _, order := range f.asked {
-		if c.Verdict == "not_needed" || !listed[order] {
-			out = append(out, message.New("問うた反例 %q が formal_check.counterexamples に無いか、verdict が not_needed。同じ order で残し、直して調べ直すか問う",
-				"The counterexample %q that was asked about is missing from formal_check.counterexamples, or the verdict is not_needed. Keep it with the same order, then fix and recheck or ask", order))
+	for _, x := range f.carried() {
+		if order := x.Order; c.Verdict == "not_needed" || !listed[order] {
+			out = append(out, message.New("前に見つけた反例 %q が formal_check.counterexamples に無いか、verdict が not_needed。同じ order で残し、直して調べ直すか問う",
+				"The counterexample %q that was found before is missing from formal_check.counterexamples, or the verdict is not_needed. Keep it with the same order, then fix and recheck or ask", order))
 		}
 	}
 	return out
@@ -188,11 +198,61 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	}
 	switch finished, passed := f.run.Outputs(c.Method); {
 	case !finished:
-		say(message.New("verdict が checked なのに、作業フォルダの out/ に method の検査が終わった出力が無い",
-			"The verdict is checked, but out/ in the work folder has no finished output for the method"))
+		say(message.New("verdict が checked なのに、作業フォルダの out/ に method の検査が終わった出力が無いか、成功でも反例でもない出力（書き損じ・Lean の build の失敗）がある",
+			"The verdict is checked, but out/ in the work folder has no finished output for the method, or has an output that is neither a pass nor a counterexample (a mistake in the spec, or a failed Lean build)"))
 	case !passed && !has("open") && !has("accepted"):
 		say(message.New("残した反例が無いのに、作業フォルダの out/ に通った出力が無い",
 			"No counterexample is left, but out/ in the work folder has no output of a passed check"))
 	}
 	return out
+}
+
+// WHY: 宣言だけで通すと、性質の試験が書かれないまま、PR に試験で確かめたと載る
+func (w *work) unwrittenFormalTests() (out []string, err error) {
+	if w.o.Step != domain.StepImplement || w.o.Slice == "" || progress.IsMainID(w.o.Slice) {
+		return nil, nil
+	}
+	tests := formalTests(w.entries, progress.ThemeLane(w.o.Round, w.o.Theme), w.o.Slice)
+	if len(tests) == 0 {
+		return nil, nil
+	}
+	// WHY: 前の設計の回で同じテーマが書いた試験は、このスライスの差に出ないので、main との差で見る
+	changed, err := w.d.Worktree.ChangedSince(w.o.Cwd, w.mainHead)
+	if err != nil {
+		return nil, message.Errorf("触ったファイルを集められない: %w", "Cannot collect the touched files: %w", err)
+	}
+	for _, test := range tests {
+		if !slices.Contains(changed, test) {
+			out = append(out, message.New("形式検証の性質か反例の試験 %s を書いていない。試験を足してコミットする",
+				"The test %s for a property or counterexample of the formal check was not written. Add the test and commit it", test).In(w.d.Language))
+		}
+	}
+	return out, nil
+}
+
+// WHY: ほかのスライスの試験まで求めると、宣言の外を書けないスライスが通らなくなる
+func formalTests(entries []domain.Entry, lane, slice string) (out []string) {
+	var design *result.Design
+	for _, e := range entries {
+		r, ok := result.Decode(e.StepResult())
+		if ok && r.Design != nil && e.Decision() == domain.GatePass && e.Lane() == lane {
+			design = r.Design
+		}
+	}
+	if design == nil || design.FormalCheck == nil {
+		return nil
+	}
+	rows := slices.Clone(design.FormalCheck.Counterexamples)
+	for _, x := range design.FormalCheck.Properties {
+		rows = append(rows, result.Counterexample{Criterion: x.Criterion, Test: x.Test})
+	}
+	for _, s := range design.Slices {
+		for _, x := range rows {
+			if s.ID == slice && slices.Contains(s.Criteria, x.Criterion) && step.Covers(s.Files, x.Test) {
+				out = append(out, x.Test)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -91,7 +92,7 @@ func (g gate) Open(ctx context.Context, cwd, name string, until domain.Instant) 
 	if err != nil {
 		return shape.Formal{}, wrap.SkipCollision
 	}
-	w := &watch{gate: g, dir: dir, until: until}
+	w := &watch{gate: g, dir: dir, until: until, from: g.now()}
 	watched := func(agent func()) bool {
 		w.around(ctx, agent)
 		g.release(context.WithoutCancel(ctx), dir, owner)
@@ -154,15 +155,20 @@ type watch struct {
 	gate
 	dir         string
 	until, from domain.Instant
+	made        bool
 	expired     bool
 }
 
 func (w *watch) tick(ctx context.Context) (pause domain.Span) {
 	now, deadline := w.now(), w.until
-	if _, err := os.Stat(w.dir); err == nil && w.from == 0 {
-		w.from = now
+	// WHY: 見つけた時から数えると見る間隔の分だけ遅れるので、まだ無かった最後の時から数える
+	if !w.made {
+		_, err := os.Stat(w.dir)
+		if w.made = err == nil; !w.made || w.from == 0 {
+			w.from = now
+		}
 	}
-	if w.from != 0 {
+	if w.made {
 		deadline = min(deadline, w.from.Add(checkLimit))
 	}
 	if now >= deadline {
@@ -281,6 +287,11 @@ func (g gate) dropStaleLock(ctx context.Context, killed map[int]string) {
 	if err != nil {
 		return
 	}
+	// WHY: 道具が先に死んでもコンテナは走り続けるので、残っている間のロックはその持ち主の物
+	images, err := g.host.Output(ctx, "docker", "ps", "--format", "{{.Image}}")
+	if err != nil || strings.Contains(images, "proofsniff-") {
+		return
+	}
 	for pid, command := range t.scripts {
 		if killed[pid] != command {
 			return
@@ -320,22 +331,27 @@ func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
 	return true
 }
 
+// WHY: tlc.sh が反例と呼ぶ物と同じ字。ほかの失敗まで反例と読むと、人が残すと答えた1つで通る
+var violated = regexp.MustCompile(`(Invariant|Action property) .* is violated|Temporal properties were violated|Deadlock reached`)
+
 // WHY: 1つの成功で通すと直す前の出力が反例を隠し、手法を見ないと流していない検査が調べたことになる
 func outputs(dir, method string) (finished, passed bool) {
 	paths, _ := filepath.Glob(filepath.Join(dir, "out", "*.txt")) // WHY: 誤りは型の書き損じだけ
 	passed = len(paths) > 0
-	tla, lean := false, false
+	tla, lean, broken := false, false, false
 	for _, path := range paths {
 		raw, err := os.ReadFile(path)
 		if err != nil {
-			passed = false
+			passed, broken = false, true
 			continue
 		}
 		text := string(raw)
 		built := strings.Contains(text, "Build completed successfully")
+		ok := built || strings.Contains(text, "No error has been found")
 		tla = tla || strings.Contains(text, "distinct states found")
-		lean = lean || built || strings.Contains(text, "build failed")
-		passed = passed && (built || strings.Contains(text, "No error has been found"))
+		lean = lean || built
+		broken = broken || !ok && !violated.MatchString(text)
+		passed = passed && ok
 	}
-	return map[string]bool{"tla": tla, "lean": lean, "both": tla && lean}[method], passed
+	return !broken && map[string]bool{"tla": tla, "lean": lean, "both": tla && lean}[method], passed
 }
