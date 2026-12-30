@@ -54,7 +54,7 @@ func (b Briefs) Render(id domain.StepID, in wrap.BriefInputs) (string, error) {
 	}
 	inputs := brief.Inputs{Templates: b.templates, Round: o.Round, Theme: o.Theme, Slice: o.Slice, Attempt: o.Attempt,
 		Documents: b.documents(id, in) + b.project.section(id), Answers: heard, Handoff: handoff(given.Handoff), Redo: redo(laneEnds(in.Entries, o.Lane)), Refused: refusedReply(in.Refused), ReplyPath: replyPlace, Quota: b.project.Quota,
-		Decisions: decided(given.Decided), Language: b.language}
+		Decisions: decided(given.Decided), Language: b.language, FormalDir: in.FormalDir}
 	if progress.IsMainID(o.Slice) {
 		inputs.Slice = ""
 	}

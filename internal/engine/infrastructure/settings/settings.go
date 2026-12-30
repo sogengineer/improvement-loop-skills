@@ -24,6 +24,8 @@ const (
 	defaultMain  = "main"
 	defaultFall  = "fable"
 	noFallback   = "none"
+	formalOff    = "off"
+	formalAuto   = "auto"
 	fallbackRole = "second-opinion-fallback"
 	defaultSlots = 1 // WHY: 2以上にすると、公開どうしの git fetch が参照のロックでぶつかり、試行を失う
 )
@@ -52,6 +54,7 @@ type file struct {
 		BaselineCheck *bool    `yaml:"baseline-check"`
 		CheckSlots    any      `yaml:"check-concurrency"`
 		MinFree       any      `yaml:"min-free-space"`
+		FormalCheck   any      `yaml:"formal-check"`
 		Disable       []string `yaml:"disable"`
 		GuardTest     string   `yaml:"guard-test-command"`
 		GuardLint     string   `yaml:"guard-lint-command"`
@@ -82,7 +85,7 @@ type Settings struct {
 	Agent, Review, Fallback, Publish, FallbackAgent                      string
 	Roles                                                                map[string]string
 	CheckCommand, BuildCommand, PrePRCheck, PrepareCommand               string
-	BaselineCheck, NoGrowth                                              bool
+	BaselineCheck, NoGrowth, FormalCheck                                 bool
 	Compatible                                                           []string
 	CheckLeaseSeconds, PublishLeaseSeconds, CheckSlots                   int
 	GuardTest, GuardLint                                                 string
@@ -120,6 +123,9 @@ func Read(path string) (Settings, error) {
 			"harness.disable accepts only growth (%q cannot be turned off; to drop market research, leave market-topics empty)", f.Harness.Disable[i])
 	}
 	s.NoGrowth = len(f.Harness.Disable) > 0
+	if s.FormalCheck, err = formalCheckOf(f.Harness.FormalCheck); err != nil {
+		return Settings{}, err
+	}
 	slots, ok := f.Harness.CheckSlots.(uint64)
 	if s.CheckSlots = int(slots); !ok || s.CheckSlots < 1 {
 		return Settings{}, message.Errorf("harness.check-concurrency は1以上の整数にする（%v は使えない。書かなければ %d）",
@@ -166,6 +172,18 @@ func Read(path string) (Settings, error) {
 		s.Publish = strings.TrimSpace(*f.PublishCommand)
 	}
 	return s, nil
+}
+
+// WHY: 書き間違いを off と読むと、調べているつもりのループが1度も調べない
+func formalCheckOf(written any) (bool, error) {
+	switch written {
+	case nil, "", formalOff:
+		return false, nil
+	case formalAuto:
+		return true, nil
+	}
+	return false, message.Errorf("harness.formal-check は auto か off にする（%v は使えない。書かなければ off）",
+		"harness.formal-check must be auto or off (%v cannot be used; default: off)", written)
 }
 
 // WHY: 受け箱の場所を Glob の型に読ませると、[ などを含む場所の要求を数え落とす

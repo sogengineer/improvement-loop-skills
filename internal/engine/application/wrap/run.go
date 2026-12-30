@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
@@ -24,7 +25,11 @@ type BriefInputs struct {
 	Conflicts []string
 	GuardNote string
 	Refused   shape.Outcome
+	FormalDir string
 }
+
+// WHY: 形式検証の文も PR の本文に載るので、本文と同じ見分け方にする
+func LocalPatterns() (paths, hashes *regexp.Regexp) { return bodyPaths, bodyHex }
 
 type Deps struct {
 	Worktree    WorktreePort

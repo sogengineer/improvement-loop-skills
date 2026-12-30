@@ -13,16 +13,16 @@ const checkQuestionsKey = "questions"
 
 // WHY: エンジンが集める欄も返答の値のまま返る。包みが上書きしないと、エージェントの申告が事実になる
 func Check(id domain.StepID, reply string) (*result.Step, []string) {
-	return checkWith(id, reply, message.Japanese, questionRules)
+	return checkWith(id, reply, message.Japanese, questionRules, shapeFormalOff)
 }
 
 // WHY: 日本語の問いの決まりのままだと、普通の英語で書いた問いが断られて人に届かない
 func CheckEnglish(id domain.StepID, reply string) (*result.Step, []string) {
-	return checkWith(id, reply, message.English, questionEnglishRules)
+	return checkWith(id, reply, message.English, questionEnglishRules, shapeFormalOff)
 }
 
-func checkWith(id domain.StepID, reply string, l message.Language, rules func([]map[string]any) []message.Text) (*result.Step, []string) {
-	step, problems := checkReply(id, reply, rules)
+func checkWith(id domain.StepID, reply string, l message.Language, rules func([]map[string]any) []message.Text, formal shapeFormalMode) (*result.Step, []string) {
+	step, problems := checkReply(id, reply, rules, formal)
 	if len(problems) == 0 {
 		return step, nil
 	}
@@ -33,8 +33,8 @@ func checkWith(id domain.StepID, reply string, l message.Language, rules func([]
 	return step, said
 }
 
-func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []message.Text) (*result.Step, []message.Text) {
-	known, ok := shapeOf(id)
+func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []message.Text, formal shapeFormalMode) (*result.Step, []message.Text) {
+	known, ok := shapeFormalOf(id, formal)
 	if !ok {
 		return nil, []message.Text{message.New("ステップ %s は契約に無い", "Step %s is not in the contract", id)}
 	}
@@ -42,6 +42,7 @@ func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []m
 	if err != nil {
 		return nil, []message.Text{message.FromError(err)}
 	}
+	shapeFormalForget(id, top, formal)
 	problems := checkTopProblems(id, top)
 	asking := false
 	if value := top[checkQuestionsKey]; value != nil {
@@ -63,9 +64,28 @@ func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []m
 
 // WHY: 設計書と PR の本文の場所は実行ごとに違い返答の形の表に書けないので、包みの組み立てで Check に重ねる
 func CheckAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
-	check := Check
+	return checkAt(document, pullBody, language, shapeFormalOff)
+}
+
+// WHY: formal_check を求める返答の形は、off のループの形と分けないと、欄の無い返答が断られる
+func CheckFormalAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
+	return checkAt(document, pullBody, language, shapeFormalAsked)
+}
+
+// WHY: エンジンが飛ばすと決めた試行で、前の返答を写した formal_check を断ると、余分に差し戻す
+func CheckFormalSkippedAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
+	return checkAt(document, pullBody, language, shapeFormalDropped)
+}
+
+func checkAt(document, pullBody string, language message.Language, formal shapeFormalMode) func(domain.StepID, string) (*result.Step, []string) {
+	check, rules := Check, questionRules
 	if language == message.English {
-		check = CheckEnglish
+		check, rules = CheckEnglish, questionEnglishRules
+	}
+	if formal != shapeFormalOff {
+		check = func(id domain.StepID, reply string) (*result.Step, []string) {
+			return checkWith(id, reply, language, rules, formal)
+		}
 	}
 	return func(id domain.StepID, reply string) (*result.Step, []string) {
 		step, problems := check(id, reply)

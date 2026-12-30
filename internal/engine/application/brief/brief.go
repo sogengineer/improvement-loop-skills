@@ -42,6 +42,7 @@ type Inputs struct {
 	ReplyPath string
 	Quota     int
 	Language  message.Language
+	FormalDir string
 }
 
 func Render(id domain.StepID, in Inputs) (string, error) {
@@ -55,7 +56,11 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 	if err := checkInputs(id, in); err != nil {
 		return "", err
 	}
-	sketch, known := reply.SketchIn(id, in.Language)
+	sketchOf := reply.SketchIn
+	if id == domain.StepDesign && in.FormalDir != "" {
+		sketchOf = reply.SketchFormalIn
+	}
+	sketch, known := sketchOf(id, in.Language)
 	if !known {
 		return "", message.Errorf("ステップ %s の返答の形が無い", "Step %s has no reply shape", id)
 	}
@@ -65,6 +70,7 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 		"answers": answerLines(in.Answers), "handoff": in.Handoff, "redo": bulletLines(in.Redo), "refused": in.Refused,
 		"reply_shape": sketch, "reply_path": in.ReplyPath, "quota": "",
 		"language": writingLanguage(in.Language), "rethink_choice": reply.QuestionRethinkChoice(in.Language),
+		"formal_dir": in.FormalDir,
 	}
 	if id == domain.StepAccept {
 		body := pullBodyWriting(in.Language)

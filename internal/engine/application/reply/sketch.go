@@ -11,18 +11,26 @@ import (
 const sketchIndentUnit = "  "
 
 func Sketch(id domain.StepID) (string, bool) {
-	return sketchReply(id, questionsNode())
+	return sketchReply(id, questionsNode(), shapeFormalOff)
 }
 
 func SketchIn(id domain.StepID, language message.Language) (string, bool) {
 	if language != message.English {
 		return Sketch(id)
 	}
-	return sketchReply(id, questionStretched(questionsNode()))
+	return sketchReply(id, questionStretched(questionsNode()), shapeFormalOff)
 }
 
-func sketchReply(id domain.StepID, questions node) (string, bool) {
-	known, ok := shapeOf(id)
+func SketchFormalIn(id domain.StepID, language message.Language) (string, bool) {
+	questions := questionsNode()
+	if language == message.English {
+		questions = questionStretched(questions)
+	}
+	return sketchReply(id, questions, shapeFormalAsked)
+}
+
+func sketchReply(id domain.StepID, questions node, formal shapeFormalMode) (string, bool) {
+	known, ok := shapeFormalOf(id, formal)
 	if !ok {
 		return "", false
 	}

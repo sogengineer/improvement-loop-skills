@@ -57,11 +57,37 @@ type Request struct {
 }
 
 type Design struct {
-	Document     string      `json:"document"`
-	Premises     []Premise   `json:"premises"`
-	Criteria     []Criterion `json:"criteria"`
-	Slices       []SlicePlan `json:"slices"`
-	SchemaChange bool        `json:"schema_change,omitempty"`
+	Document     string       `json:"document"`
+	Premises     []Premise    `json:"premises"`
+	Criteria     []Criterion  `json:"criteria"`
+	Slices       []SlicePlan  `json:"slices"`
+	SchemaChange bool         `json:"schema_change,omitempty"`
+	FormalCheck  *FormalCheck `json:"formal_check,omitempty"`
+}
+
+// WHY: premises は前提の外れ、criteria は受け入れの条件なので、調べた範囲と反例を入れると両方の意味が壊れる
+type FormalCheck struct {
+	Verdict         string           `json:"verdict"`
+	Reason          string           `json:"reason"`
+	Target          string           `json:"target,omitempty"`
+	Skip            string           `json:"skip,omitempty"`
+	Range           string           `json:"range,omitempty"`
+	Properties      []FormalProperty `json:"properties,omitempty"`
+	Counterexamples []Counterexample `json:"counterexamples,omitempty"`
+	NotChecked      []string         `json:"not_checked,omitempty"`
+}
+
+type FormalProperty struct {
+	Text      string `json:"text"`
+	Criterion string `json:"criterion"`
+	Test      string `json:"test"`
+}
+
+type Counterexample struct {
+	Order     string `json:"order"`
+	State     string `json:"state"`
+	Criterion string `json:"criterion"`
+	Test      string `json:"test"`
 }
 
 type Premise struct {
