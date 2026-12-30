@@ -145,7 +145,7 @@ func (g gate) sweepOrphans(ctx context.Context, root string) {
 
 // WHY: 片付けられなかった回の控えを消すと、残ったコンテナを次の試行が見つけられない
 func (g gate) release(ctx context.Context, dir string, owner *os.File) {
-	if g.sweep(ctx, dir) {
+	if _, clean := g.sweep(ctx, dir); clean {
 		_ = os.Remove(dir + ownerSuffix) // WHY: 残っても次の回が片付け直すだけ
 	}
 	_ = owner.Close() // WHY: 閉じられなくても、プロセスの終わりで OS が外す
@@ -172,8 +172,10 @@ func (w *watch) tick(ctx context.Context) (pause domain.Span) {
 		deadline = min(deadline, w.from.Add(checkLimit))
 	}
 	if now >= deadline {
-		w.expired = true
-		w.sweep(ctx, w.dir)
+		// WHY: 期限を過ぎただけや、返答と同時の打ち切りで切れたと数えると、通った検査が飛ばした扱いになる
+		if found, clean := w.sweep(context.WithoutCancel(ctx), w.dir); found || !clean {
+			w.expired = true
+		}
 		return pollSpan
 	}
 	return min(pollSpan, domain.Span(deadline-now))
@@ -303,12 +305,14 @@ func (g gate) dropStaleLock(ctx context.Context, killed map[int]string) {
 	}
 }
 
-// WHY: 返すのは、止め切れたと確かめられたか
-func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
-	if ids, _ := g.containers(ctx, dir); len(ids) > 0 { // WHY: 聞けたかは、止めた後の問い合わせで見る
+// WHY: found を clean と混ぜると、止める物が無い回まで検査が切れた扱いになる
+func (g gate) sweep(ctx context.Context, dir string) (found, clean bool) {
+	ids, _ := g.containers(ctx, dir) // WHY: 聞けたかは、止めた後の問い合わせで見る
+	if len(ids) > 0 {
 		_, _ = g.host.Output(ctx, append([]string{"docker", "kill"}, ids...)...) // WHY: 止まったかは、この後で聞き直す
 	}
 	mine, listed := g.own(ctx, dir)
+	found = len(ids) > 0 || len(mine) > 0
 	if len(mine) > 0 {
 		for pid := range mine {
 			g.signal(pid, syscall.SIGTERM)
@@ -325,10 +329,10 @@ func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
 	}
 	left, err := g.containers(ctx, dir)
 	if len(left) > 0 || err != nil || listed != nil {
-		return false
+		return found, false
 	}
 	g.dropStaleLock(ctx, mine)
-	return true
+	return found, true
 }
 
 // WHY: 飛ばす回は Open を通らないので、ここで片付けないと落ちた回のコンテナが走り続ける

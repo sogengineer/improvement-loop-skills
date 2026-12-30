@@ -339,10 +339,28 @@ func TestTheLimitCountsFromBeforeTheFolderWasSeen(t *testing.T) {
 	put(t, filepath.Join(dir, "report.md"), "")
 	m.now = start.Add(pollSpan)
 	w.tick(context.Background())
+	m.mounts = map[string]string{"mine": dir}
 	m.now = start.Add(checkLimit)
 	w.tick(context.Background())
 	if !w.expired {
 		t.Fatal("フォルダができてから30分を超えても止めない")
+	}
+}
+
+func TestPassingTheLimitWithNothingToStopIsNotACutOffCheck(t *testing.T) {
+	m := &fake{now: domain.Instant(domain.Minute)}
+	g := newGate(t, m)
+	dir := filepath.Join(g.tmp, "r1-t-1")
+	w := &watch{gate: g, dir: dir, until: domain.Instant(domain.Minute)}
+	w.tick(context.Background())
+	if w.expired {
+		t.Fatal("止める物が無いのに、上限で切れた扱いになる")
+	}
+	m.mounts = map[string]string{"late": dir}
+	w.tick(context.Background())
+	w.tick(context.Background())
+	if !w.expired || len(m.mounts) != 0 {
+		t.Fatalf("期限の後に走った検査を止めていないか、切れたことを忘れた: %v", m.mounts)
 	}
 }
 
