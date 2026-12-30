@@ -52,6 +52,40 @@ loopctl board --loops /path/to/loops
 - 「画面の元を読めない」と出たら、プラグインが入っていないか、`LOOP_SKILLS_ROOT` の指す先が違います。
 - 組み立てた画面は `~/.cache/improvement-loop/board/` に置きます（`XDG_CACHE_HOME` があればその下）。古い物は自動では消えません。画面を止めている間なら、消しても次の起動で組み立て直します。
 
+## スマホやほかのパソコンから開く（Tailscale）
+
+自分の端末どうしを [Tailscale](https://tailscale.com) でつないでいれば、同じボードを別の端末で開いて、答えと指示を送れます。指定しなければ何も変わりません。
+
+1. ボードを動かす機械で、その機械の完全な名前（`.ts.net` で終わる名前）を指定して起こします。
+
+   ```bash
+   loopctl board --loops /path/to/loops --tailscale-name mac.example.ts.net
+   ```
+
+2. 同じ機械で端末の窓をもう1つ開き、次を流します。スマホやほかのパソコンでは流しません。`8777` はボードの番号で、`--port` で変えたらその番号を渡します。
+
+   ```bash
+   tailscale serve --bg 8777
+   ```
+
+3. スマホやほかのパソコンで `https://mac.example.ts.net/` を開きます。
+
+- **待ち受け:** 名前を指定しても、ボードは `127.0.0.1` でだけ待ち受けます。`tailscale` のコマンドはボードからは流さないので、上のとおり自分で流します。
+- **指定できる名前:** 1つだけです。443 でない番号で出すときは `--tailscale-name mac.example.ts.net:8443` と書き、`tailscale serve --bg --https=8443 8777` で出します。`--print`・`--screen` とは一緒に指定できません。
+- **止め方:** ボードを起こした機械で `tailscale serve --https=443 off` を流して止めます（別の番号で出したら、その番号を書きます）。`--bg` は機械を起こし直しても続くので、ボードを止めただけでは消えません。ほかの公開まで消える `tailscale serve reset` は勧めません。
+- **指示も書けます:** この名前につながる端末からは、ループへの指示も書けます。機械をほかの人に共有していれば、その人からも届きえます。端末と人は Tailscale の側で絞ります: [Grants](https://tailscale.com/docs/features/access-control/grants)・[端末の承認](https://tailscale.com/docs/features/access-control/device-management/device-approval)・[共有](https://tailscale.com/docs/features/sharing)。
+- **名前は公になります:** HTTPS を使うと、機械の名前が[公の証明書の記録](https://tailscale.com/docs/how-to/set-up-https-certificates)に載ります。知られたくない名前なら、先に変えます。
+- **Funnel は使いません:** インターネットに公開する `tailscale funnel` は使わないでください。
+- **眠っている間:** ボードを起こした機械が眠っている間は開けません。
+
+### Open from your other devices (Tailscale)
+
+- **Start:** run `loopctl board --loops /path/to/loops --tailscale-name mac.example.ts.net` (the machine's full name ending in `.ts.net`), then run `tailscale serve --bg 8777` in another terminal **on that same machine**. Open `https://mac.example.ts.net/` on your phone or another computer. The board still listens on `127.0.0.1` only.
+- **Stop:** on the machine running the board, run `tailscale serve --https=443 off` (use your port number if you served on another one). `--bg` survives a restart of the machine, so stopping the board does not remove it. `tailscale serve reset` also removes your other serves, so avoid it.
+- **Orders can be sent:** devices that can reach this name can also send instructions to your loops, including people you share the machine with. Restrict them with [Grants](https://tailscale.com/docs/features/access-control/grants), [device approval](https://tailscale.com/docs/features/access-control/device-management/device-approval) and [sharing](https://tailscale.com/docs/features/sharing).
+- **The name becomes public:** with HTTPS, the machine name is listed in [public certificate logs](https://tailscale.com/docs/how-to/set-up-https-certificates). Rename the machine first if that matters.
+- **Do not use `tailscale funnel`**, which publishes to the internet. The board cannot be opened while the machine is asleep.
+
 ## プロジェクトにまとめる
 
 書かなくても使えます。書かなければ、リポジトリ1つがプロジェクト1つになり、GitHub のリポジトリの名で出ます。
@@ -203,11 +237,12 @@ flowchart LR
 
 ## 守り
 
-- 配るのは `127.0.0.1` だけです。ほかの機械からは開けません。アプリは番号も開けず、自分の窓の中だけで配ります。
-- 送る操作は、Host と Origin が画面と同じで、起動ごとに変わる合言葉を持つときだけ受けます。別のサイトのページからは送れません。
+- 配るのは `127.0.0.1` だけです。ほかの機械から開けるのは、`--tailscale-name` を指定して起こし、あなたが `tailscale serve` を流したときだけです（上の「スマホやほかのパソコンから開く」）。アプリは番号も開けず、自分の窓の中だけで配ります。
+- 送る操作は、Host と Origin が画面と同じで、起動ごとに変わる合言葉を持つときだけ受けます。画面と同じと見なすのは、手元の名と `http://` の組と、指定した名前と `https://` の組だけです。別のサイトのページからは送れません。
+- 名前を指定した起動では、Funnel を通った印（`Tailscale-Funnel-Request`）の付いた要求を、画面も含めてすべて断ります。
 - 画面は外の URL から何も読み込みません（CSP で止めます）。
 - Approve・draft・マージの口は、アプリの窓の中だけにあります。`loopctl board` には無く、ブラウザからは送れません。マージの前には、Mac の本人確認が要ります。
-- **限界:** 同じ Mac で動く別のプロセスは防げません。`loopctl board` の画面を開けるプロセスは、合言葉も読めます。
+- **限界:** 同じ Mac で動く別のプロセスは防げません。`loopctl board` の画面を開けるプロセスは、合言葉も読めます。名前を指定した起動では、その名前につながる端末も同じです。
 
 ## 画面を直すとき
 
