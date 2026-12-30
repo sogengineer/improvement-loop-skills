@@ -63,9 +63,10 @@ func traceSteps(output string) (steps []traceStep) {
 //
 //declscope:shared
 func traceOrder(output string) string {
-	var said []string
+	steps := traceSteps(output)
+	said := make([]string, 0, len(steps))
 	before := map[string]string{}
-	for _, step := range traceSteps(output) {
+	for _, step := range steps {
 		words := []string{traceWords(step.action)}
 		for _, name := range step.names {
 			if before[name] != step.values[name] {
