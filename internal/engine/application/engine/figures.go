@@ -50,6 +50,9 @@ func FiguresTableIn(entries []domain.Entry, round int, budget []string, l messag
 			"PRs %d, answers %d, instructions %d", f.PRs(), f.Answers(), f.Instructions())),
 		row("N10", message.New("衝突を解く試行の割合", "Share of attempts that resolve conflicts"), ratio(f.ConflictTakeIns(), f.TakeIns())),
 	}
+	if value, ok := formalNoteFigure(entries, round); ok {
+		lines = append(lines, row("N11", message.New("形式検証をした設計・しなかった設計・飛ばした設計", "Designs formally verified, not needed, or skipped"), value))
+	}
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
 		out = append(out, line.In(l))
@@ -164,6 +167,7 @@ func pullNumbers(entries []domain.Entry) map[int]string {
 	return out
 }
 
+//declscope:shared
 func judgedResult(e domain.Entry, id domain.StepID) (*result.Step, bool) {
 	if e.Kind() != domain.RunEnded || e.Run().Step() != id || e.Reason() != domain.ReplyRecorded {
 		return nil, false
