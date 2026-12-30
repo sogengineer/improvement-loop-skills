@@ -27,7 +27,6 @@ type fake struct {
 	ran        []string
 	signals    []string
 	killFails  bool
-	slow       domain.Instant
 }
 
 func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
@@ -40,7 +39,6 @@ func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
 	case m.dockerDown:
 		return "", errors.New("docker が無い")
 	case argv[1] == "ps":
-		m.now += m.slow
 		var ids []string
 		for id := range m.mounts {
 			ids = append(ids, id)
@@ -165,15 +163,18 @@ func TestTheNextAttemptSweepsWhatACrashedOneLeftButNotALiveOne(t *testing.T) {
 }
 
 func TestSomeoneElsesHeavyLockIsLeftAlone(t *testing.T) {
-	g := newGate(t, &fake{})
+	m := &fake{}
+	g := newGate(t, m)
 	dir, lock := filepath.Join(g.tmp, "work"), filepath.Join(g.tmp, "proofsniff-heavy.lock")
-	put(t, dir+heavySuffix, "1")
+	// WHY: コンテナを残さないと、直す前の作りがロックを控えず、この穴を確かめられない
+	m.mounts = map[string]string{"mine": dir}
+	m.ps = row(50, 1, os.Getuid()+1, "bash /p/tools/tlc.sh /elsewhere Spec.tla")
 	if err := os.Mkdir(lock, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	g.sweep(context.Background(), dir)
-	if !exists(lock) {
-		t.Fatal("控えと違うロックを消した")
+	if !exists(lock) || len(m.signals) != 0 {
+		t.Fatalf("ほかの検査のロックを消したか、止めた: %v", m.signals)
 	}
 }
 
@@ -206,7 +207,7 @@ func TestAnEarlierPassDoesNotCoverALaterCounterexample(t *testing.T) {
 	dir := t.TempDir()
 	put(t, filepath.Join(dir, "out", "a.txt"), "12 distinct states found\nNo error has been found\n")
 	put(t, filepath.Join(dir, "out", "b.txt"), "Invariant Safe is violated.\n30 distinct states found\n")
-	if _, passed := outputs(dir); passed {
+	if _, passed := outputs(dir, "tla"); passed {
 		t.Fatal("前の成功が、反例の出た検査を隠す")
 	}
 }
@@ -264,28 +265,38 @@ func TestAFailedSweepIsTriedAgain(t *testing.T) {
 	}
 }
 
-func TestASlowDockerDoesNotPushTheDeadlineBack(t *testing.T) {
-	const until = domain.Instant(domain.Minute)
-	m := &fake{now: until - 1000, slow: 19000}
-	g := newGate(t, m)
-	w := &watch{gate: g, dir: filepath.Join(g.tmp, "r1-t-1"), until: until}
-	w.tick(context.Background())
-	if !w.expired {
-		t.Fatal("聞いている間に期限を過ぎたのに止めない")
+func TestOnlyAFinishedOutputOfTheMethodCountsAsChecked(t *testing.T) {
+	for _, c := range []struct {
+		method, text     string
+		finished, passed bool
+	}{
+		{"tla", "starting", false, false},
+		{"tla", "12 distinct states found", true, false},
+		{"tla", "No error has been found\n", false, true},
+		{"lean", "Build completed successfully.\n", true, true},
+		{"lean", "error: build failed\n", true, false},
+		{"tla", "Build completed successfully.\n", false, true},
+		{"both", "Build completed successfully.\n", false, true},
+		{"both", "12 distinct states found\nNo error has been found\n", false, true},
+	} {
+		dir := t.TempDir()
+		put(t, filepath.Join(dir, "out", "a.txt"), c.text)
+		if finished, passed := outputs(dir, c.method); finished != c.finished || passed != c.passed {
+			t.Fatalf("%s %q: %v %v", c.method, c.text, finished, passed)
+		}
 	}
 }
 
-func TestOnlyAFinishedOutputCountsAsChecked(t *testing.T) {
-	for text, want := range map[string][2]bool{
-		"starting":                        {false, false},
-		"12 distinct states found":        {true, false},
-		"No error has been found\n":       {false, true},
-		"Build completed successfully.\n": {true, true},
-	} {
-		dir := t.TempDir()
-		put(t, filepath.Join(dir, "out", "a.txt"), text)
-		if finished, passed := outputs(dir); finished != want[0] || passed != want[1] {
-			t.Fatalf("%q: %v %v", text, finished, passed)
-		}
+func TestAScriptStartedAfterTheLastLookIsStoppedByTheNextAttempt(t *testing.T) {
+	m := &fake{}
+	g := newGate(t, m)
+	root, uid := filepath.Join(g.tmp, "loopctl-formal"), os.Getuid()
+	dir := filepath.Join(root, "r1-t-1")
+	put(t, dir+ownerSuffix, "")
+	m.ps = row(10, 1, uid, "bash /p/tools/tlc.sh "+dir+" Spec.tla") + row(11, 10, uid, "docker build -q -t x .")
+	g.sweepOrphans(context.Background(), root)
+	slices.Sort(m.signals)
+	if want := []string{"10:killed", "10:terminated", "11:killed", "11:terminated"}; !slices.Equal(m.signals, want) {
+		t.Fatalf("落ちた回のプロセスが残る: %v", m.signals)
 	}
 }

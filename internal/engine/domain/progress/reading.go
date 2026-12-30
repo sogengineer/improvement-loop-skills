@@ -11,6 +11,7 @@ type Reading struct {
 	mainHead string
 	state    string
 	commits  int
+	unbound  bool
 }
 
 func NewIntakeReading(themes []Adopted) Reading {
@@ -32,6 +33,9 @@ func NewTreeReading(tree string) Reading {
 func NewPublishReading(tree, mainHead, state string) Reading {
 	return Reading{tree: tree, mainHead: mainHead, state: state}
 }
+
+// WHY: 特定の穴を残すかの問いで、ステップの承認（DB の形の変更など）まで得たことにしない
+func NewNarrowAskReading() Reading { return Reading{unbound: true} }
 
 func (r Reading) MainHead() string { return r.mainHead }
 func (r Reading) State() string    { return r.state }

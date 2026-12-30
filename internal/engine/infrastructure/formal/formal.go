@@ -31,8 +31,6 @@ const (
 	graceSpan      = domain.Span(2000)
 	commandTimeout = 20 * time.Second
 	ownerSuffix    = ".owner"
-	heavySuffix    = ".heavy"
-	procsSuffix    = ".procs"
 	psColumns      = 4
 )
 
@@ -87,6 +85,7 @@ func (g gate) Open(ctx context.Context, cwd, name string, until domain.Instant) 
 	if _, err := g.host.Output(ctx, "docker", "info"); err != nil {
 		return shape.Formal{}, wrap.SkipNoDocker
 	}
+	g.dropStaleLock(ctx, nil)
 	dir := filepath.Join(root, name)
 	owner, err := oslock.TryLock(dir + ownerSuffix)
 	if err != nil {
@@ -98,7 +97,7 @@ func (g gate) Open(ctx context.Context, cwd, name string, until domain.Instant) 
 		g.release(context.WithoutCancel(ctx), dir, owner)
 		return w.expired
 	}
-	return shape.Formal{Dir: dir, Watch: watched, Outputs: func() (bool, bool) { return outputs(dir) }}, ""
+	return shape.Formal{Dir: dir, Watch: watched, Outputs: func(method string) (bool, bool) { return outputs(dir, method) }}, ""
 }
 
 func (w *watch) around(ctx context.Context, agent func()) {
@@ -146,8 +145,6 @@ func (g gate) sweepOrphans(ctx context.Context, root string) {
 // WHY: 片付けられなかった回の控えを消すと、残ったコンテナを次の試行が見つけられない
 func (g gate) release(ctx context.Context, dir string, owner *os.File) {
 	if g.sweep(ctx, dir) {
-		_ = os.Remove(dir + heavySuffix) // WHY: 控えが無ければ消す物も無い
-		_ = os.Remove(dir + procsSuffix) // WHY: 控えが無ければ消す物も無い
 		_ = os.Remove(dir + ownerSuffix) // WHY: 残っても次の回が片付け直すだけ
 	}
 	_ = owner.Close() // WHY: 閉じられなくても、プロセスの終わりで OS が外す
@@ -160,7 +157,6 @@ type watch struct {
 	expired     bool
 }
 
-// WHY: docker の応答は遅くなるので、聞く時間は期限で打ち切り、聞いた後の時刻でもう1度比べる
 func (w *watch) tick(ctx context.Context) (pause domain.Span) {
 	now, deadline := w.now(), w.until
 	if _, err := os.Stat(w.dir); err == nil && w.from == 0 {
@@ -169,36 +165,12 @@ func (w *watch) tick(ctx context.Context) (pause domain.Span) {
 	if w.from != 0 {
 		deadline = min(deadline, w.from.Add(checkLimit))
 	}
-	if now < deadline {
-		looking, cancel := context.WithTimeout(ctx, time.Duration(deadline-now)*time.Millisecond)
-		defer cancel()
-		if ids, _ := w.containers(looking, w.dir); len(ids) > 0 { // WHY: 聞けない回は、次の回がもう1度聞く
-			w.keepHeavy(w.dir)
-		}
-		_, _ = w.observe(looking, w.dir) // WHY: 控えるだけで、止めるのは期限の後
-		now = w.now()
-	}
 	if now >= deadline {
 		w.expired = true
 		w.sweep(ctx, w.dir)
 		return pollSpan
 	}
 	return min(pollSpan, domain.Span(deadline-now))
-}
-
-func (g gate) heavyLock() (path, made string) {
-	path = filepath.Join(g.tmp, "proofsniff-heavy.lock")
-	if info, err := os.Stat(path); err == nil {
-		made = strconv.FormatInt(info.ModTime().UnixNano(), 10)
-	}
-	return path, made
-}
-
-// WHY: 道具は重い検査を同時に1つしか動かさないので、自分のコンテナが動く間のロックは自分の物
-func (g gate) keepHeavy(dir string) {
-	if _, made := g.heavyLock(); made != "" {
-		_ = os.WriteFile(dir+heavySuffix, []byte(made), 0o600) // WHY: 控えられなければロックに触らないだけ
-	}
 }
 
 func (g gate) containers(ctx context.Context, dir string) (mine []string, err error) {
@@ -234,15 +206,22 @@ func mentions(command, dir string) bool {
 type table struct {
 	command  map[int]string
 	children map[int][]int
+	scripts  map[int]string
 }
 
-// WHY: 返すのは、同じ利用者のプロセスの、番号と起動の文と親子
+// WHY: 重い検査のロックを取るのはこの2つの道具だけで、docker を呼ぶのもその中から
+func script(word string) bool {
+	name := filepath.Base(word)
+	return name == "tlc.sh" || name == "lean.sh"
+}
+
+// WHY: 止めるのは同じ利用者の物だけだが、ロックの持ち主はほかの利用者でも見落とせない
 func (g gate) processes(ctx context.Context) (t table, err error) {
-	t = table{command: map[int]string{}, children: map[int][]int{}}
+	t = table{command: map[int]string{}, children: map[int][]int{}, scripts: map[int]string{}}
 	listed, err := g.host.Output(ctx, "ps", "-A", "-ww", "-o", "pid=,ppid=,uid=,command=")
 	for _, row := range strings.Split(listed, "\n") {
 		cells := strings.Fields(row)
-		if len(cells) < psColumns || cells[2] != strconv.Itoa(os.Getuid()) {
+		if len(cells) < psColumns {
 			continue
 		}
 		pid, perr := strconv.Atoi(cells[0])
@@ -250,8 +229,14 @@ func (g gate) processes(ctx context.Context) (t table, err error) {
 		if perr != nil || aerr != nil || pid == os.Getpid() {
 			continue
 		}
-		t.command[pid] = strings.Join(cells[psColumns-1:], " ")
-		t.children[parent] = append(t.children[parent], pid)
+		command := strings.Join(cells[psColumns-1:], " ")
+		if slices.ContainsFunc(cells[psColumns-1:], script) {
+			t.scripts[pid] = command
+		}
+		if cells[2] == strconv.Itoa(os.Getuid()) {
+			t.command[pid] = command
+			t.children[parent] = append(t.children[parent], pid)
+		}
 	}
 	return t, err
 }
@@ -268,60 +253,51 @@ func (t table) under(roots ...int) (out []int) {
 	return out
 }
 
-// WHY: 場所を引数に持つだけでは人の tail も当たる。エンジンの子孫だった物を控え、その控えだけを止める
-func (g gate) observe(ctx context.Context, dir string) (mine map[int]string, err error) {
+// WHY: 場所を持つだけでは人の tail も当たる。落ちた回の残りは親が替わるので、親子では選べない
+func (g gate) own(ctx context.Context, dir string) (mine map[int]string, err error) {
 	t, err := g.processes(ctx)
 	var roots []int
-	kept, _ := os.ReadFile(dir + procsSuffix) // WHY: 控えが無ければ、まだ何も見ていない
-	for _, row := range strings.Split(string(kept), "\n") {
-		number, command, _ := strings.Cut(row, "\t")
-		if pid, perr := strconv.Atoi(number); perr == nil && t.command[pid] == command {
-			roots = append(roots, pid)
-		}
-	}
-	for _, pid := range t.under(t.children[os.Getpid()]...) {
-		if mentions(t.command[pid], dir) {
+	for pid, command := range t.command {
+		words := strings.Fields(command)
+		if slices.ContainsFunc(words[:min(2, len(words))], script) && mentions(command, dir) {
 			roots = append(roots, pid)
 		}
 	}
 	mine = map[int]string{}
-	owned := t.under(roots...)
-	rows := make([]string, 0, len(owned))
-	for _, pid := range owned {
+	for _, pid := range t.under(roots...) {
 		mine[pid] = t.command[pid]
-		rows = append(rows, strconv.Itoa(pid)+"\t"+mine[pid])
-	}
-	if err == nil {
-		_ = os.WriteFile(dir+procsSuffix, []byte(strings.Join(rows, "\n")), 0o600) // WHY: 控えられなければ、落ちた回の残りを止めないだけ
-	}
-	if t.building(mine) {
-		g.keepHeavy(dir)
 	}
 	return mine, err
 }
 
-// WHY: 道具はロックを取ってから docker を呼び、組み立ての間はコンテナが無い
-func (t table) building(mine map[int]string) bool {
-	runs := func(command string, at int, names ...string) bool {
-		words := strings.Fields(command)
-		return len(words) > at && slices.Contains(names, filepath.Base(words[at]))
+// WHY: 持ち主を時刻で覚えると、覚える前に替わったロックを消す。道具が居る間は誰の物でも触らない
+func (g gate) dropStaleLock(ctx context.Context, killed map[int]string) {
+	path := filepath.Join(g.tmp, "proofsniff-heavy.lock")
+	before, err := os.Stat(path)
+	if err != nil {
+		return
 	}
-	for pid, command := range mine {
-		if runs(command, 1, "tlc.sh", "lean.sh") &&
-			slices.ContainsFunc(t.under(pid), func(child int) bool { return runs(t.command[child], 0, "docker") }) {
-			return true
+	t, err := g.processes(ctx)
+	if err != nil {
+		return
+	}
+	for pid, command := range t.scripts {
+		if killed[pid] != command {
+			return
 		}
 	}
-	return false
+	// WHY: 聞いている間に作り直されたロックは、今の持ち主の物
+	if after, err := os.Stat(path); err == nil && after.ModTime().Equal(before.ModTime()) {
+		_ = os.Remove(path) // WHY: 道具が先に消していれば、消す物が無い
+	}
 }
 
 // WHY: 返すのは、止め切れたと確かめられたか
 func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
 	if ids, _ := g.containers(ctx, dir); len(ids) > 0 { // WHY: 聞けたかは、止めた後の問い合わせで見る
-		g.keepHeavy(dir)
 		_, _ = g.host.Output(ctx, append([]string{"docker", "kill"}, ids...)...) // WHY: 止まったかは、この後で聞き直す
 	}
-	mine, listed := g.observe(ctx, dir)
+	mine, listed := g.own(ctx, dir)
 	if len(mine) > 0 {
 		for pid := range mine {
 			g.signal(pid, syscall.SIGTERM)
@@ -340,18 +316,15 @@ func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
 	if len(left) > 0 || err != nil || listed != nil {
 		return false
 	}
-	if path, made := g.heavyLock(); made != "" {
-		if kept, err := os.ReadFile(dir + heavySuffix); err == nil && string(kept) == made {
-			_ = os.Remove(path) // WHY: 道具が先に消していれば、消す物が無い
-		}
-	}
+	g.dropStaleLock(ctx, mine)
 	return true
 }
 
-// WHY: 1つでも通れば良いとすると、前の成功が、直した後に調べ直していない反例を隠す
-func outputs(dir string) (finished, passed bool) {
+// WHY: 1つの成功で通すと直す前の出力が反例を隠し、手法を見ないと流していない検査が調べたことになる
+func outputs(dir, method string) (finished, passed bool) {
 	paths, _ := filepath.Glob(filepath.Join(dir, "out", "*.txt")) // WHY: 誤りは型の書き損じだけ
 	passed = len(paths) > 0
+	tla, lean := false, false
 	for _, path := range paths {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -360,8 +333,9 @@ func outputs(dir string) (finished, passed bool) {
 		}
 		text := string(raw)
 		built := strings.Contains(text, "Build completed successfully")
-		finished = finished || built || strings.Contains(text, "distinct states found")
+		tla = tla || strings.Contains(text, "distinct states found")
+		lean = lean || built || strings.Contains(text, "build failed")
 		passed = passed && (built || strings.Contains(text, "No error has been found"))
 	}
-	return finished, passed
+	return map[string]bool{"tla": tla, "lean": lean, "both": tla && lean}[method], passed
 }

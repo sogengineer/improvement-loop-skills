@@ -31,7 +31,7 @@ type Order struct {
 type Formal struct {
 	Dir     string
 	Watch   func(agent func()) (expired bool)
-	Outputs func() (finished, passed bool)
+	Outputs func(method string) (finished, passed bool)
 }
 
 type CheckResult struct {

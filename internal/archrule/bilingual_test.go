@@ -77,7 +77,7 @@ var bilingualFixed = map[string][]string{
 	"internal/engine/application/reply/shape_formal.go": {"。手順0の表のどの行に当たるかと、その訳", "。調べる対象。checked と skipped で要る",
 		"。置いた前提と大きさ。checked で要る", "。起きる順番。open は問いの premise に収まる長さ", "。仕様に書かなかった動き",
 		// WHY: 画面に出す文でなく、返答の中の証明されたという言い方を日英の両方で探す型
-		`(?i)証明(され|した|済)|正しいと保証|正しさを保証|\bprove[dn]\b`},
+		`(?i)証明($|[^書])|正しいと保証|正しさを保証|\bprov(e|ed|en|es)\b|\bproofs?\b`},
 
 	// WHY: 日本語の問いだけが通る道の字と、日本語のかっこも読む型。英語の問いの断りには出ない
 	"internal/engine/application/reply/plain.go":    {"記号", `(^|[\s（(「])/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`, `([{<"'*“‘（「『`},

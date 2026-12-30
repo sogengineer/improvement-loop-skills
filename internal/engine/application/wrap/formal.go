@@ -34,23 +34,32 @@ const (
 type formalTurn struct {
 	run     shape.Formal
 	skip    string
-	answers []formalAnswer
+	asked   []string
+	proceed map[string]bool
 	expired bool
 }
 
-// WHY: 答えは問いの id しか持たないので、どの反例への答えかは、問うた前提の文で照らす
-type formalAnswer struct {
-	premise string
-	proceed bool
+// WHY: 答えは問いの id しか持たないので、問うた前提を反例の順番そのものにして、字の一致で照らす
+func (f *formalTurn) answered(order string, proceed bool) {
+	if f.proceed == nil {
+		f.proceed = map[string]bool{}
+	}
+	if _, known := f.proceed[order]; !known {
+		f.asked = append(f.asked, order)
+	}
+	f.proceed[order] = proceed
 }
 
-func (f formalTurn) allows(order string) (ok bool) {
-	for _, a := range f.answers {
-		if strings.Contains(a.premise, order) {
-			ok = a.proceed
+// WHY: 飛ばした回の記録から問うた反例が消えると、残した穴も直すと決めた穴も PR で読めない
+func (f formalTurn) carried() (out []result.Counterexample) {
+	for _, order := range f.asked {
+		state := "open"
+		if f.proceed[order] {
+			state = "accepted"
 		}
+		out = append(out, result.Counterexample{Order: order, State: state})
 	}
-	return ok
+	return out
 }
 
 func formalPremise(e domain.Entry) string {
@@ -60,7 +69,7 @@ func formalPremise(e domain.Entry) string {
 	}
 	for _, q := range r.Questions {
 		if q.ID == FormalQuestion {
-			return q.Premise
+			return strings.TrimSpace(q.Premise)
 		}
 	}
 	return ""
@@ -95,7 +104,7 @@ func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 			}
 		case e.Kind() == domain.Answered && json.Unmarshal([]byte(e.Answer()), &a) == nil:
 			if a.Question == FormalQuestion && premise != "" {
-				f.answers = append(f.answers, formalAnswer{premise: premise, proceed: a.Choice == FormalProceed})
+				f.answered(premise, a.Choice == FormalProceed)
 			}
 		}
 	}
@@ -137,7 +146,7 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	}
 	if f.skip != "" {
 		reason := message.New("エンジンが飛ばした", "Skipped by the engine").In(w.d.Language)
-		res.Design.FormalCheck = &result.FormalCheck{Verdict: "skipped", Skip: f.skip, Reason: reason}
+		res.Design.FormalCheck = &result.FormalCheck{Verdict: "skipped", Skip: f.skip, Reason: reason, Counterexamples: f.carried()}
 		return nil
 	}
 	c := res.Design.FormalCheck
@@ -151,19 +160,29 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	has := func(state string) bool {
 		return slices.ContainsFunc(c.Counterexamples, func(x result.Counterexample) bool { return x.State == state })
 	}
+	listed := map[string]bool{}
 	for _, x := range c.Counterexamples {
-		if x.State == "accepted" && !f.allows(x.Order) {
-			say(message.New("accepted の反例の order を premise に書いた問い formal-check-left に、proceed と答えた記録が無い。open にして問う",
-				"No one answered proceed to a question formal-check-left whose premise has the order of an accepted counterexample. Mark it open and ask"))
+		order := strings.TrimSpace(x.Order)
+		listed[order] = true
+		if x.State == "accepted" && !f.proceed[order] {
+			say(message.New("accepted の反例の order と同じ字を premise にした問い formal-check-left に、proceed と答えた記録が無い。open にして問う",
+				"No one answered proceed to a question formal-check-left whose premise is exactly the order of an accepted counterexample. Mark it open and ask"))
+		}
+	}
+	// WHY: 反例を書かずに済むと、直すと答えた穴が、直しも調べ直しも無しで実装へ進む
+	for _, order := range f.asked {
+		if c.Verdict == "not_needed" || !listed[order] {
+			say(message.New("問うた反例 %q が formal_check.counterexamples に無いか、verdict が not_needed。同じ order で残し、直して調べ直すか問う",
+				"The counterexample %q that was asked about is missing from formal_check.counterexamples, or the verdict is not_needed. Keep it with the same order, then fix and recheck or ask", order))
 		}
 	}
 	if c.Verdict != "checked" {
 		return out
 	}
-	switch finished, passed := f.run.Outputs(); {
+	switch finished, passed := f.run.Outputs(c.Method); {
 	case !finished:
-		say(message.New("verdict が checked なのに、作業フォルダの out/ に検査が終わった出力が無い",
-			"The verdict is checked, but out/ in the work folder has no output of a finished check"))
+		say(message.New("verdict が checked なのに、作業フォルダの out/ に method の検査が終わった出力が無い",
+			"The verdict is checked, but out/ in the work folder has no finished output for the method"))
 	case !passed && !has("open") && !has("accepted"):
 		say(message.New("残した反例が無いのに、作業フォルダの out/ に通った出力が無い",
 			"No counterexample is left, but out/ in the work folder has no output of a passed check"))

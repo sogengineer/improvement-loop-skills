@@ -282,7 +282,7 @@ func (f *fakeFormal) Open(_ context.Context, _, name string, until domain.Instan
 		return shape.Formal{}, f.skip
 	}
 	return shape.Formal{Dir: "/formal/" + name, Watch: func(agent func()) bool { agent(); f.stopped++; return f.expired },
-		Outputs: func() (bool, bool) { return f.finished, f.passed }}, ""
+		Outputs: func(string) (bool, bool) { return f.finished, f.passed }}, ""
 }
 
 type fakeOutcomes struct {

@@ -4,6 +4,7 @@ package engine
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
@@ -35,6 +36,8 @@ func Readings(e domain.Entry) progress.Reading {
 		return progress.NewTreeReading("")
 	}
 	switch {
+	case slices.ContainsFunc(r.Questions, func(q result.Question) bool { return q.ID == wrap.FormalQuestion }):
+		return progress.NewNarrowAskReading()
 	case r.Intake != nil:
 		var themes []progress.Adopted
 		for _, req := range r.Intake.Requests {

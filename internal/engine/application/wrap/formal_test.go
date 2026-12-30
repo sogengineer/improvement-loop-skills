@@ -59,7 +59,7 @@ func formalAnswered(question, choice string) domain.Entry {
 func formalAsked(t *testing.T, order string) domain.Entry {
 	t.Helper()
 	e, err := domain.NewJudgedEntry(domain.NewStamp(1, 1, "r1/t", 1), domain.NewRun(domain.StepDesign, domain.NewTarget("t", ""), 1), domain.GateAsk, false,
-		`{"questions":[{"id":"formal-check-left","premise":"`+order+`、という順番が残ります"}]}`)
+		`{"questions":[{"id":"formal-check-left","premise":"`+order+`"}]}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,5 +195,34 @@ func TestOtherStepsAndLoopsWithoutTheSettingDoNotOpenAFormalCheck(t *testing.T) 
 	got := mustRun(t, r, formalOrder())
 	if len(f.names) != 0 || seen.by != "plain" || got.Result.Design.FormalCheck != nil {
 		t.Fatalf("%v %+v", f.names, seen)
+	}
+}
+
+func TestAnAskedCounterexampleCannotBeDroppedFromTheNextReply(t *testing.T) {
+	entries := []domain.Entry{formalAsked(t, "取る前に切れる"), formalAnswered("formal-check-left", "fix")}
+	for name, check := range map[string]result.FormalCheck{
+		"要らないと言い直す":  {Verdict: "not_needed"},
+		"反例を省いて調べた":  {Verdict: "checked"},
+		"反例を省いて飛ばした": {Verdict: "skipped"},
+	} {
+		r, _ := formalRig(&fakeFormal{finished: true, passed: true}, entries, &check)
+		if got := mustRun(t, r, formalOrder()); got.Reason == domain.ReplyRecorded {
+			t.Fatalf("%s: 直すと答えた反例が消えて通った", name)
+		}
+	}
+	r, _ := formalRig(&fakeFormal{skip: SkipNoDocker}, entries, nil)
+	got := mustRun(t, r, formalOrder())
+	if left := got.Result.Design.FormalCheck.Counterexamples; len(left) != 1 || left[0].State != "open" {
+		t.Fatalf("飛ばした記録に問うた反例が無い: %+v", left)
+	}
+}
+
+func TestAnAnswerDoesNotCoverAnotherCounterexampleNamedInThePremise(t *testing.T) {
+	entries := []domain.Entry{formalAsked(t, "再開が重なる場合は直しましたが、取る前に切れる場合が残ります"), formalAnswered("formal-check-left", "proceed")}
+	check := result.FormalCheck{Verdict: "checked", Counterexamples: []result.Counterexample{
+		{Order: "再開が重なる", State: "accepted"}, {Order: "取る前に切れる", State: "accepted"}}}
+	r, _ := formalRig(&fakeFormal{finished: true}, entries, &check)
+	if got := mustRun(t, r, formalOrder()); got.Reason == domain.ReplyRecorded {
+		t.Fatal("前提の一部に書いた反例まで、残すと答えたことになる")
 	}
 }

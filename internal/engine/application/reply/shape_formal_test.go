@@ -40,7 +40,7 @@ func shapeFormalReply(check any, extra string) string {
 	return fenced(`{"design":` + string(raw) + extra + `}`)
 }
 
-const shapeFormalQuestion = `,"questions":[{"id":"formal-check-left","kind":"decision","title":"穴を残しますか","premise":"取る前に切れると、2つが取る順番が残ります","choices":[` +
+const shapeFormalQuestion = `,"questions":[{"id":"formal-check-left","kind":"decision","title":"穴を残しますか","premise":"2つが取る","choices":[` +
 	`{"id":"proceed","label":"残して進める","effect":"穴が残ります"},{"id":"stop","label":"やめる","effect":"テーマを止めます"}],"recommended":"stop","why":"穴が残るためです"}]`
 
 func shapeFormalSaid(t *testing.T, reply string) string {
@@ -103,10 +103,10 @@ func TestAnUnrelatedQuestionDoesNotCoverAnOpenCounterexample(t *testing.T) {
 	open := shapeFormalEdited("counterexamples", []any{shapeFormalFields{"order": "2つが取る", "state": "open", "criterion": "c1", "test": "lock/a_test.go"}})
 	for name, question := range map[string]string{
 		"別の id":       strings.Replace(shapeFormalQuestion, "formal-check-left", "other-question", 1),
-		"順番が書いていない":   strings.Replace(shapeFormalQuestion, "2つが取る順番", "穴", 1),
+		"順番が書いていない":   strings.Replace(shapeFormalQuestion, `"premise":"2つが取る"`, `"premise":"2つが取る順番が残ります"`, 1),
 		"proceed が無い": strings.Replace(shapeFormalQuestion, `"id":"proceed"`, `"id":"go-on"`, 1),
 	} {
-		if said := shapeFormalSaid(t, shapeFormalReply(open, question)); !strings.Contains(said, "order をそのまま書く") {
+		if said := shapeFormalSaid(t, shapeFormalReply(open, question)); !strings.Contains(said, "order と同じ字だけにする") {
 			t.Errorf("%s の問いで通る: %s", name, said)
 		}
 	}
@@ -138,7 +138,7 @@ func TestEveryCheckedOrderNeedsACriterionAndATestInTheSlice(t *testing.T) {
 
 func TestTheReplyRefusesTextThatCannotGoIntoThePullRequest(t *testing.T) {
 	for _, bad := range []string{
-		"/Users/someone/work を調べた", "コミット 1a2b3c4d5e を調べた", "性質は証明されました", "正しいと保証します", "It is proved.", "Proven safe",
+		"/Users/someone/work を調べた", "コミット 1a2b3c4d5e を調べた", "性質は証明されました", "正しいと保証します", "It is proved.", "Proven safe", "実装が正しいことを証明しました", "設計の正しさの証明です", "This is a proof.",
 	} {
 		for key, check := range map[string]shapeFormalFields{
 			"reason":      shapeFormalEdited("reason", bad),

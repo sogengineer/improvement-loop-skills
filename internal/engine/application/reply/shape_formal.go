@@ -24,7 +24,7 @@ const (
 	shapeFormalStateAccept = "accepted"
 )
 
-var shapeFormalOverclaim = regexp.MustCompile(`(?i)証明(され|した|済)|正しいと保証|正しさを保証|\bprove[dn]\b`)
+var shapeFormalOverclaim = regexp.MustCompile(`(?i)証明($|[^書])|正しいと保証|正しさを保証|\bprov(e|ed|en|es)\b|\bproofs?\b`)
 
 //declscope:shared
 type shapeFormalMode int
@@ -104,21 +104,24 @@ func shapeFormalAskProblems(top map[string]any, questions []map[string]any) []me
 	var open []string
 	for _, row := range rowsOf(check, "counterexamples") {
 		if order, _ := row["order"].(string); row["state"] == shapeFormalStateOpen {
-			open = append(open, order)
+			open = append(open, strings.TrimSpace(order))
 		}
 	}
-	if len(open) == 0 {
-		return nil
-	}
+	// WHY: 前提にほかの字があると、そこに書いた別の反例まで、同じ答えで残せることになる
+	asked, wrong := false, false
 	for _, q := range questions {
+		if q["id"] != wrap.FormalQuestion {
+			continue
+		}
 		premise, _ := q["premise"].(string)
 		proceeds := slices.ContainsFunc(rowsOf(q, "choices"), func(c map[string]any) bool { return c["id"] == wrap.FormalProceed })
-		if q["id"] == wrap.FormalQuestion && proceeds && slices.ContainsFunc(open, func(order string) bool { return strings.Contains(premise, order) }) {
-			return nil
-		}
+		asked, wrong = true, wrong || !proceeds || !slices.Contains(open, strings.TrimSpace(premise))
 	}
-	return []message.Text{message.New("直っていない（open）反例を問うときは、id を %s にし、id が %s の選択肢を入れ、premise に open の反例の order をそのまま書く",
-		"To ask about an open counterexample, set the id to %s, include a choice with the id %s, and copy the order of an open counterexample into the premise", wrap.FormalQuestion, wrap.FormalProceed)}
+	if !wrong && (asked || len(open) == 0) {
+		return nil
+	}
+	return []message.Text{message.New("直っていない（open）反例を問うときは、id を %s にし、id が %s の選択肢を入れ、premise を open の反例の order と同じ字だけにする",
+		"To ask about an open counterexample, set the id to %s, include a choice with the id %s, and make the premise exactly the order of an open counterexample", wrap.FormalQuestion, wrap.FormalProceed)}
 }
 
 func shapeFormalMissing(check map[string]any) []message.Text {
