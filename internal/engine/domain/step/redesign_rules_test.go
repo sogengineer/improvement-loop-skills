@@ -76,8 +76,9 @@ func (s *redesignSim) start(r *rapid.T, st step.Start) {
 func (s *redesignSim) plan(r *rapid.T) []progress.Slice {
 	s.designs++
 	t, version := s.theme(), "v"+strconv.Itoa(s.designs)
-	var plan []progress.Slice
-	for _, id := range []string{"a", "b", "c"}[:rapid.IntRange(1, 3).Draw(r, "slices")] {
+	ids := []string{"a", "b", "c"}[:rapid.IntRange(1, 3).Draw(r, "slices")]
+	plan := make([]progress.Slice, 0, len(ids))
+	for _, id := range ids {
 		if t.SliceUsed(id) {
 			id += version
 		}
