@@ -436,6 +436,12 @@
   line-height: var(--text-body-leading);
 }
 
+.lb-window-language {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-end: var(--spacing-1);
+}
+
 .lb-confirm-actions {
   display: flex;
   flex-wrap: wrap;

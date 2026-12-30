@@ -15,6 +15,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/pulls"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -166,6 +167,20 @@ func TestAFailureIsReturnedAndLoggedOnOneLine(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
 	if len(lines) != 2 || !strings.Contains(lines[0], "boom second") {
+		t.Fatalf("%q", log)
+	}
+}
+
+func TestTheFailureIsLoggedInTheChosenLanguage(t *testing.T) {
+	gh, _, _ := newFakeGH(t)
+	gh.set("fail", "")
+	log := &bytes.Buffer{}
+	g := New(&source.GitHub{}, log, message.English)
+	if g.SetDraft("o/r", 1, false) == nil || g.SetDraft("o/r", 0, false) == nil {
+		t.Fatal("失敗が誤りにならない")
+	}
+	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "gh pr ready 1 -R o/r failed: ") || !strings.HasPrefix(lines[1], "Arguments that can't") {
 		t.Fatalf("%q", log)
 	}
 }

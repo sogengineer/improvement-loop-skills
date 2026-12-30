@@ -9,6 +9,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -38,6 +39,24 @@ func TestSummaryIsTheWhyOfTheFirstAdoptedRequest(t *testing.T) {
 	}
 	if !themeOf(t, v, "甲").Human || themeOf(t, v, "乙").Human {
 		t.Error("人の要求のテーマの区別が違う")
+	}
+}
+
+func TestSummaryDoesNotDependOnTheLanguage(t *testing.T) {
+	r := newRecord(t, 1)
+	r.run("r1", domain.StepIntake, 1, domain.GatePass, result.Step{Intake: &result.Intake{Requests: []result.Request{
+		adopt("甲", "ai", "Untitled"), adopt("乙", "ai", "題の無いもの"), adopt("丙", "ai", "（src/a.go）"),
+	}}})
+	for _, language := range []message.Language{message.Japanese, message.English} {
+		v := r.view(boardview.Snapshot{Held: true, Language: language})
+		if got := themeOf(t, v, "甲").Summary; got == nil || *got != "Untitled" {
+			t.Errorf("%s 甲の概要: %v", language, got)
+		}
+		for _, name := range []string{"乙", "丙"} {
+			if got := themeOf(t, v, name).Summary; got != nil {
+				t.Errorf("%s %s の概要は空のはず: %q", language, name, *got)
+			}
+		}
 	}
 }
 

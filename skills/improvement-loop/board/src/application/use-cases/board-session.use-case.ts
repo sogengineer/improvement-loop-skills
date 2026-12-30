@@ -2,6 +2,7 @@ import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
 import type { ChangeSink } from "@/application/ports/change-sink.port";
 import type { Clock } from "@/application/ports/clock.port";
+import type { LanguageChoice } from "@/application/ports/language.port";
 import type { Location } from "@/application/ports/location.port";
 import type { AlertText, Notifier } from "@/application/ports/notifier.port";
 import type { Prefs } from "@/application/ports/prefs.port";
@@ -11,6 +12,7 @@ import { initialState, type ScreenAction, type ScreenState } from "@/application
 import { addSteering } from "@/application/use-cases/add-steering.use-case";
 import { changePulls } from "@/application/use-cases/change-pulls.use-case";
 import {
+  boardAgain,
   type Reads,
   readOnce,
   readOrder,
@@ -23,6 +25,7 @@ import { type Flights, sayTalk, stopTalk } from "@/application/use-cases/talk.us
 import { turnWatcher } from "@/application/use-cases/turn-alerts.use-case";
 import type { SendResult } from "@/contract/loop-board.types";
 import type { Change } from "@/domain/changes";
+import type { Language } from "@/domain/language";
 import { isMerging } from "@/domain/merging";
 import { type OpenDetail, openDetail } from "@/domain/open-detail";
 import type { ItemDetail } from "@/domain/poll-plan";
@@ -42,6 +45,7 @@ export type BoardPorts = {
   readonly changes: ChangeSink;
   readonly steers: SteerSink;
   readonly talks: TalkSink;
+  readonly language: LanguageChoice;
 };
 
 /** 新設: 画面の根が使う手順の組。画面は口を直に読まず、この手順だけを呼ぶ（流用しない） */
@@ -51,8 +55,9 @@ export type BoardSession = {
     dispatch: (action: ScreenAction) => void,
     current: () => ScreenState,
     tick: (now: number) => void,
-    alertText: AlertText,
+    alertText: (language: Language) => AlertText,
   ) => () => void;
+  readonly chooseLanguage: (dispatch: (action: ScreenAction) => void, language: Language) => void;
   readonly askAlerts: (dispatch: (action: ScreenAction) => void) => void;
   readonly go: (route: Route) => void;
   readonly read: (dispatch: (action: ScreenAction) => void, open: OpenDetail | null) => void;
@@ -134,7 +139,7 @@ function start(
   dispatch: (action: ScreenAction) => void,
   current: () => ScreenState,
   tick: (now: number) => void,
-  alertText: AlertText,
+  alertText: (language: Language) => AlertText,
 ): () => void {
   let stopped = false;
   const isStopped = (): boolean => stopped;
@@ -152,7 +157,7 @@ function start(
       ports.urlHash.push(formatRoute(target));
     }
   });
-  const watch = turnWatcher(ports, alertText);
+  const watch = turnWatcher(ports, () => alertText(current().language));
   runPolling({
     source: ports.source,
     clock: ports.clock,
@@ -198,6 +203,23 @@ function askAlerts(ports: BoardPorts, dispatch: (action: ScreenAction) => void):
     .catch(() => {
       dispatch({ type: "alertsChanged", permission: ports.notifier.permission() });
     });
+}
+
+/** 前の言語の読みが後から届いても上書きしないように無効にしてから、サーバーの字を読み直す */
+function chooseLanguage(
+  ports: BoardPorts,
+  running: Running,
+  dispatch: (action: ScreenAction) => void,
+  language: Language,
+): void {
+  ports.language.choose(language);
+  dispatch({ type: "languageChosen", language });
+  running.reads.board.expire();
+  running.reads.theme.expire();
+  const { source, clock } = ports;
+  boardAgain({ source, clock, reads: running.reads, opened: () => running.opened() }, dispatch).catch(() => {
+    running.halt();
+  });
 }
 
 /** 記録できたときと番が終わっていたときは読み直し、前の画面に戻って見えないようにしてから返りを知らせる */
@@ -263,6 +285,7 @@ export function boardSession(ports: BoardPorts): BoardSession {
         parseRoute(ports.urlHash.read()),
         ports.notifier.permission(),
         ports.answers.enabled(),
+        ports.language.current(),
       );
       const sending = { ...state.sending, drafts: ports.prefs.readDrafts() };
       const steering = { ...state.steering, drafts: ports.prefs.readSteers() };
@@ -275,6 +298,9 @@ export function boardSession(ports: BoardPorts): BoardSession {
     },
     askAlerts: (dispatch) => {
       askAlerts(ports, dispatch);
+    },
+    chooseLanguage: (dispatch, language) => {
+      chooseLanguage(ports, running, dispatch, language);
     },
     go: (route) => {
       ports.urlHash.push(formatRoute(route));

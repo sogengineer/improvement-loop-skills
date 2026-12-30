@@ -13,6 +13,7 @@ import {
   fakeAnswerSink,
   fakeChangeSink,
   fakeClock,
+  fakeLanguage,
   fakeLocation,
   fakeNotifier,
   fakePrefs,
@@ -37,6 +38,7 @@ function ports() {
     changes: fakeChangeSink(),
     steers: fakeSteerSink(),
     talks: fakeTalkSink(),
+    language: fakeLanguage(),
   };
 }
 
@@ -63,7 +65,7 @@ function started(given: BoardPorts) {
     },
     () => state,
     (now) => ticks.push(now),
-    FAKE_ALERT_TEXT,
+    () => FAKE_ALERT_TEXT,
   );
   return { session, dispatch, stop, actions, ticks, state: () => state };
 }
@@ -654,6 +656,36 @@ describe("画面の根の手順", () => {
     expect(given.urlHash.reloaded()).toBe(1);
     expect(session.now()).toBe(NOW);
     expect(session.offsetMinutes()).toBe(540);
+  });
+});
+
+describe("画面の言語の切り替え", () => {
+  it("選んだ言語を状態に入れて読み直し、読み直した字を入れられなければ手順を止める", async () => {
+    const waiting: (() => void)[] = [];
+    const given = {
+      ...ports(),
+      clock: { ...fakeClock(NOW), wait: () => new Promise<void>((resolve) => waiting.push(resolve)) },
+    };
+    const run = started(given);
+    await settle();
+    const asked = given.source.asked();
+    run.session.chooseLanguage(run.dispatch, "en");
+    await settle();
+    expect(given.language.chosen).toEqual(["en"]);
+    expect(run.state().language).toBe("en");
+    expect(given.source.asked()).toBe(asked + 1);
+    run.session.chooseLanguage((action) => {
+      if (action.type === "polled") {
+        throw new Error("x");
+      }
+    }, "ja");
+    await settle();
+    const halted = given.source.asked();
+    for (const go of waiting.splice(0)) {
+      go();
+    }
+    await settle();
+    expect(given.source.asked()).toBe(halted);
   });
 });
 

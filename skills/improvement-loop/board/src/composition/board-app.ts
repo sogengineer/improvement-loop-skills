@@ -14,6 +14,7 @@ import {
 } from "@/infrastructure/http-board-source";
 import { localPrefs } from "@/infrastructure/local-prefs";
 import { followOutsideLinks } from "@/infrastructure/outside-links";
+import { spokenLanguage } from "@/infrastructure/spoken-language";
 import { BoardRoot } from "@/interface/app/BoardRoot";
 
 /** 実体を口に結ぶのはここだけ。テストは偽物の口で作った session を BoardRoot に直に渡す */
@@ -29,6 +30,7 @@ export function boardApp(): ReactElement {
     changes: httpChangeSink,
     steers: httpSteerSink,
     talks: httpTalkSink,
+    language: spokenLanguage(localPrefs),
   });
   return createElement(BoardRoot, { session });
 }

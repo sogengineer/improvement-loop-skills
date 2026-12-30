@@ -25,6 +25,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardhttp"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/infrastructure/locale"
 )
 
 //go:embed icon/menubar.png
@@ -58,12 +59,14 @@ func run(args []string) int {
 		say(log, err)
 		return 1
 	}
-	finder := &source.Finder{Log: log}
+	// WHY: ログインシェルの環境を重ねた後に読むと、シェルの LC_ALL が OS の言語に勝つ
+	language := locale.Detect()
+	finder := &source.Finder{Log: log, Language: language}
 	locate := func() (string, error) { return loopctl.Locate(loopctlVersion) }
 	github := &source.GitHub{}
 	server := &boardhttp.Server{
 		Loops: finder.List, Screen: filepath.Join(filepath.Dir(exe), "..", "Resources", "screen"),
-		GitHub: github, Now: clock.Now, Log: log,
+		GitHub: github, Now: clock.Now, Log: log, Language: language,
 		SetApprove: source.SetApprove,
 		Run: func(args ...string) int {
 			path, err := locate()
@@ -71,14 +74,14 @@ func run(args []string) int {
 				say(log, err)
 				return -1
 			}
-			return command.Own{Path: path, Log: log}.Run(args...)
+			return command.Own{Path: path, Log: log, Language: language}.Run(args...)
 		},
 	}
 	server.Flow = &pullflow.Flow{
-		GitHub: pullwrite.New(github, log), Record: boardrecord.New(), Theme: server.Held,
+		GitHub: pullwrite.New(github, log, language), Record: boardrecord.New(), Theme: server.Held,
 		Needed: source.ApproveNeeded, Now: clock.Now, Wait: clock.Wait,
 		Confirm: func(ctx context.Context, count int) bool {
-			if err := ownercheck.Ask(ctx, wording.ConfirmMerge(count)); err != nil {
+			if err := ownercheck.Ask(ctx, wording.ConfirmMerge(count).In(language)); err != nil {
 				say(log, err)
 				return false
 			}
@@ -86,7 +89,7 @@ func run(args []string) int {
 		},
 	}
 	err = desktop.Run(desktop.Config{
-		Server: server, Finder: finder, Log: log, Version: version, Icon: menubarIcon,
+		Server: server, Finder: finder, Log: log, Version: version, Icon: menubarIcon, Language: language,
 		Hidden:      slices.Contains(args, "--hidden"),
 		Environment: func(ctx context.Context) error { return shellenv.Apply(ctx, os.Getenv("SHELL")) },
 		Loopctl: func() error {

@@ -115,6 +115,18 @@ func TestTalkStartsClaudeWithReadOnlyTools(t *testing.T) {
 	}
 }
 
+func TestTheBriefAsksForTheReplyAndNewDraftInTheLanguageOfTheMaterial(t *testing.T) {
+	brief, err := os.ReadFile("talk.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"say は、材料の `language` の言語で書く", "draft に新しく書く字も同じ言語にする", "| `language` |"} {
+		if !strings.Contains(string(brief), want) {
+			t.Errorf("依頼文に %q が無い", want)
+		}
+	}
+}
+
 func TestTalkFailsWithoutThePinnedSettings(t *testing.T) {
 	if _, err := (&Source{Loop: t.TempDir()}).Talk(context.Background(), []byte(`{}`)); err == nil {
 		t.Fatal("設定の写しが無いのに起こした")

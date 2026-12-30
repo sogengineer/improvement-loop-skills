@@ -13,6 +13,7 @@ import {
   fakeAnswerSink,
   fakeChangeSink,
   fakeClock,
+  fakeLanguage,
   fakeLocation,
   fakeNotifier,
   fakePrefs,
@@ -84,6 +85,7 @@ export function liveBoard(
     changes: done?.changes ?? fakeChangeSink(),
     steers: steer?.steers ?? fakeSteerSink(),
     talks,
+    language: fakeLanguage(),
   });
   const root = render(<BoardRoot session={session} />);
   const poll = (board: Board): void => {
@@ -167,3 +169,7 @@ export const stopNamesIn = (root: ParentNode): readonly string[] =>
 export const drawerIn = (root: ParentNode): HTMLElement | null => root.querySelector("dialog[open] .lb-drawer");
 
 export const button = (name: string | RegExp): HTMLElement => screen.getByRole("button", { name });
+
+/** 引き出しの問いの案のラジオ。言語の2択もラジオなので、引き出しの中だけを数える */
+export const choiceRadios = (): HTMLInputElement[] =>
+  screen.queryAllByRole<HTMLInputElement>("radio").filter((radio) => radio.closest(".lb-drawer") !== null);

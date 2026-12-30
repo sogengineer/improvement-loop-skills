@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const secondLane = "loop=a&lane=r1%2F%E7%94%B2"
@@ -20,8 +21,8 @@ func hitPull(number int, at int64, head string) boardview.Pull {
 	return boardview.Pull{Number: number, State: "open", Conflict: "found", Head: head, BaseHead: "base", BaseAt: &at}
 }
 
-func spotsOf(asked *[]string) func(string, string) boardview.PullConflicts {
-	return func(base, head string) boardview.PullConflicts {
+func spotsOf(asked *[]string) func(string, string, message.Language) boardview.PullConflicts {
+	return func(base, head string, _ message.Language) boardview.PullConflicts {
 		*asked = append(*asked, base+" "+head)
 		return boardview.PullConflicts{Known: head != "bad", Files: []boardview.ConflictFile{{Path: head, Mine: []string{}, Theirs: []string{}}}, More: 1}
 	}
@@ -60,7 +61,7 @@ func TestConflictsAreAskedOnlyForOpenPullsThatClash(t *testing.T) {
 				fake.down = "owner/one"
 			}
 			s.loops[0].Conflicts = spotsOf(&asked)
-			got := s.server.themeConflicts(s.loops[0], theme)
+			got := s.server.themeConflicts(s.loops[0], theme, message.Japanese)
 			if got.Known != c.known || !reflect.DeepEqual(got.Pulls, c.want) || len(asked) != len(c.want) {
 				t.Fatalf("%+v %v", got, asked)
 			}

@@ -2,13 +2,14 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Link } from "@astryxdesign/core/Link";
 import { type ReactNode, useId } from "react";
 import type { DoneRow as Row } from "@/domain/views/done.view";
-import { doneNoteText, pickText } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { Prose } from "@/interface/parts/Prose";
 import { PullChip } from "@/interface/parts/StateChip";
 
 /** 名前を隠したチェックは押せる広さが小さいので、44px の範囲を同じ入力の見えない label で覆う */
 function Check({ row, onPick }: { readonly row: Row; readonly onPick: DoneMoves["onPick"] }): ReactNode {
+  const { pickText } = useCopy();
   const id = useId();
   const name = pickText(row.prs);
   return (
@@ -34,6 +35,7 @@ function Check({ row, onPick }: { readonly row: Row; readonly onPick: DoneMoves[
 
 /** 完了の一覧の1行。行の全体が1つのリンクなので、中に別のリンクを置かず、チェックは外に置く */
 export function DoneRow({ row, onPick }: { readonly row: Row; readonly onPick: DoneMoves["onPick"] }): ReactNode {
+  const { doneNoteText } = useCopy();
   const note = doneNoteText(row);
   return (
     <li className={row.pick === null ? undefined : "lb-done-picking"}>

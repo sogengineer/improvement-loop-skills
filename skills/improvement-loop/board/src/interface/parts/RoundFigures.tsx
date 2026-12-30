@@ -1,18 +1,6 @@
 import type { ReactNode } from "react";
 import type { Figures, FiguresView, ModelTokens } from "@/domain/views/figures.view";
-import {
-  countText,
-  DONE_GROUPS,
-  durationText,
-  FIGURE_GROUPS,
-  percentText,
-  pipsLabel,
-  timesText,
-  tokensLine,
-  tokenText,
-  UI,
-  untouchedText,
-} from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 
 function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }): ReactNode {
   return (
@@ -24,6 +12,7 @@ function Fact({ name, children }: { readonly name: string; readonly children: Re
 }
 
 function Short({ figures }: { readonly figures: Figures }): ReactNode {
+  const { durationText, tokensLine, UI, untouchedText } = useCopy();
   return (
     <dl className="lb-figures">
       <Fact name={UI.untouched}>{untouchedText(figures.percent, figures.untouched, figures.adopted)}</Fact>
@@ -34,6 +23,7 @@ function Short({ figures }: { readonly figures: Figures }): ReactNode {
 }
 
 function Pips({ untouched, adopted }: { readonly untouched: number; readonly adopted: number }): ReactNode {
+  const { pipsLabel } = useCopy();
   const pips = Array.from({ length: adopted }, (_, n) => ({ id: `pip-${String(n)}`, done: n < untouched }));
   return (
     <div className="lb-pips" role="img" aria-label={pipsLabel(untouched, adopted)}>
@@ -45,6 +35,7 @@ function Pips({ untouched, adopted }: { readonly untouched: number; readonly ado
 }
 
 function TokenBars({ tokens }: { readonly tokens: readonly ModelTokens[] }): ReactNode {
+  const { tokenText } = useCopy();
   return (
     <div className="lb-tokens">
       {tokens.map((t) => (
@@ -70,6 +61,7 @@ function Group({ name, children }: { readonly name: string; readonly children: R
 }
 
 function Groups({ figures }: { readonly figures: Figures }): ReactNode {
+  const { countText, durationText, FIGURE_GROUPS, percentText, timesText, UI } = useCopy();
   return (
     <div className="lb-groups">
       <Group name={FIGURE_GROUPS.result}>
@@ -104,6 +96,7 @@ function Groups({ figures }: { readonly figures: Figures }): ReactNode {
 
 /** 対応待ちが無いことが周の終わりの条件なので、対応待ちはいつも0件 */
 function Final({ merged, figures }: { readonly merged: number; readonly figures: Figures | null }): ReactNode {
+  const { countText, DONE_GROUPS, UI } = useCopy();
   return (
     <div className="lb-final">
       <dl className="lb-final-top">
@@ -117,6 +110,7 @@ function Final({ merged, figures }: { readonly merged: number; readonly figures:
 
 /** 周の数字。カンバンの下の3つと、周の終わりの大きい形 */
 export function RoundFigures({ view }: { readonly view: FiguresView }): ReactNode {
+  const { UI } = useCopy();
   switch (view.kind) {
     case "few":
       return <div className="lb-sup">{UI.fewFigures}</div>;

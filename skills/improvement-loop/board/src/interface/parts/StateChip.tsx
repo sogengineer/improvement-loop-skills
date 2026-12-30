@@ -2,7 +2,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import type { ReactNode } from "react";
 import type { Tone } from "@/domain/marks";
 import type { PullView } from "@/domain/views/pull.view";
-import { PULL_STATES } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 
 const PULL_TONES: Readonly<Record<PullView["state"], Tone>> = {
   conflict: "stopped",
@@ -29,5 +29,6 @@ export function StateChip({ tone, children }: { readonly tone: Tone; readonly ch
 
 /** PR の今の様子。カンバンと完了の一覧と中身で、同じ字と色にそろえる */
 export function PullChip({ state }: { readonly state: PullView["state"] }): ReactNode {
+  const { PULL_STATES } = useCopy();
   return <StateChip tone={PULL_TONES[state]}>{PULL_STATES[state]}</StateChip>;
 }

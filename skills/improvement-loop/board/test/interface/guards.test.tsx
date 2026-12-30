@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { LoopBoard } from "@/contract/loop-board.types";
 import { OFFLINE_AFTER_MS } from "@/domain/poll-delay";
 import { boardWith, loopOf, NOW, runnerWith, themeOf } from "../support/boards";
-import { button, drawerIn, liveLoop, openUrl } from "../support/live-board";
+import { button, choiceRadios, drawerIn, liveLoop, openUrl } from "../support/live-board";
 import { renderBoard } from "../support/render-board";
 
 afterEach(cleanup);
@@ -12,7 +12,7 @@ const board = loopOf("scene2");
 const asking = themeOf(board, "asking");
 const escalated = themeOf(board, "escalated");
 const open = (lane: string): string => openUrl(board, lane);
-const radios = (): HTMLInputElement[] => screen.getAllByRole<HTMLInputElement>("radio");
+const radios = choiceRadios;
 const sendButton = (): HTMLElement => button("選んだ答えを送る");
 const confirmOpen = (): boolean =>
   document.querySelector(".lb-drawer dialog[role='alertdialog']")?.hasAttribute("open") === true;

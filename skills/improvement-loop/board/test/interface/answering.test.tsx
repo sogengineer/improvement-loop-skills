@@ -5,7 +5,7 @@ import type { LoopBoard, SendResult, Theme } from "@/contract/loop-board.types";
 import { OFFLINE_AFTER_MS } from "@/domain/poll-delay";
 import { boardWith, loopOf, NOW, runnerWith, themeOf } from "../support/boards";
 import { fakePrefs } from "../support/fakes";
-import { button, drawerIn, liveLoop, openUrl } from "../support/live-board";
+import { button, choiceRadios, drawerIn, liveLoop, openUrl } from "../support/live-board";
 import { renderBoard } from "../support/render-board";
 
 afterEach(cleanup);
@@ -13,7 +13,7 @@ afterEach(cleanup);
 const board = loopOf("scene2");
 const theme = themeOf(board, "asking");
 const note = (): HTMLTextAreaElement => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /ひとこと/ });
-const radios = (): HTMLInputElement[] => screen.getAllByRole<HTMLInputElement>("radio");
+const radios = choiceRadios;
 const confirmIn = (root: ParentNode): HTMLElement => {
   const dialog = root.querySelector<HTMLElement>("dialog[role='alertdialog']");
   if (dialog === null) {
@@ -21,7 +21,13 @@ const confirmIn = (root: ParentNode): HTMLElement => {
   }
   return dialog;
 };
-const second = (): HTMLElement => screen.getByRole("radio", { checked: false });
+const second = (): HTMLElement => {
+  const found = radios().find((radio) => !radio.checked);
+  if (found === undefined) {
+    throw new Error("選んでいない案が無い");
+  }
+  return found;
+};
 
 /** 同じテーマの問いを別の番に差し替えた板 */
 const replaced = (at: number): LoopBoard => ({

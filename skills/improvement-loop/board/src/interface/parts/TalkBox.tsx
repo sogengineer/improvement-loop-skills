@@ -7,8 +7,9 @@ import type { ReactNode } from "react";
 import type { TalkAsk } from "@/domain/talk";
 import type { SteerView } from "@/domain/views/steer.view";
 import type { TalkView } from "@/domain/views/talk.view";
+import { useCopy } from "@/interface/app/CopyContext";
+import type { Copy } from "@/interface/copy/ui-copy";
 import { FAILED_ICON, SEND_ICON } from "@/interface/copy/ui-icons";
-import { LOST, overText, TALK } from "@/interface/copy/ui-labels";
 import { Prose } from "@/interface/parts/Prose";
 import { StatusMark } from "@/interface/parts/StatusMark";
 import type { SteerMoves } from "@/interface/parts/SteerForm";
@@ -34,6 +35,7 @@ const MAX_ROWS = 6;
 
 /** 送ると「やめる」に替わる。key で別の物にしないと、続けて押したときに送った物を止めてしまう */
 function Act({ view, talk, moves }: BoxProps): ReactNode {
+  const { TALK } = useCopy();
   const { ask, waiting } = talk;
   return waiting ? (
     <Button
@@ -65,6 +67,7 @@ function Act({ view, talk, moves }: BoxProps): ReactNode {
 
 /** 部品は Enter で、送れたかを見ずに自分の字を消す。送れない間は Enter を渡さない */
 function Input({ view, talk, moves }: BoxProps): ReactNode {
+  const { TALK } = useCopy();
   return (
     <ChatComposerInput
       label={TALK.input}
@@ -86,7 +89,7 @@ function Input({ view, talk, moves }: BoxProps): ReactNode {
   );
 }
 
-const limitText = ({ full, over, renews }: TalkView): string | null => {
+const limitText = ({ full, over, renews }: TalkView, { TALK, overText }: Copy): string | null => {
   if (full) {
     return TALK.full;
   }
@@ -95,11 +98,13 @@ const limitText = ({ full, over, renews }: TalkView): string | null => {
 
 /** 読み上げられるように、字数の知らせの箱は中身が無い間も置いておく */
 function Notes({ talk }: Pick<BoxProps, "talk">): ReactNode {
+  const copy = useCopy();
+  const { LOST, TALK } = copy;
   const { lost } = talk;
   return (
     <>
       <div className="lb-steer-note" role="status">
-        {limitText(talk)}
+        {limitText(talk, copy)}
       </div>
       {lost !== null && (
         <div className="lb-steer-note" role="alert">
@@ -121,6 +126,7 @@ function Notes({ talk }: Pick<BoxProps, "talk">): ReactNode {
 
 /** 会話の入力欄。止めるのは中の欄だけ。部品ごと止めると「やめる」まで押せなくなる */
 export function TalkBox({ view, talk, moves }: BoxProps): ReactNode {
+  const { TALK } = useCopy();
   return (
     <div className="lb-talk-foot">
       <ChatComposer

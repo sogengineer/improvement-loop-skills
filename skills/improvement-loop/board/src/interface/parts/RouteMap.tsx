@@ -5,8 +5,9 @@ import { type Edge, type EdgeProps, Handle, type Node, type NodeProps, Position 
 import type { ReactNode } from "react";
 import type { Rail, RouteLayout } from "@/domain/route-map";
 import type { RouteView, Station } from "@/domain/views/drawer.view";
+import { useCopy } from "@/interface/app/CopyContext";
+import type { Copy } from "@/interface/copy/ui-copy";
 import { markIcon } from "@/interface/copy/ui-icons";
-import { aheadText, backText, lapText, returnText, stationNote, stationSay, UI } from "@/interface/copy/ui-labels";
 import { type FlowAriaTexts, FlowStage } from "@/interface/parts/FlowStage";
 
 const BOX = 34;
@@ -38,6 +39,7 @@ const RINGS = { done: 13, here: 18.5, ahead: 13 } as const;
 
 /** 駅の見た目。丸と、今の駅のアイコンと、名前と時間。縦の形だけ、回と戻した理由も添える */
 function StationFace({ station, tall, why }: StationData): ReactNode {
+  const { lapText, stationNote } = useCopy();
   const circle = CIRCLES[station.state];
   return (
     <span className="lb-stop-face">
@@ -73,6 +75,7 @@ function StationFace({ station, tall, why }: StationData): ReactNode {
 
 /** 駅1つ。これから通る駅には行き先が無いので、押せない字のまま置く */
 function StationNode({ data }: NodeProps<StationNodeType>): ReactNode {
+  const { aheadText, stationSay } = useCopy();
   const { station, why } = data;
   const tone = station.state === "done" ? "done" : station.mark?.tone;
   return (
@@ -103,6 +106,7 @@ function StationNode({ data }: NodeProps<StationNodeType>): ReactNode {
 
 /** 戻った線の字。広ければ線の右に2行、狭ければ線の下に1行 */
 function RailLabel({ label, why }: { readonly label: NonNullable<Rail["label"]>; readonly why: string }): ReactNode {
+  const { returnText } = useCopy();
   const { x, y, lap, beside } = label;
   return (
     <g className="lb-rail-label">
@@ -141,13 +145,18 @@ const handlesOf = (): NonNullable<StationNodeType["handles"]> => [
 ];
 
 /** 回が替わった駅にだけ、前の駅がそこへ戻した理由が付く */
-const whysOf = (stations: readonly Station[]): readonly (string | null)[] =>
+const whysOf = (stations: readonly Station[], backText: Copy["backText"]): readonly (string | null)[] =>
   stations.map((station, i) =>
     i > 0 && stations[i - 1]?.lap !== station.lap && station.state !== "ahead" ? backText(station.back) : null,
   );
 
-function nodesOf(stations: readonly Station[], layout: RouteLayout, tall: boolean): StationNodeType[] {
-  const whys = whysOf(stations);
+function nodesOf(
+  stations: readonly Station[],
+  layout: RouteLayout,
+  tall: boolean,
+  backText: Copy["backText"],
+): StationNodeType[] {
+  const whys = whysOf(stations, backText);
   return stations.map((station, i) => {
     const point = layout.points[i] ?? { x: 0, y: 0 };
     return {
@@ -165,8 +174,8 @@ function nodesOf(stations: readonly Station[], layout: RouteLayout, tall: boolea
 }
 
 /** 線は読み上げから外す。戻した理由は、戻った先の駅の名前が読み上げる */
-function edgesOf(stations: readonly Station[], layout: RouteLayout): RailEdgeType[] {
-  const whys = whysOf(stations);
+function edgesOf(stations: readonly Station[], layout: RouteLayout, backText: Copy["backText"]): RailEdgeType[] {
+  const whys = whysOf(stations, backText);
   return layout.rails.map((rail, i) => ({
     id: `rail-${String(i)}`,
     type: "rail",
@@ -180,6 +189,7 @@ function edgesOf(stations: readonly Station[], layout: RouteLayout): RailEdgeTyp
 
 /** 路線図。横の形と縦の形の両方を描き、幅に合わない方は CSS が消す */
 export function RouteMap({ view }: { readonly view: RouteView }): ReactNode {
+  const { UI, backText } = useCopy();
   return (
     <div className="lb-route">
       {[false, true].map((tall) => {
@@ -189,8 +199,8 @@ export function RouteMap({ view }: { readonly view: RouteView }): ReactNode {
             <FlowStage
               label={UI.route}
               frame={layout.frame}
-              nodes={nodesOf(view.stations, layout, tall)}
-              edges={edgesOf(view.stations, layout)}
+              nodes={nodesOf(view.stations, layout, tall, backText)}
+              edges={edgesOf(view.stations, layout, backText)}
               nodeTypes={NODE_TYPES}
               edgeTypes={EDGE_TYPES}
               ariaTexts={SILENT}

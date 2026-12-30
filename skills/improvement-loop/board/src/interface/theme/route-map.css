@@ -135,6 +135,10 @@
   word-break: auto-phrase;
 }
 
+.lb-route .lb-route-flat .lb-station-name:lang(en) {
+  max-inline-size: calc(var(--spacing-6) * 3);
+}
+
 .lb-flow .lb-station[data-state="ahead"] .lb-station-name {
   color: var(--color-text-secondary);
 }

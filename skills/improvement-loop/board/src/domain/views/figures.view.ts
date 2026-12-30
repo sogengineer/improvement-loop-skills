@@ -1,5 +1,5 @@
 import type { LoopBoard } from "@/contract/loop-board.types";
-import { type Span, spanOf, tenThousands } from "@/domain/durations";
+import { type Span, spanOf } from "@/domain/durations";
 import { isSettled } from "@/domain/views/kanban.view";
 
 const FIGURES_FROM_PRS = 3;
@@ -8,7 +8,7 @@ const FIGURES_FROM_PRS = 3;
 export const isEnded = (board: LoopBoard): boolean =>
   board.round.phase === "closed" && board.turns === 0 && board.themes.every(isSettled);
 
-export type ModelTokens = { readonly model: string; readonly tenThousands: number; readonly share: number };
+export type ModelTokens = { readonly model: string; readonly tokens: number; readonly share: number };
 
 /** 新設: 周の数字の値（流用しない） */
 export type Figures = {
@@ -41,7 +41,7 @@ function figuresOf({ figures: f }: LoopBoard): Figures | null {
     median: f.medianMinutes === null ? null : spanOf(f.medianMinutes),
     tokens: f.tokens.map((t) => ({
       model: t.model,
-      tenThousands: tenThousands(t.perPr),
+      tokens: t.perPr,
       share: Math.round((t.perPr / most) * 100),
     })),
     asks: f.asks,

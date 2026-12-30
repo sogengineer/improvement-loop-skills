@@ -17,11 +17,11 @@ const interval = domain.Minute / 12
 func (s *shell) watch(ctx context.Context) {
 	seen := boardalert.Seen{}
 	for {
-		board := s.config.Server.Board()
+		board := s.config.Server.BoardIn(s.config.Language)
 		var fresh []boardalert.Notice
 		seen, fresh = boardalert.Arrivals(seen, board)
-		s.paint(menubar.Of(board))
-		s.alert(notice.Of(fresh, s.window.IsVisible() && s.window.IsFocused()))
+		s.paint(menubar.Of(board, s.config.Language))
+		s.alert(notice.Of(fresh, s.window.IsVisible() && s.window.IsFocused(), s.config.Language))
 		if clock.Wait(ctx, interval) != nil {
 			return
 		}

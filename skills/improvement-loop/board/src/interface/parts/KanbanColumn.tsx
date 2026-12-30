@@ -2,8 +2,8 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import type { ReactNode } from "react";
 import type { ColumnId, ColumnView } from "@/domain/views/kanban.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { FOLDED_ICON } from "@/interface/copy/ui-icons";
-import { COLUMN_NAMES, moreText, readyText, UI } from "@/interface/copy/ui-labels";
 import { type OnCancel, ThemeCard } from "@/interface/parts/ThemeCard";
 
 /** 列1つ。マージできる数の行は、数が無い間も高さを保ち、届いたときにカードを動かさない */
@@ -16,6 +16,7 @@ export function KanbanColumn({
   readonly onUnfold: (column: ColumnId) => void;
   readonly onCancel: OnCancel;
 }): ReactNode {
+  const { COLUMN_NAMES, moreText, readyText, UI } = useCopy();
   const { id, count, cards, hidden, ready } = column;
   return (
     <section className="lb-col" data-empty={cards.length === 0}>

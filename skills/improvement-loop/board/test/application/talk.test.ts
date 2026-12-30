@@ -11,6 +11,7 @@ import {
   fakeAnswerSink,
   fakeChangeSink,
   fakeClock,
+  fakeLanguage,
   fakeLocation,
   fakeNotifier,
   fakePrefs,
@@ -134,6 +135,7 @@ describe("会話の手順", () => {
       changes: fakeChangeSink(),
       steers: fakeSteerSink(),
       talks,
+      language: fakeLanguage(),
     });
     const kept = { [key]: { ...EMPTY_TALK, input: "残り" } };
     session.keepTalks(kept);

@@ -107,7 +107,7 @@ func (w *work) publish(ctx context.Context) error {
 	case ended:
 	case w.apart:
 		pub.Refused = message.New("PR のブランチが、ループの手元と別々に進んだ（人が履歴を書き換えたか、公開前の直しがある間にコミットが足された）。手元のブランチ %s を PR に合わせてから「もう一度」を選ぶか、この PR を人が引き取る",
-			"The PR branch and the local branch of the loop have diverged (someone rewrote the history, or commits were added while an unpublished fix existed). Match the local branch %s to the PR and choose Try again, or take over this PR yourself", w.branch).In(w.d.Language)
+			"The PR branch and the local branch of the loop have diverged (someone rewrote the history, or commits were added while an unpublished fix existed). Match the local branch %s to the PR and choose Retry, or take over this PR yourself", w.branch).In(w.d.Language)
 	case len(w.conflicts) > 0:
 		pub.Refused = ConflictRefusal + strings.Join(w.conflicts, listJoin(w.d.Language))
 	case !moved:

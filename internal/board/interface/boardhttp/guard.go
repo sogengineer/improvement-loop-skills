@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"mime"
 	"net"
@@ -14,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -36,6 +37,8 @@ type Access struct {
 	Scheme   string
 	Hosts    []string
 	Embedded bool
+	// WHY: アプリの窓は保存した言語が無いと OS の言語を読めず、初めの言語を渡す口がここだけ
+	Language message.Language
 }
 
 func local(port int) Access {
@@ -51,7 +54,7 @@ type guard struct {
 func newGuard(a Access) (guard, error) {
 	raw := make([]byte, tokenBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return guard{}, fmt.Errorf("合言葉を作れない: %w", err)
+		return guard{}, message.Errorf("合言葉を作れない: %w", "Cannot create the token: %w", err)
 	}
 	a.Hosts = slices.Clone(a.Hosts)
 	return guard{access: a, token: hex.EncodeToString(raw)}, nil

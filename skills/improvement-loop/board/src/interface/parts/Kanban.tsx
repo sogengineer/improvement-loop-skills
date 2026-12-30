@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ColumnId, ColumnView } from "@/domain/views/kanban.view";
-import { UI } from "@/interface/copy/ui-labels";
+import { useCopy } from "@/interface/app/CopyContext";
 import { KanbanColumn } from "@/interface/parts/KanbanColumn";
 import type { OnCancel } from "@/interface/parts/ThemeCard";
 
@@ -14,6 +14,7 @@ export function Kanban({
   readonly onUnfold: (column: ColumnId) => void;
   readonly onCancel: OnCancel;
 }): ReactNode {
+  const { UI } = useCopy();
   return (
     <section className="lb-kanban" aria-label={UI.kanban}>
       {columns.map((column) => (

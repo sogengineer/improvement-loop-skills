@@ -2,7 +2,11 @@
 
 package boardview
 
-import "context"
+import (
+	"context"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+)
 
 const Schema = 2
 
@@ -42,7 +46,7 @@ type LoopSource struct {
 	// WHY: コミットの1行目を聞く口。無ければ1行目を出さない
 	Subjects func(hashes []string) map[string]string
 	// WHY: ぶつかった所を git に聞く口。無ければ、調べられなかった扱いにする
-	Conflicts func(base, head string) PullConflicts
+	Conflicts func(base, head string, l message.Language) PullConflicts
 	Place     func(title, body string) error
 	Cancel    func(name string) error
 	// WHY: 会話の相手を起こす口。無ければ会話を開けない

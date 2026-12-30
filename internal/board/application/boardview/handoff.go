@@ -120,7 +120,7 @@ func (r relay) last(i int) []pathRun {
 
 func (r relay) handoff(i int, id domain.StepID) Handoff {
 	h := Handoff{Who: r.who(i, id), Did: Did{Commits: []string{}, Again: r.again(i)}}
-	var received groups
+	received := groups{language: r.s.snap.Language}
 	// WHY: 起こす前に止まった実行には依頼文が無いので、受け取った物を数えない
 	var given []pathRun
 	for _, u := range r.runs(i) {
@@ -161,9 +161,9 @@ func (r relay) who(i int, id domain.StepID) Who {
 
 func (r relay) model(issued domain.Entry) string {
 	if name := r.s.snap.Reviewer; name != "" && issued.Seat() == engine.SeatIndependent {
-		return wording.Model(name)
+		return wording.ModelName(wording.Model(name), r.s.snap.Language)
 	}
-	return wording.Model(issued.Model())
+	return wording.ModelName(wording.Model(issued.Model()), r.s.snap.Language)
 }
 
 // WHY: 通過判定で戻した実行は道に出るので、返答を受け取れずに起こし直した物だけを数える
@@ -245,7 +245,7 @@ func (r relay) backOf(id domain.StepID, u pathRun) *Back {
 func (r relay) judged(before []domain.Entry) *result.Design {
 	d := r.designIn(before)
 	for i := range d.Criteria {
-		d.Criteria[i].Text = wording.Clean(d.Criteria[i].Text)
+		d.Criteria[i].Text = wording.Clean(d.Criteria[i].Text, r.s.snap.Language)
 	}
 	t, _ := progress.FoldWith(before, engine.Readings).ThemeAt(r.t.lane)
 	for i, steer := range steersOf(before, r.t.lane)[:t.Heard()] {

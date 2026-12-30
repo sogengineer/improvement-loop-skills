@@ -4,7 +4,7 @@ import type { LoopBoard, ThemeDetail } from "@/contract/loop-board.types";
 import type { DetailFetch } from "@/domain/poll-plan";
 import labelsSource from "@/interface/copy/ui-labels.ts?raw";
 import { detailOf, loopOf, loopWith, rawDetail, themeOf } from "../support/boards";
-import { button, drawerIn, figureIn, liveLoop, openUrl, stopNamesIn } from "../support/live-board";
+import { button, choiceRadios, drawerIn, figureIn, liveLoop, openUrl, stopNamesIn } from "../support/live-board";
 import { japaneseRuns } from "../support/render-board";
 
 afterEach(() => {
@@ -217,7 +217,8 @@ describe("駅の移り", () => {
 describe("答えながら別の駅を見る", () => {
   it("別の駅を見ている間は送るボタンが無く、戻ると選んだ案と「ひとこと」が残っている", async () => {
     const run = open(asking.lane, ok(asked));
-    await run.user.click(await screen.findByRole("radio", { checked: false }));
+    await waitFor(() => expect(choiceRadios()).toHaveLength(2));
+    await run.user.click(choiceRadios()[1] ?? document.body);
     await run.user.type(screen.getByRole("textbox", { name: /ひとこと/ }), "残す");
     go(run, 1, asking.lane);
     await heading("実装");
@@ -225,7 +226,7 @@ describe("答えながら別の駅を見る", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
     follow(run, screen.getByRole("link", { name: "対応待ちへ戻る" }));
     expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /ひとこと/ })).value).toBe("残す");
-    expect(screen.getAllByRole<HTMLInputElement>("radio").map((r) => r.checked)).toEqual([false, true]);
+    expect(choiceRadios().map((r) => r.checked)).toEqual([false, true]);
     expect(button("選んだ答えを送る")).toBeDefined();
     const question = drawerIn(run.container)?.querySelector(".lb-q h2");
     await waitFor(() => expect(document.activeElement).toBe(question));

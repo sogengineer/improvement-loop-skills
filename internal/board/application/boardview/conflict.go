@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/wording"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const spotsShown = 5
@@ -51,11 +52,11 @@ func ConflictsIn(paths []string) PullConflicts {
 }
 
 // WHY: 整える処理はかっこの中の記号を消すので、PR の番号は整えた後に付ける
-func CommitTitle(subject, body string) string {
+func CommitTitle(subject, body string, l message.Language) string {
 	m := mergedPull.FindStringSubmatch(subject)
 	if m == nil {
-		return wording.Clean(subject)
+		return wording.Clean(subject, l)
 	}
 	title, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
-	return wording.Clean(title) + "（#" + m[1] + "）"
+	return wording.Clean(title, l) + message.New("（#%s）", " (#%s)", m[1]).In(l)
 }

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,6 +15,8 @@ import (
 	"testing"
 
 	"golang.org/x/sync/errgroup"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 func userConfigAt(t *testing.T, body string) string {
@@ -63,6 +66,25 @@ func TestAddLoopsCreatesAPrivateFileAndAddsOnce(t *testing.T) {
 	}
 	if err := AddLoops(""); err == nil {
 		t.Error("空の指定を足した")
+	}
+}
+
+func TestAddLoopsTellsALockItCannotOpenInEnglish(t *testing.T) {
+	path := userConfigAt(t, "")
+	if err := os.MkdirAll(path+".lock", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	err := AddLoops(t.TempDir())
+	if err == nil {
+		t.Fatal("ロックを開けないのに足した")
+	}
+	var cause *fs.PathError
+	if !errors.As(err, &cause) {
+		t.Fatalf("原因のファイルの誤りが残らない: %v", err)
+	}
+	want := message.New("ロックのファイルを開けない: %v", "Cannot open the lock file: %v", cause)
+	if got := message.FromError(err); got != want {
+		t.Fatalf("%q（期待 %q）", got, want)
 	}
 }
 

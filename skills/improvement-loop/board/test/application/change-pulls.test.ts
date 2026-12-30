@@ -26,6 +26,7 @@ import {
   fakeAnswerSink,
   fakeChangeSink,
   fakeClock,
+  fakeLanguage,
   fakeLocation,
   fakeNotifier,
   fakePrefs,
@@ -226,6 +227,7 @@ describe("書く操作の手順", () => {
       changes: sink,
       steers: fakeSteerSink(),
       talks: fakeTalkSink(),
+      language: fakeLanguage(),
     });
     const actions: ScreenAction[] = [];
     session.change((a) => actions.push(a), act);

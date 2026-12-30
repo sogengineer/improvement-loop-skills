@@ -12,6 +12,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -63,9 +64,10 @@ func (in receiving) criteria() {
 // WHY: 組み立てた1行は部分ごとに字を整える。まとめて整えると、記号を含む理由がかっこごと消える
 func (in receiving) left() {
 	for _, f := range wrap.LeftOf(in.before, in.themeLane) {
-		line := wording.Clean(f.Text)
+		said := in.r.s.snap.Language
+		line := wording.Clean(f.Text, said)
 		if f.Rebutted {
-			line += "（実装はこの指摘を退けた。理由: " + wording.Clean(f.Why) + "）"
+			line += message.New("（実装はこの指摘を退けた。理由: %s）", " (Implementation rebutted this finding. Reason: %s)", wording.Clean(f.Why, said)).In(said)
 		}
 		in.g.put("left", in.r.stepFrom(in.i, domain.StepReview), strings.ReplaceAll(line, "\n", " "))
 	}
@@ -73,7 +75,7 @@ func (in receiving) left() {
 
 func (in receiving) implement(back domain.StepID) {
 	if back != "" && back != domain.StepDesign {
-		lines, more := fixLines(in.before, in.o.Lane, back, in.r.judged(in.before))
+		lines, more := fixLines(in.before, in.o.Lane, back, in.r.judged(in.before), in.r.s.snap.Language)
 		from := in.r.stepFrom(in.i, back)
 		for _, line := range lines {
 			if back == domain.StepAccept {
@@ -129,15 +131,15 @@ func (in receiving) heard(given engine.Given) {
 		answers = append(answers, h)
 	}
 	for _, h := range append(answers, given.Answers...) {
-		in.g.put("answer", &From{Kind: fromYou}, answerLine(h))
+		in.g.put("answer", &From{Kind: fromYou}, answerLine(h, in.r.s.snap.Language))
 	}
 }
 
-func answerLine(h engine.Heard) string {
+func answerLine(h engine.Heard, l message.Language) string {
 	title, choice := h.Chosen()
-	line := wording.Clean(title) + " → " + wording.Clean(choice.Label)
+	line := wording.Clean(title, l) + " → " + wording.Clean(choice.Label, l)
 	if h.Text != "" {
-		line += "。補足: " + wording.Clean(h.Text)
+		line += message.New("。補足: %s", " · Note: %s", wording.Clean(h.Text, l)).In(l)
 	}
 	return line
 }
@@ -165,14 +167,15 @@ func (in receiving) changes() {
 	in.g.count("changes", in.r.stepFrom(in.i, domain.StepImplement), len(slices.Compact(files)))
 }
 
-func fixLines(entries []domain.Entry, lane string, back domain.StepID, design *result.Design) (lines []string, more int) {
+func fixLines(entries []domain.Entry, lane string, back domain.StepID, design *result.Design, l message.Language) (lines []string, more int) {
 	res, ok := engine.LastResult(entries, lane, back)
 	switch {
 	case !ok:
 	case res.Check != nil:
 		return failLines(res.Check.Failures)
 	case res.Publish != nil:
-		return failLines(res.Publish.Refused)
+		refused, cut := failLines(res.Publish.Refused)
+		return refusedLines(refused, res.Publish.Refused, l), cut
 	case res.Review != nil:
 		for _, f := range res.Review.Findings {
 			if f.Severity != severityLow {
@@ -183,7 +186,7 @@ func fixLines(entries []domain.Entry, lane string, back domain.StepID, design *r
 		// WHY: 依頼文に載るのは「満たさない」の判定だけ。確かめ漏れまで並べると、渡していない物を受け取ったと言う
 		for _, c := range res.Accept.Criteria {
 			if c.Verdict != verdictMet {
-				lines = append(lines, criterionText(design, c.ID))
+				lines = append(lines, criterionText(design, c.ID, l))
 			}
 		}
 	}

@@ -61,7 +61,7 @@ func back[T reason](why T) Verdict {
 // WHY: draft でない PR には取り込みしか押し上げられないので、直しへ戻さずにやり直し、上限で人に知らせる
 func sendBack(f Facts) Verdict {
 	if f.state == stateOpen {
-		return redo(message.New("%s%s。直しを任せるなら、PR を draft に戻してから「もう一度」を選ぶ", "%s %s. To let the loop fix it, turn the PR back into a draft, then choose Try again", whyUndrafted, backReason(f.backWhy)))
+		return redo(message.New("%s%s。直しを任せるなら、PR を draft に戻してから「もう一度」を選ぶ", "%s %s. To let the loop fix it, turn the PR back into a draft, then choose Retry", whyUndrafted, backReason(f.backWhy)))
 	}
 	return back(message.New("%s。直しの実装で通す", "%s. A fix implementation will get it through", backReason(f.backWhy)))
 }

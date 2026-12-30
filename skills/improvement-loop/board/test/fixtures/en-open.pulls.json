@@ -1,0 +1,98 @@
+{
+ "schema": 2,
+ "pulls": [
+  {
+   "loop": "3f9a0c1be27d",
+   "lane": "r1/Keep the date and total even when text recognition fails on a shot",
+   "repo": "example/ouchi-app",
+   "number": 226,
+   "url": "https://github.com/example/ouchi-app/pull/226",
+   "state": "open",
+   "draft": true,
+   "conflict": "none",
+   "checks": "passed",
+   "head": "0123456789abcdef0123456789abcdef01234567",
+   "base": "main",
+   "approve": {
+    "needed": true,
+    "state": "none",
+    "at": null
+   },
+   "blocked": "draft",
+   "files": 4,
+   "openedAt": 1797897000000,
+   "endedAt": null
+  },
+  {
+   "loop": "3f9a0c1be27d",
+   "lane": "r1/Don't stop line item prefetch while saving a category name",
+   "repo": "example/ouchi-app",
+   "number": 227,
+   "url": "https://github.com/example/ouchi-app/pull/227",
+   "state": "open",
+   "draft": false,
+   "conflict": "found",
+   "checks": "failed",
+   "head": "0123456789abcdef0123456789abcdef01234567",
+   "base": "main",
+   "approve": {
+    "needed": true,
+    "state": "none",
+    "at": null
+   },
+   "blocked": "conflict",
+   "files": 4,
+   "openedAt": 1797897000000,
+   "endedAt": null
+  },
+  {
+   "loop": "3f9a0c1be27d",
+   "lane": "r1/Let the user's Cancel work right away during offline reading",
+   "repo": "example/ouchi-app",
+   "number": 228,
+   "url": "https://github.com/example/ouchi-app/pull/228",
+   "state": "open",
+   "draft": true,
+   "conflict": "unknown",
+   "checks": "running",
+   "head": "0123456789abcdef0123456789abcdef01234567",
+   "base": "main",
+   "approve": {
+    "needed": true,
+    "state": "none",
+    "at": null
+   },
+   "blocked": "draft",
+   "files": 4,
+   "openedAt": 1797897000000,
+   "endedAt": null
+  },
+  {
+   "loop": "3f9a0c1be27d",
+   "lane": "r1/Refactoring: move the cropping math into a pure function and test it",
+   "repo": "example/ouchi-app",
+   "number": 229,
+   "url": "https://github.com/example/ouchi-app/pull/229",
+   "state": "merged",
+   "draft": false,
+   "conflict": "none",
+   "checks": "none",
+   "head": "0123456789abcdef0123456789abcdef01234567",
+   "base": "main",
+   "approve": {
+    "needed": true,
+    "state": "none",
+    "at": null
+   },
+   "blocked": "closed",
+   "files": 4,
+   "openedAt": 1797897000000,
+   "endedAt": 1797898200000
+  }
+ ],
+ "unknown": [
+  "example/api"
+ ],
+ "canMerge": true,
+ "merging": null
+}

@@ -1,0 +1,727 @@
+{
+ "schema": 2,
+ "why": [
+  "A shot taken right after saving gets missed"
+ ],
+ "criteria": [
+  "Images taken right after saving become line items",
+  "Nothing is saved twice"
+ ],
+ "path": [
+  {
+   "step": "design",
+   "lap": 1,
+   "state": "done",
+   "minutes": 9,
+   "at": null
+  },
+  {
+   "step": "implement",
+   "lap": 1,
+   "state": "done",
+   "minutes": 6,
+   "at": null
+  },
+  {
+   "step": "check",
+   "lap": 1,
+   "state": "done",
+   "minutes": 5,
+   "at": null
+  },
+  {
+   "step": "implement",
+   "lap": 2,
+   "state": "done",
+   "minutes": 6,
+   "at": null
+  },
+  {
+   "step": "check",
+   "lap": 2,
+   "state": "done",
+   "minutes": 5,
+   "at": null
+  },
+  {
+   "step": "review",
+   "lap": 2,
+   "state": "done",
+   "minutes": 4,
+   "at": null
+  },
+  {
+   "step": "implement",
+   "lap": 3,
+   "state": "done",
+   "minutes": 6,
+   "at": null
+  },
+  {
+   "step": "check",
+   "lap": 3,
+   "state": "done",
+   "minutes": 5,
+   "at": null
+  },
+  {
+   "step": "review",
+   "lap": 3,
+   "state": "done",
+   "minutes": 4,
+   "at": null
+  },
+  {
+   "step": "accept",
+   "lap": 3,
+   "state": "done",
+   "minutes": 3,
+   "at": null
+  },
+  {
+   "step": "publish",
+   "lap": 3,
+   "state": "done",
+   "minutes": 2,
+   "at": null
+  }
+ ],
+ "handoffs": [
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Opus"
+    ]
+   },
+   "received": [
+    {
+     "kind": "request",
+     "from": {
+      "kind": "intake",
+      "at": null
+     },
+     "items": [
+      "Keep reading text after saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "criteria",
+     "from": null,
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "premises",
+     "from": null,
+     "items": [
+      "Reading stops while saving"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "slices",
+     "from": null,
+     "items": [
+      "Separate reading from saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Sonnet"
+    ]
+   },
+   "received": [
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "slices",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Separate reading from saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [
+     "Separate reading from saving"
+    ],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "changes",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": null,
+     "items": [
+      "Moved saving into its own flow"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "machine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 1
+     },
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "failures",
+     "from": null,
+     "items": [
+      "× Reading starts after saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "back",
+   "back": {
+    "kind": "check",
+    "count": 0
+   }
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Sonnet"
+    ]
+   },
+   "received": [
+    {
+     "kind": "fix",
+     "from": {
+      "kind": "step",
+      "at": 2
+     },
+     "items": [
+      "× Reading starts after saving"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [
+     "Restart reading after saving"
+    ],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "changes",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": null,
+     "items": [
+      "Fixed the start order"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "machine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "checks",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "independent",
+    "models": [
+     "Codex"
+    ]
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "checks",
+     "from": {
+      "kind": "step",
+      "at": 4
+     },
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [
+      "Fixed the start order"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "severe",
+     "from": null,
+     "items": [
+      "It saves twice"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "back",
+   "back": {
+    "kind": "findings",
+    "count": 1
+   }
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Sonnet"
+    ]
+   },
+   "received": [
+    {
+     "kind": "fix",
+     "from": {
+      "kind": "step",
+      "at": 5
+     },
+     "items": [
+      "It saves twice"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 3
+     },
+     "items": [
+      "Fixed the start order"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [
+     "Stop saving twice"
+    ],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "changes",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "fixed",
+     "from": null,
+     "items": [
+      "It saves twice"
+     ],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": null,
+     "items": [
+      "Check the mark before saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "machine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [],
+     "count": 3,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 1,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "checks",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "independent",
+    "models": [
+     "Codex"
+    ]
+   },
+   "received": [
+    {
+     "kind": "changes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [],
+     "count": 3,
+     "more": 0
+    },
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "checks",
+     "from": {
+      "kind": "step",
+      "at": 7
+     },
+     "items": [],
+     "count": 1,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [
+      "Check the mark before saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 0,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "clean",
+     "from": null,
+     "items": [],
+     "count": 0,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "agent",
+    "models": [
+     "Opus"
+    ]
+   },
+   "received": [
+    {
+     "kind": "criteria",
+     "from": {
+      "kind": "step",
+      "at": 0
+     },
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "notes",
+     "from": {
+      "kind": "step",
+      "at": 6
+     },
+     "items": [
+      "Check the mark before saving"
+     ],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": 2,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "met",
+     "from": null,
+     "items": [
+      "Images taken right after saving become line items",
+      "Nothing is saved twice"
+     ],
+     "count": 2,
+     "more": 0
+    },
+    {
+     "kind": "pull_body",
+     "from": null,
+     "items": [
+      "What changed: separated reading from saving",
+      "Why it's needed: shots were being missed"
+     ],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  },
+  {
+   "who": {
+    "kind": "engine",
+    "models": []
+   },
+   "received": [
+    {
+     "kind": "pull_body",
+     "from": {
+      "kind": "step",
+      "at": 9
+     },
+     "items": [
+      "What changed: separated reading from saving",
+      "Why it's needed: shots were being missed"
+     ],
+     "count": 2,
+     "more": 0
+    }
+   ],
+   "did": {
+    "count": null,
+    "commits": [],
+    "again": []
+   },
+   "sent": [
+    {
+     "kind": "pull",
+     "from": null,
+     "items": [],
+     "count": 1,
+     "more": 0
+    }
+   ],
+   "end": "pass",
+   "back": null
+  }
+ ],
+ "steering": {
+  "items": [
+   {
+    "at": 1797897000000,
+    "text": "Show the reason on screen when saving fails",
+    "done": true
+   },
+   {
+    "at": 1797897060000,
+    "text": "Change the failure notice to “Please take it again”",
+    "done": false
+   }
+  ],
+  "refused": ""
+ }
+}

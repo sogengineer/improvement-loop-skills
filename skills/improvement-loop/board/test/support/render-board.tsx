@@ -22,7 +22,7 @@ export type Given = {
   readonly shown?: Partial<
     Pick<
       ReturnType<typeof initialState>,
-      "picked" | "ask" | "modesOpen" | "answering" | "steering" | "canceling" | "talk"
+      "picked" | "ask" | "modesOpen" | "answering" | "steering" | "canceling" | "talk" | "language"
     >
   >;
   readonly onAsk?: () => void;
@@ -47,6 +47,7 @@ export function readySession(board: Board | null, given: Given = {}): BoardSessi
       lastOkAt: given.lastOkAt === undefined ? NOW : given.lastOkAt,
     }),
     start: () => () => undefined,
+    chooseLanguage: () => undefined,
     askAlerts: () => given.onAsk?.(),
     go: () => undefined,
     read: () => undefined,

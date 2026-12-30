@@ -4,8 +4,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import type { ReactNode, Ref } from "react";
 import type { AlertPermission } from "@/domain/alert-permission";
 import type { HeadView } from "@/domain/views/head.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { ADD_ICON } from "@/interface/copy/ui-icons";
-import { crumbText, headTitleText, roundLineText, STEER } from "@/interface/copy/ui-labels";
 import { AlertSwitch } from "@/interface/parts/AlertSwitch";
 import { RunnerPill } from "@/interface/parts/RunnerPill";
 import { StaleNote } from "@/interface/parts/StaleNote";
@@ -29,6 +29,7 @@ export function PageHead({
   readonly modes: ReactNode;
   readonly steer: "primary" | "plain" | "none";
 }): ReactNode {
+  const { crumbText, headTitleText, roundLineText, STEER } = useCopy();
   const line = roundLineText(view.round, view.line);
   return (
     <header className="lb-head">

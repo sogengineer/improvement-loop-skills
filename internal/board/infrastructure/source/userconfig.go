@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/userdir"
 )
@@ -49,7 +49,7 @@ func readUserConfig() (userConfig, error) {
 		err = json.Unmarshal(raw, &out)
 	}
 	if err != nil {
-		return userConfig{}, fmt.Errorf("利用者の設定を読めないので、無いものとして扱う: %w", err)
+		return userConfig{}, message.Errorf("利用者の設定を読めないので、無いものとして扱う: %w", "Cannot read the user settings, so treating them as absent: %w", err)
 	}
 	return out, nil
 }
@@ -69,14 +69,14 @@ func ApproveNeeded(repo string) bool {
 
 func SetApprove(repo, mode string) error {
 	if mode != boardview.ApproveRequired && mode != boardview.ApproveOptional {
-		return fmt.Errorf("approve の値は required か optional: %q", mode)
+		return message.Errorf("approve の値は required か optional: %q", "approve must be required or optional: %q", mode)
 	}
 	return editUserConfig(func(fields map[string]json.RawMessage) error {
 		var repos map[string]map[string]json.RawMessage
 		key := fieldOf(fields, "repos")
 		if raw, has := fields[key]; has {
 			if err := json.Unmarshal(raw, &repos); err != nil {
-				return fmt.Errorf("利用者の設定の repos を読めないので、書かない: %w", err)
+				return message.Errorf("利用者の設定の repos を読めないので、書かない: %w", "Cannot read repos in the user settings, so not writing: %w", err)
 			}
 		}
 		// WHY: null を読むと map が nil になり、次の代入で落ちる
@@ -95,18 +95,18 @@ func SetApprove(repo, mode string) error {
 
 func AddLoops(dir string) error {
 	if dir == "" {
-		return errors.New("足すループのフォルダの指定が無い")
+		return message.Errorf("足すループのフォルダの指定が無い", "No loop folder to add was given")
 	}
 	added, err := filepath.Abs(dir)
 	if err != nil {
-		return fmt.Errorf("ループのフォルダの場所を引けない: %w", err)
+		return message.Errorf("ループのフォルダの場所を引けない: %w", "Cannot resolve the loop folder: %w", err)
 	}
 	return editUserConfig(func(fields map[string]json.RawMessage) error {
 		var loops []string
 		key := fieldOf(fields, "loops")
 		if raw, has := fields[key]; has {
 			if err := json.Unmarshal(raw, &loops); err != nil {
-				return fmt.Errorf("利用者の設定の loops を読めないので、書かない: %w", err)
+				return message.Errorf("利用者の設定の loops を読めないので、書かない: %w", "Cannot read loops in the user settings, so not writing: %w", err)
 			}
 		}
 		if slices.ContainsFunc(loops, func(have string) bool { return filepath.Clean(have) == added }) {
@@ -138,7 +138,7 @@ func editUserConfig(change func(map[string]json.RawMessage) error) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("利用者の設定のフォルダを作れない: %w", err)
+		return message.Errorf("利用者の設定のフォルダを作れない: %w", "Cannot create the user settings folder: %w", err)
 	}
 	lock, err := oslock.Hold(path + ".lock")
 	if err != nil {
@@ -152,7 +152,7 @@ func editUserConfig(change func(map[string]json.RawMessage) error) error {
 	if err == nil {
 		path = target
 	} else if _, found := os.Lstat(path); found == nil {
-		return fmt.Errorf("利用者の設定のリンクの先を開けないので、書かない: %w", err)
+		return message.Errorf("利用者の設定のリンクの先を開けないので、書かない: %w", "Cannot open the target of the user settings link, so not writing: %w", err)
 	}
 	fields := map[string]json.RawMessage{}
 	raw, err := os.ReadFile(path)
@@ -160,7 +160,7 @@ func editUserConfig(change func(map[string]json.RawMessage) error) error {
 		err = json.Unmarshal(raw, &fields)
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("利用者の設定を読めないので、書かない: %w", err)
+		return message.Errorf("利用者の設定を読めないので、書かない: %w", "Cannot read the user settings, so not writing: %w", err)
 	}
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
@@ -173,7 +173,7 @@ func editUserConfig(change func(map[string]json.RawMessage) error) error {
 	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
 	if err := encoder.Encode(fields); err != nil {
-		return fmt.Errorf("利用者の設定を組み立てられない: %w", err)
+		return message.Errorf("利用者の設定を組み立てられない: %w", "Cannot assemble the user settings: %w", err)
 	}
 	return ReplaceFile(path, out.Bytes())
 }
@@ -182,17 +182,17 @@ func editUserConfig(change func(map[string]json.RawMessage) error) error {
 func ReplaceFile(path string, body []byte) error {
 	work, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
-		return fmt.Errorf("%s を書けない: %w", path, err)
+		return message.Errorf("%s を書けない: %w", "Cannot write %s: %w", path, err)
 	}
 	defer func() {
 		_ = os.Remove(work.Name()) // WHY: 置き換えた後は無い。残っても次の書き込みは別の名を使う
 	}()
 	_, wrote := work.Write(body)
 	if err := errors.Join(wrote, work.Sync(), work.Close()); err != nil {
-		return fmt.Errorf("%s を書けない: %w", path, err)
+		return message.Errorf("%s を書けない: %w", "Cannot write %s: %w", path, err)
 	}
 	if err := os.Rename(work.Name(), path); err != nil {
-		return fmt.Errorf("%s を置き換えられない: %w", path, err)
+		return message.Errorf("%s を置き換えられない: %w", "Cannot replace %s: %w", path, err)
 	}
 	return nil
 }

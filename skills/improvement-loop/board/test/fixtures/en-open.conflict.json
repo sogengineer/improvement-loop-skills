@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "known": true,
+ "pulls": [
+  {
+   "number": 227,
+   "known": true,
+   "movedAt": 1797897000000,
+   "files": [
+    {
+     "path": "apps/api/src/warmup.ts",
+     "mine": [
+      "Keep prefetching line items while saving"
+     ],
+     "theirs": [
+      "Prefetch line items only once, at startup (#221)"
+     ]
+    },
+    {
+     "path": "apps/api/src/category.ts",
+     "mine": [
+      "Separate saving a category name from the prefetch wait"
+     ],
+     "theirs": []
+    }
+   ],
+   "more": 0,
+   "documents": 1
+  }
+ ]
+}

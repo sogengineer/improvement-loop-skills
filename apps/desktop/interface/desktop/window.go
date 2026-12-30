@@ -12,6 +12,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/apps/desktop/application/wording"
 	"github.com/sogengineer/improvement-loop-skills/apps/desktop/infrastructure/windowframe"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -84,7 +85,7 @@ func (s *shell) firstShow() {
 	}
 	if err := s.config.Loopctl(); err != nil {
 		s.say(err)
-		s.tell(wording.NoLoopctl)
+		s.tell(wording.NoLoopctl.In(s.config.Language))
 	}
 	if errors.Is(s.config.Finder.Check(), source.ErrNoLoops) {
 		s.chooseLoops()
@@ -102,8 +103,9 @@ func (s *shell) chooseLoops() {
 	if !s.settled() {
 		return
 	}
+	title := wording.ChooseLoops.In(s.config.Language)
 	dir, err := s.app.Dialog.OpenFile().CanChooseDirectories(true).CanChooseFiles(false).
-		SetTitle(wording.ChooseLoops).SetMessage(wording.ChooseLoops).AttachToWindow(s.window).PromptForSingleSelection()
+		SetTitle(title).SetMessage(title).AttachToWindow(s.window).PromptForSingleSelection()
 	if err != nil {
 		s.say(err)
 		return
@@ -113,7 +115,7 @@ func (s *shell) chooseLoops() {
 	}
 	if err := source.AddLoops(dir); err != nil {
 		s.say(err)
-		s.tell(wording.AddFailed + "\n" + err.Error())
+		s.tell(wording.AddFailed.In(s.config.Language) + "\n" + message.FromError(err).In(s.config.Language))
 	}
 }
 

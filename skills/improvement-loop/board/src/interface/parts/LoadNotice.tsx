@@ -6,13 +6,14 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { ReactNode } from "react";
 import type { LoadKind } from "@/domain/poll-plan";
+import { useCopy } from "@/interface/app/CopyContext";
 import { UNREADABLE_ICON } from "@/interface/copy/ui-icons";
-import { loadMessage, UI } from "@/interface/copy/ui-labels";
 
 const BLOCK_HEIGHT = "calc(var(--spacing-12) * 3)";
 
 /** 読み終わるまで、灰の四角を出す */
 export function Loading(): ReactNode {
+  const { UI } = useCopy();
   return (
     <VStack gap={3} role="status">
       <Text>{UI.loading}</Text>
@@ -23,6 +24,7 @@ export function Loading(): ReactNode {
 
 /** データを描けないときの知らせ。最初の取得の前は灰の枠、読めないときは理由と読み込み直すボタン */
 export function LoadNotice({ kind, onReload }: { readonly kind: LoadKind; readonly onReload: () => void }): ReactNode {
+  const { loadMessage, UI } = useCopy();
   if (kind === "loading" || kind === "ok") {
     return <Loading />;
   }

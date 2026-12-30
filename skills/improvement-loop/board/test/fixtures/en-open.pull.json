@@ -1,0 +1,44 @@
+{
+ "schema": 2,
+ "pulls": [
+  {
+   "repo": "example/ouchi-app",
+   "number": 226,
+   "url": "https://github.com/example/ouchi-app/pull/226",
+   "state": "open",
+   "draft": true,
+   "conflict": "none",
+   "checks": "failed",
+   "head": "0123456789abcdef0123456789abcdef01234567",
+   "base": "main",
+   "approve": {
+    "needed": true,
+    "state": "none",
+    "at": null
+   },
+   "blocked": "draft",
+   "files": 4,
+   "openedAt": 1797897000000,
+   "endedAt": null,
+   "title": "Keep the total even when reading fails on a shot",
+   "body": "## What changed\n\n- When reading fails on a shot, the amount is picked up from the next one\n\n<details><summary>Background</summary>\n\nThe amount of the failed shot was missing from the line items.\n\n</details>\n",
+   "additions": 64,
+   "deletions": 5,
+   "runs": [
+    {
+     "name": "build",
+     "state": "passed"
+    },
+    {
+     "name": "test",
+     "state": "running"
+    },
+    {
+     "name": "types",
+     "state": "failed"
+    }
+   ]
+  }
+ ],
+ "unknown": []
+}

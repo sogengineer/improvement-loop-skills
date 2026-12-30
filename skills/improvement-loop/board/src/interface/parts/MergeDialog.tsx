@@ -1,17 +1,10 @@
 import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
 import type { ReactNode } from "react";
 import { type Changes, MERGE_KEY } from "@/domain/changes";
 import type { MergeAskRow } from "@/domain/views/merge.view";
+import { useCopy } from "@/interface/app/CopyContext";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
-import {
-  changeFailureText,
-  mergeAskAct,
-  mergeAskBody,
-  mergeAskNote,
-  mergeAskTitle,
-  UI,
-} from "@/interface/copy/ui-labels";
+import { BoardDialog } from "@/interface/parts/BoardDialog";
 import type { DoneMoves } from "@/interface/parts/DoneList";
 import { Prose } from "@/interface/parts/Prose";
 import { StatusMark } from "@/interface/parts/StatusMark";
@@ -25,6 +18,7 @@ type AskProps = {
 };
 
 function Ask({ rows, changing, onAsk, onChange }: AskProps): ReactNode {
+  const { changeFailureText, mergeAskAct, mergeAskBody, mergeAskNote, mergeAskTitle, UI } = useCopy();
   const sending = changing?.kind === "sending";
   return (
     <div className="lb-confirm lb-ask">
@@ -83,10 +77,11 @@ export function MergeDialog({
   readonly rows: AskProps["rows"] | null;
   readonly changes: Changes;
 }): ReactNode {
+  const { mergeAskTitle } = useCopy();
   const changing = changes[MERGE_KEY];
   const sending = changing?.kind === "sending";
   return (
-    <Dialog
+    <BoardDialog
       isOpen={rows !== null}
       onOpenChange={(open) => {
         if (!(open || sending)) {
@@ -99,6 +94,6 @@ export function MergeDialog({
       aria-label={rows === null ? "" : mergeAskTitle(rows)}
     >
       {rows !== null && <Ask rows={rows} changing={changing} onAsk={onAsk} onChange={onChange} />}
-    </Dialog>
+    </BoardDialog>
   );
 }

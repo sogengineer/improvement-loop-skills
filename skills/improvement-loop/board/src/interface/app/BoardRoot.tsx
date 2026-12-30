@@ -1,18 +1,25 @@
 import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { type ScreenState, screenReducer } from "@/application/screen-state";
 import type { BoardSession } from "@/application/use-cases/board-session.use-case";
+import type { Language } from "@/domain/language";
 import { detailKey } from "@/domain/open-detail";
 import { formatRoute, type Item, keptView, type Route, viewOf } from "@/domain/route";
 import { itemKey, type SendRequest } from "@/domain/sending";
 import { targetKey } from "@/domain/steering";
 import type { TalkState } from "@/domain/talk";
-import { alertBodyOf, UI } from "@/interface/copy/ui-labels";
+import { CopyProvider } from "@/interface/app/CopyContext";
+import { copyOf } from "@/interface/copy/ui-copy";
 import { LoopScreen } from "@/interface/screens/LoopScreen";
+import { BoardLocale } from "@/interface/theme/BoardLocale";
 
-const ALERT_TEXT = { title: UI.alertTitle, body: alertBodyOf };
 const HEAD_TITLE = '.lb-head-title [aria-level="1"]';
 const FORM_TITLE = ".lb-steer-form h2";
 const TALK_INPUT = ".lb-talk-box [contenteditable]";
+
+const alertText = (language: Language) => {
+  const { UI, alertBodyOf } = copyOf(language);
+  return { title: UI.alertTitle, body: alertBodyOf };
+};
 
 /** 新設: 1つ前に出していた画面。焦点の先を決めるために比べる（流用しない） */
 type Placed = { readonly url: string; readonly view: Route["view"] };
@@ -104,7 +111,7 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
     session.keepClosed(state.closed);
   }, [session, state.closed]);
 
-  useEffect(() => session.start(dispatch, () => current.current, setNow, ALERT_TEXT), [session]);
+  useEffect(() => session.start(dispatch, () => current.current, setNow, alertText), [session]);
 
   const opened = detailKey(state.detail);
   useEffect(() => {
@@ -218,130 +225,139 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
     session.go({ scope, view: "steer", item });
   };
 
+  const chooseLanguage = (language: Language): void => {
+    session.chooseLanguage(dispatch, language);
+  };
+
   return (
-    <LoopScreen
-      state={state}
-      now={now}
-      offset={session.offsetMinutes()}
-      titleRef={title}
-      onAskAlerts={() => {
-        session.askAlerts(dispatch);
-      }}
-      onReload={session.reload}
-      nav={{
-        onOpen: openNav,
-        onPick: pick,
-        onFold: (project, closed) => {
-          dispatch({ type: "folded", project, closed });
-        },
-      }}
-      onUnfold={(column) => {
-        dispatch({ type: "unfolded", column });
-      }}
-      onLoopSend={(loop, request) => {
-        session.send(dispatch, loop, request);
-      }}
-      done={{
-        onSearch: (query) => {
-          dispatch({ type: "searched", query });
-        },
-        onFilter: (filter) => {
-          dispatch({ type: "filtered", filter });
-        },
-        onUnfold: (column) => {
-          dispatch({ type: "unfolded", column });
-        },
-        onPick: (keys, on) => {
-          dispatch({ type: "picked", keys, on });
-        },
-        onUnpick: () => {
-          dispatch({ type: "picked", keys: current.current.picked, on: false });
-        },
-        onAsk: (rows) => {
-          if (rows !== null) {
-            markOpener();
-          }
-          dispatch({ type: "mergeAsked", rows });
-        },
-        onChange: (change) => {
-          session.change(dispatch, change);
-        },
-        onSolve: (item) => {
-          markOpener();
-          dispatch({ type: "solveOpened", item });
-        },
-        onNoteClosed: (id) => {
-          dispatch({ type: "noteClosed", id });
-        },
-      }}
-      solve={{
-        onClose: () => {
-          dispatch({ type: "solveClosed" });
-        },
-        onTrusted: (resumes) => {
-          dispatch({ type: "trusted", resumes });
-        },
-      }}
-      steer={{
-        onTarget: retarget,
-        onRound: (item) => {
-          switched.current = true;
-          retarget(item);
-        },
-        onDraft: (key, draft) => {
-          dispatch({ type: "steerDrafted", key, draft });
-        },
-        onAdd: (addition) => {
-          session.add(dispatch, addition);
-        },
-        onTalkTyped: (key, input) => {
-          dispatch({ type: "talkTyped", key, input });
-        },
-        onTalkSent: (ask) => {
-          leave(null);
-          session.talk((action) => {
-            if (action.type === "talkReplied") {
-              leave(title.current?.ownerDocument.activeElement ?? null);
-            }
-            dispatch(action);
-          }, ask);
-        },
-        onTalkStopped: (key) => {
-          leave(null);
-          session.stopTalk(dispatch, key);
-        },
-        onDraftSwapped: (key) => {
-          dispatch({ type: "draftSwapped", key });
-        },
-        onTalkRenewed: (key) => {
-          leave(null);
-          dispatch({ type: "talkRenewed", key });
-        },
-        onDraftSeen: () => {
-          showDraft(title.current);
-        },
-        onCancel: (queued) => {
-          if (queued !== null) {
-            markOpener();
-          }
-          dispatch({ type: "cancelAsked", queued });
-        },
-      }}
-      onModes={(open) => {
-        dispatch({ type: "modesOpened", open });
-      }}
-      drawer={{
-        onClose: close,
-        onClosed: focusCard,
-        onDraft: (key, draft) => {
-          dispatch({ type: "drafted", key, draft });
-        },
-        onSend: send,
-        onConfirm: (turn) => {
-          dispatch({ type: "confirm", turn });
-        },
-        onReload: session.reload,
-      }}
-    />
+    <BoardLocale language={state.language}>
+      <CopyProvider language={state.language} onChoose={chooseLanguage}>
+        <LoopScreen
+          state={state}
+          now={now}
+          offset={session.offsetMinutes()}
+          titleRef={title}
+          onAskAlerts={() => {
+            session.askAlerts(dispatch);
+          }}
+          onReload={session.reload}
+          nav={{
+            onOpen: openNav,
+            onPick: pick,
+            onFold: (project, closed) => {
+              dispatch({ type: "folded", project, closed });
+            },
+            onLanguage: chooseLanguage,
+          }}
+          onUnfold={(column) => {
+            dispatch({ type: "unfolded", column });
+          }}
+          onLoopSend={(loop, request) => {
+            session.send(dispatch, loop, request);
+          }}
+          done={{
+            onSearch: (query) => {
+              dispatch({ type: "searched", query });
+            },
+            onFilter: (filter) => {
+              dispatch({ type: "filtered", filter });
+            },
+            onUnfold: (column) => {
+              dispatch({ type: "unfolded", column });
+            },
+            onPick: (keys, on) => {
+              dispatch({ type: "picked", keys, on });
+            },
+            onUnpick: () => {
+              dispatch({ type: "picked", keys: current.current.picked, on: false });
+            },
+            onAsk: (rows) => {
+              if (rows !== null) {
+                markOpener();
+              }
+              dispatch({ type: "mergeAsked", rows });
+            },
+            onChange: (change) => {
+              session.change(dispatch, change);
+            },
+            onSolve: (item) => {
+              markOpener();
+              dispatch({ type: "solveOpened", item });
+            },
+            onNoteClosed: (id) => {
+              dispatch({ type: "noteClosed", id });
+            },
+          }}
+          solve={{
+            onClose: () => {
+              dispatch({ type: "solveClosed" });
+            },
+            onTrusted: (resumes) => {
+              dispatch({ type: "trusted", resumes });
+            },
+          }}
+          steer={{
+            onTarget: retarget,
+            onRound: (item) => {
+              switched.current = true;
+              retarget(item);
+            },
+            onDraft: (key, draft) => {
+              dispatch({ type: "steerDrafted", key, draft });
+            },
+            onAdd: (addition) => {
+              session.add(dispatch, addition);
+            },
+            onTalkTyped: (key, input) => {
+              dispatch({ type: "talkTyped", key, input });
+            },
+            onTalkSent: (ask) => {
+              leave(null);
+              session.talk((action) => {
+                if (action.type === "talkReplied") {
+                  leave(title.current?.ownerDocument.activeElement ?? null);
+                }
+                dispatch(action);
+              }, ask);
+            },
+            onTalkStopped: (key) => {
+              leave(null);
+              session.stopTalk(dispatch, key);
+            },
+            onDraftSwapped: (key) => {
+              dispatch({ type: "draftSwapped", key });
+            },
+            onTalkRenewed: (key) => {
+              leave(null);
+              dispatch({ type: "talkRenewed", key });
+            },
+            onDraftSeen: () => {
+              showDraft(title.current);
+            },
+            onCancel: (queued) => {
+              if (queued !== null) {
+                markOpener();
+              }
+              dispatch({ type: "cancelAsked", queued });
+            },
+          }}
+          onModes={(open) => {
+            dispatch({ type: "modesOpened", open });
+          }}
+          drawer={{
+            onClose: close,
+            onClosed: focusCard,
+            onDraft: (key, draft) => {
+              dispatch({ type: "drafted", key, draft });
+            },
+            onSend: send,
+            onConfirm: (turn) => {
+              dispatch({ type: "confirm", turn });
+            },
+            onReload: session.reload,
+          }}
+        />
+      </CopyProvider>
+    </BoardLocale>
   );
 }
