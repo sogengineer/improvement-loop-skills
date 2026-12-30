@@ -62,6 +62,19 @@ type AgentPort interface {
 	Run(ctx context.Context, model, seat, cwd, brief string) (string, domain.Usage, error)
 }
 
+// WHY: AgentPort はエージェントを起こす口で走る間の見張りを持たず、AgentSettings は設定を書く口なので分ける
+type FormalPort interface {
+	// WHY: 使えないときは理由を返し、何も起こさない。until より後まで検査を走らせない
+	Open(ctx context.Context, cwd, name string, until domain.Instant) (run shape.Formal, skip string)
+	// WHY: 持ち主のいない残りを片付けてから、反例の出力の要約を返す。無ければ空
+	Left(ctx context.Context, name string) string
+}
+
+// WHY: 後片付けは docker と ps を起こす。関数の値で持つと、依存を組む所が直に起こすと静的検査が読む
+type FormalHost interface {
+	Output(ctx context.Context, argv ...string) (string, error)
+}
+
 // WHY: 一時のファイルに書いてから名前を替える。直に書くと、途中で落ちたとき書きかけが残る
 type OutcomePort interface {
 	Write(path string, o shape.Outcome) error

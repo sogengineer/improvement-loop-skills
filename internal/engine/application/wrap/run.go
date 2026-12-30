@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
@@ -24,6 +23,7 @@ type BriefInputs struct {
 	Conflicts []string
 	GuardNote string
 	Refused   shape.Outcome
+	FormalDir string
 }
 
 type Deps struct {
@@ -49,6 +49,9 @@ type Deps struct {
 	FreeSlot    func()
 	MinFree     int64
 	Language    message.Language
+	// WHY: 形式検証をしないループでは nil。返答の形は3通りで、どれを使うかは確かめた結果で決まる
+	Formal                    FormalPort
+	CheckFormal, CheckSkipped func(id domain.StepID, text string) (*result.Step, []string)
 }
 
 func Run(ctx context.Context, d Deps, o shape.Order) error {
@@ -182,13 +185,18 @@ func (w *work) fetchAdded(ctx context.Context) error {
 
 // WHY: 試行の先頭から数えると、返答を断られた試行のコミットを数え落とし、試行の上限に着く
 func startName(entries []domain.Entry, lane string) string {
-	var turn int64
-	for _, e := range entries {
+	turn, _ := turnOf(entries, lane)
+	return fmt.Sprintf("%s-%d", LaneName(lane), turn)
+}
+
+// WHY: 通ったか戻された所で設計の回が替わる。問いと差し戻しでは、前の出力と答えを引き継ぐ
+func turnOf(entries []domain.Entry, lane string) (token int64, after int) {
+	for i, e := range entries {
 		if e.Lane() == lane && e.Kind() == domain.RunEnded && (e.Decision() == domain.GatePass || e.Decision() == domain.GateBack) {
-			turn = e.Token()
+			token, after = e.Token(), i+1
 		}
 	}
-	return fmt.Sprintf("%s-%d", LaneName(lane), turn)
+	return token, after
 }
 
 // WHY: 用意と実装の後の確かめが同じ取り込みをする。後では、エージェントが衝突を解いて取り込んでいれば済んでいて何もせず、解いていなければ同じ衝突が返る（用意の時の衝突を写すと、解いた直しまで断る）
@@ -216,11 +224,14 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 
 // WHY: 証拠の場所が空でないだけで受けると、無いファイルを指す「満たす」が通る
 func (w *work) agentWork(ctx context.Context) error {
-	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused()})
+	formal := w.openFormal(ctx)
+	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused(), FormalDir: formal.run.Dir})
 	if err != nil {
 		return message.Errorf("依頼文を組めない: %w", "Cannot build the prompt: %w", err)
 	}
-	reply, usage, err := w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief)
+	var reply string
+	usage := w.out.Usage
+	formal.watch(func() { reply, usage, err = w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief) })
 	w.out.Usage = usage
 	if err != nil {
 		w.classify(err)
@@ -230,7 +241,13 @@ func (w *work) agentWork(ctx context.Context) error {
 		w.out.Reason = domain.NoReply
 		return nil
 	}
-	res, problems := w.d.CheckReply(w.o.Step, reply)
+	res, problems := w.checkOf(formal)(w.o.Step, reply)
+	problems = append(problems, w.judgeFormal(formal, res)...)
+	unwritten, err := w.unwrittenFormalTests()
+	if err != nil {
+		return err
+	}
+	problems = append(problems, unwritten...)
 	for i := 0; res != nil && res.Accept != nil && i < len(res.Accept.Criteria); i++ {
 		if c := res.Accept.Criteria[i]; c.Verdict == "met" && !w.d.Worktree.Exists(w.o.Cwd, c.Evidence) {
 			problems = append(problems, message.New("accept.criteria[%d].evidence の場所 %q に証拠が無い（保存した証拠のファイルの場所だけを書く）",
@@ -252,20 +269,6 @@ func (w *work) agentWork(ctx context.Context) error {
 	}
 	w.out.Result = res
 	return w.verify(ctx, res)
-}
-
-// WHY: 直前の終わりだけを見ると、断った後に上限の待ちや時間切れが挟まったとき、断られた返答が消える
-func (w *work) refused() (out shape.Outcome) {
-	for _, e := range w.entries {
-		switch {
-		case e.Lane() != w.o.Lane || e.Kind() != domain.RunEnded || e.NotStarted():
-		case e.Decision() != "" || e.Run().Step() != w.o.Step:
-			out = shape.Outcome{}
-		case e.Reason() == domain.ReplyRefused:
-			out, _, _ = w.d.ReadOutcome(StepFile(filepath.Dir(w.o.ResultPath), e.Lane(), e.Token(), ResultSuffix)) // WHY: 読めなければ空のまま。1つ前の返答を渡すと、断った理由と食い違う
-		}
-	}
-	return out
 }
 
 // WHY: 前に使った名は、古いブランチに積み、マージ済みの PR を自分の物と読む。聞けなければ通さない

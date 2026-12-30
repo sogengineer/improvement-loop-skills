@@ -56,3 +56,18 @@ func TestTheEngineLeasesFromTheSettingsLengthenOnlyTheirSteps(t *testing.T) {
 		t.Fatal("--lease が設定のリースより弱い")
 	}
 }
+
+func TestTheLongerDesignLeaseNeverShortensTheOneGivenToTheRunner(t *testing.T) {
+	hour := domain.Span(time.Hour / time.Millisecond)
+	g := GoEngine{Leases: map[domain.StepID]time.Duration{domain.StepDesign: time.Hour}}
+	for given, want := range map[time.Duration]domain.Span{20 * time.Minute: hour, 2 * time.Hour: 2 * hour} {
+		var o options
+		o.limits.leaseOther = given
+		if got := runLimits(o, g).StepLease(domain.StepDesign); got != want {
+			t.Fatalf("引数 %s のときの設計のリース %d", given, got)
+		}
+	}
+	if runLimits(options{lease: time.Second}, g).StepLease(domain.StepDesign) != 1000 {
+		t.Fatal("--lease が設定のリースより弱い")
+	}
+}

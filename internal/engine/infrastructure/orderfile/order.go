@@ -35,5 +35,6 @@ func Read(path string) (shape.Order, error) {
 	return shape.Order{
 		Loop: o.Loop, Project: o.Project, Round: o.Round, Lane: o.Lane, Token: o.Token, Step: domain.StepID(o.Step),
 		Theme: o.Theme, Slice: o.Slice, Attempt: o.Attempt, Model: o.Model, Seat: o.Seat, Cwd: o.Cwd, Dirs: o.Dirs, Branch: o.Branch, ResultPath: o.ResultPath,
+		LeaseUntil: domain.Instant(o.LeaseUntil.UnixMilli()),
 	}, nil
 }

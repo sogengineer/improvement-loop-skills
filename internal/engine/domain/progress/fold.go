@@ -166,14 +166,14 @@ func (p Progress) end(e domain.Entry, read Readings, tree string) {
 		t.undrafted = rd.State() == stateOpen
 	}
 	if t != nil && domain.ThemeMainLane(e.Lane()) {
-		p.endLane(e, l)
+		p.endLane(e, l, rd)
 		t.endMerge(e, rd, tree)
 		return
 	}
 	if step == domain.StepPublish && t != nil && rd.Tree() != "" && rd.Tree() != t.checkedTree {
 		t.version++
 	}
-	p.endLane(e, l)
+	p.endLane(e, l, rd)
 	switch e.Decision() {
 	case domain.GatePass:
 		p.pass(e, t, rd, tree)
@@ -185,7 +185,7 @@ func (p Progress) end(e domain.Entry, read Readings, tree string) {
 }
 
 // WHY: main の取り込みで木が動いた「やり直す」を数えると、main が動くだけで試行の上限に達する
-func (p Progress) endLane(e domain.Entry, l *Lane) {
+func (p Progress) endLane(e domain.Entry, l *Lane, rd Reading) {
 	step := e.Run().Step()
 	switch e.Decision() {
 	case domain.GatePass:
@@ -197,7 +197,7 @@ func (p Progress) endLane(e domain.Entry, l *Lane) {
 		}
 	case domain.GateAsk:
 		l.asking, l.asked = true, step
-		if e.NotStarted() {
+		if e.NotStarted() || rd.Unbound() {
 			l.asked = "" // WHY: ステップへの答えに数えると、DB の形を変える設計が人の承認なしで通る
 		}
 	}
