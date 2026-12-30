@@ -1,9 +1,10 @@
 package reply
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 var (
@@ -51,14 +52,14 @@ func plainIsHash(token string) bool {
 }
 
 //declscope:shared
-func plainProblems(label, sentence string) []string {
+func plainProblems(label, sentence string) []message.Text {
 	return plainFindings(label, sentence, plainLookup{plainPathPattern.FindString, plainFilePattern.FindString, plainHashPattern}, true)
 }
 
 // WHY: 英語は true/false・v2・Read-only が普通の語で、日本語の見方だと問いが人に届かない
 //
 //declscope:shared
-func plainEnglishProblems(label, sentence string) []string {
+func plainEnglishProblems(label, sentence string) []message.Text {
 	return plainFindings(label, sentence, plainLookup{plainEnglishPath, plainEnglishFile, plainEnglishHashPattern}, false)
 }
 
@@ -87,28 +88,29 @@ func plainEnglishPath(sentence string) string {
 	return ""
 }
 
-func plainFindings(label, sentence string, look plainLookup, symbols bool) []string {
+func plainFindings(label, sentence string, look plainLookup, symbols bool) []message.Text {
 	plain := plainHalfWidth(sentence)
-	var problems []string
-	add := func(what, found string) {
-		problems = append(problems, fmt.Sprintf("%s に%s「%s」がある（人が読む文には普通の言葉で書く）", label, what, found))
+	var problems []message.Text
+	add := func(what any, found string) {
+		problems = append(problems, message.New("%s に%s「%s」がある（人が読む文には普通の言葉で書く）",
+			"%s contains %s: %s (write text for people in plain words)", label, what, found))
 	}
 	if strings.Contains(plain, "`") {
-		add("コードの囲み", "`")
+		add(message.New("コードの囲み", "a code mark"), "`")
 	}
 	if found := look.path(plain); found != "" {
-		add("パス", strings.TrimSpace(found))
+		add(message.New("パス", "a path"), strings.TrimSpace(found))
 	} else if found := look.file(plain); found != "" {
-		add("ファイルの名前", found)
+		add(message.New("ファイルの名前", "a file name"), found)
 	}
 	for _, hit := range look.hash.FindAllString(plain, -1) {
 		if plainIsHash(hit) {
-			add("ハッシュ", hit)
+			add(message.New("ハッシュ", "a hash"), hit)
 			break
 		}
 	}
 	if found := plainNumberPattern.FindString(plain); found != "" {
-		add("番号の記号", found)
+		add(message.New("番号の記号", "a number reference"), found)
 	}
 	if !symbols {
 		return problems

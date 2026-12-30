@@ -27,17 +27,12 @@ const stepsDir = "steps"
 
 var ErrNoOutcome = message.Errorf("結果のファイルが無いか、この実行の物でない", "There is no result file, or it does not belong to this run")
 
-// WHY: ランナーは Error() の字を note に書き、組の誤りの Error() は日本語なので、英語を返す形で包む
-type englishError struct{ error }
-
-func (e englishError) Error() string { return message.FromError(e.error).In(message.English) }
-func (e englishError) Unwrap() error { return e.error }
-
+// WHY: ランナーは Error() の字を note に残すので、ここでループの言語の字にする
 func (e *Engine) spokenError(err error) error {
-	if err == nil || e.opts.Language != message.English {
-		return err
+	if err == nil {
+		return nil
 	}
-	return englishError{err}
+	return message.Localize(err, e.opts.Language)
 }
 
 type Ticket struct {
@@ -106,8 +101,7 @@ func (e *Engine) mainHead() string {
 func (e *Engine) InstallGuards(ctx context.Context) error {
 	if e.ready != nil {
 		if err := e.ready(); err != nil {
-			// WHY: ランナーは Error() の字を note に残すので、ここでループの言語の字にする
-			return message.Localize(err, e.opts.Language)
+			return e.spokenError(err)
 		}
 	}
 	return e.guards.Install(ctx)
@@ -174,7 +168,7 @@ func (e *Engine) Order(t Ticket, token int64, leaseUntil domain.Instant) (string
 		Theme: t.Run.Target().Theme(), Slice: t.Run.Target().Slice(), Attempt: t.Run.Attempt(), Model: t.Model, Seat: t.Seat,
 		Cwd: t.Cwd, Dirs: t.Dirs, Branch: t.Branch, ResultPath: resultPath}
 	if err := e.orders.Write(path, o, leaseUntil); err != nil {
-		return "", "", e.spokenError(message.Errorf("包みの入力を書けない: %w", "Cannot write the input of the step: %w", err))
+		return "", "", e.spokenError(message.Errorf("包みの入力を書けない: %w", "Cannot write the step input: %w", err))
 	}
 	return path, resultPath, nil
 }

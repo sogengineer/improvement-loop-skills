@@ -70,19 +70,20 @@ func questionStretched(n node) node {
 // WHY: 問いは1回に1つ。答え1つでレーンが動くので、2つ目からは答えられずに消える
 //
 //declscope:shared
-func questionRules(rows []map[string]any) []string {
+func questionRules(rows []map[string]any) []message.Text {
 	return questionRulesIn(rows, message.Japanese, plainProblems)
 }
 
 //declscope:shared
-func questionEnglishRules(rows []map[string]any) []string {
+func questionEnglishRules(rows []map[string]any) []message.Text {
 	return questionRulesIn(rows, message.English, plainEnglishProblems)
 }
 
-func questionRulesIn(rows []map[string]any, l message.Language, plain func(string, string) []string) []string {
-	problems := make([]string, 0, len(rows))
+func questionRulesIn(rows []map[string]any, l message.Language, plain func(string, string) []message.Text) []message.Text {
+	problems := make([]message.Text, 0, len(rows))
 	if len(rows) > 1 {
-		problems = append(problems, fmt.Sprintf("questions は1回に1つにする（%d 件）。答え1つでレーンが動き出すので、2つ目からは答えられずに消える。次の問いは答えを受けた後に出す", len(rows)))
+		problems = append(problems, message.New("questions は1回に1つにする（%d 件）。答え1つでレーンが動き出すので、2つ目からは答えられずに消える。次の問いは答えを受けた後に出す",
+			"Ask one question at a time in questions (there are %d). One answer sets the lane moving, so the others disappear unanswered. Ask the next one after you get the answer", len(rows)))
 	}
 	for i, row := range rows {
 		path := fmt.Sprintf("questions[%d]", i)
@@ -94,18 +95,18 @@ func questionRulesIn(rows []map[string]any, l message.Language, plain func(strin
 	return problems
 }
 
-func questionChoiceRules(path string, row map[string]any, rethinkName string, plain func(string, string) []string) []string {
-	var problems []string
+func questionChoiceRules(path string, row map[string]any, rethinkName string, plain func(string, string) []message.Text) []message.Text {
+	var problems []message.Text
 	choices := rowsOf(row, "choices")
 	if len(choices) < questionChoiceCountMin || len(choices) > questionChoiceCountMax {
-		problems = append(problems, fmt.Sprintf("%s.choices は %d〜%d 件にする（%d 件）", path, questionChoiceCountMin, questionChoiceCountMax, len(choices)))
+		problems = append(problems, message.New("%s.choices は %d〜%d 件にする（%d 件）", "%s.choices must have %d to %d items (it has %d)", path, questionChoiceCountMin, questionChoiceCountMax, len(choices)))
 	}
 	recommended, rethink := false, false
 	for j, choice := range choices {
 		at := fmt.Sprintf("%s.choices[%d]", path, j)
 		id := choice["id"].(string)
 		if !questionChoiceIDPattern.MatchString(id) {
-			problems = append(problems, at+".id は英小文字・数字・ハイフンだけにする")
+			problems = append(problems, message.New("%s.id は英小文字・数字・ハイフンだけにする", "%s.id may use only lowercase letters, digits and hyphens", at))
 		}
 		recommended = recommended || id == row["recommended"]
 		rethink = rethink || choice["label"] == rethinkName
@@ -114,10 +115,10 @@ func questionChoiceRules(path string, row map[string]any, rethinkName string, pl
 		}
 	}
 	if !recommended {
-		problems = append(problems, path+".recommended が choices のどれの id でもない")
+		problems = append(problems, message.New("%s.recommended が choices のどれの id でもない", "%s.recommended is not the id of any of the choices", path))
 	}
 	if row["kind"] == questionKindRepair && !rethink {
-		problems = append(problems, path+" は repair なので、label が「"+rethinkName+"」の選択肢が要る")
+		problems = append(problems, message.New("%s は repair なので、label が「%s」の選択肢が要る", "%s is a repair, so it needs a choice labeled \"%s\"", path, rethinkName))
 	}
 	return problems
 }

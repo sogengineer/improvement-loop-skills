@@ -11,7 +11,7 @@ English | [日本語](README.ja.md)
 
 **Leave your problems, and AI picks, verifies, builds, and opens the PR, all unattended.**
 
-![version 1.30.0](https://img.shields.io/badge/version-1.30.0-3e481d?style=flat-square)
+![version 1.31.0](https://img.shields.io/badge/version-1.31.0-3e481d?style=flat-square)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-74834a?style=flat-square)
 ![License MIT](https://img.shields.io/badge/license-MIT-74834a?style=flat-square)
 ![Runs unattended](https://img.shields.io/badge/runs-unattended_on_a_schedule-f0ad0a?style=flat-square)
@@ -22,7 +22,7 @@ English | [日本語](README.ja.md)
 
 You file requests, then review the finished PR and its evidence and decide whether to merge.
 
-`loopctl init`, `request`, and `setup` work in English and Japanese. The Loop Board screens, the other commands, the detailed guides, and the pull requests and questions the loop writes are still only in Japanese.
+It works in English and Japanese. You choose the language of a loop in its settings (`loopctl init --lang en`), and the AI writes PRs and questions in that one language only. You choose the display language of the Loop Board separately. The detailed guides are still only in Japanese.
 
 | Reader | Start here |
 |---|---|
@@ -45,7 +45,7 @@ The Loop Board is where you watch progress and send answers and instructions. Op
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/progress-dark.png">
-  <img src="docs/images/progress-light.png" alt="Progress screen. Request cards are laid out in 5 columns: intake, design, implementation, checks and review, and waiting for merge." width="838">
+  <img src="docs/images/progress-light.png" alt="Progress screen. Request cards are laid out in 5 columns: intake, design, implementation, checks and review, and awaiting merge." width="838">
 </picture>
 
 <p align="center">
@@ -55,7 +55,7 @@ The Loop Board is where you watch progress and send answers and instructions. Op
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/approve-dark.png">
-    <img src="docs/images/approve-light.png" alt="PR screen. Look at the summary, check results, and body, then Approve and merge." width="49%">
+    <img src="docs/images/approve-light.png" alt="PR screen. Look at the summary, check results, and description, then Approve and merge." width="49%">
   </picture>
 </p>
 
@@ -64,9 +64,9 @@ The Loop Board is where you watch progress and send answers and instructions. Op
 | See how far each request has got. Click a card to see the steps it went through and its handoffs | Progress (進捗) |
 | Answer questions. Choose an instruction for a theme that kept failing | Your turn (あなたの対応待ち) |
 | Send steering to a request in progress. File a request for the next round | Add steering (追加で指定する) |
-| Look at the PR summary, checks, and body. Approve and merge from the Mac app | Merge and done (マージと完了) |
+| Look at the PR summary, checks, and description. Approve and merge from the Mac app | Merge and done (マージと完了) |
 
-To learn how to read the screens, see the [Loop Board README](skills/improvement-loop/board/README.md).
+The pictures show the Japanese display. Choose Language on the screen to switch to English. To learn how to read the screens, see the [Loop Board README](skills/improvement-loop/board/README.md).
 
 ## Getting started
 
@@ -225,7 +225,7 @@ flowchart LR
 - Engine code runs in 2 places.
   - In the same process as the runner: it reads the record and decides the next step and the gate.
   - In the child process started for each run (`loopctl step`): it prepares the workspace, starts the agent, verifies the reply, and writes it to a result file. Checks and PRs are done by this code, not by the agent.
-- The child process does not write to the record. The runner reads the result file, and the engine turns it into a record line.
+- The child process does not write to the record. The runner reads the result file, and the engine turns it into a log entry.
 - Only the runner and your commands (answer, instruct, resume) write to the record.
 - The Loop Board does not write to the record directly. It runs the same commands you would type in a terminal.
 
@@ -237,7 +237,7 @@ flowchart TB
   subgraph TH["Per theme (many run at once)"]
     direction LR
     S2["② Requirements and design<br/>AI"] --> S3["③ Slice implementation<br/>AI"]
-    S3 --> S4["④ Mechanical checks<br/>engine"]
+    S3 --> S4["④ Automated checks<br/>engine"]
     S4 --> S5["⑤ Independent review and fixes<br/>a different AI"]
     S5 --> S6["⑥ Acceptance<br/>AI runs it"]
     S6 --> S7["⑦ Publish PR<br/>engine"]
@@ -300,7 +300,7 @@ The loop never stops silently. It stops only when all rounds are finished, when 
 |---|---|
 | Time per run | 90 minutes for implementation, 60 minutes for checks and acceptance, 20 minutes for others. Past that, it is stopped and redone |
 | Attempts at the same step | 3. Implementation gets 5 |
-| Review and fix round trips | 2. If only medium findings remain after that, they are written in the PR body and it proceeds. If high ones remain, it escalates. Choosing retry for the theme restarts the count from 0 |
+| Review and fix round trips | 2. If only medium findings remain after that, they are written in the PR description and it proceeds. If high ones remain, it escalates. Choosing retry for the theme restarts the count from 0 |
 | Waiting (reschedule) | 6 times in one step, or 6 hours in total |
 | Same denial (permission denied) | 2 times in a row. If the preflight check before starting is denied, immediately |
 | Whole theme | 100 attempts in total, 10 hours of running time in total, 150M tokens |
@@ -333,7 +333,7 @@ Under `skills/` there are 10 skills and a folder of loop-wide material, `improve
 | Design | [`improvement-design`](skills/improvement-design/SKILL.md) | Writes a design and test design from the requirement definition and premise check |
 | Build and PR | [`implement-with-evidence`](skills/implement-with-evidence/SKILL.md) | Implements each theme in its own worktree and opens a PR with evidence (test results and run logs) |
 | Verify | [`diff-second-opinion`](skills/diff-second-opinion/SKILL.md) | Has a different AI (e.g. codex) review the diff once (independent review) |
-| Standalone | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | The original guide to writing PR bodies. The loop uses the copy in `implement-with-evidence` |
+| Standalone | [`pr-body-writing`](skills/pr-body-writing/SKILL.md) | The original guide to writing PR descriptions. The loop uses the copy in `implement-with-evidence` |
 | Standalone | [`design-review`](skills/design-review/SKILL.md) | Reviews a design document from 4 angles: logic, requirements, legal, and a different AI |
 | Standalone | [`design-revise`](skills/design-revise/SKILL.md) | Revises the design using only the fixable findings left after review |
 
@@ -346,7 +346,7 @@ The 3 "Standalone" skills are not called by the loop. You can use them on their 
 | What you want to know | What to read |
 |---|---|
 | From installation to scheduled runs | [setup.md](skills/improvement-loop/references/setup.md) |
-| Term definitions, steps, gate values, record line types | [GLOSSARY.md](GLOSSARY.md) |
+| Term definitions, steps, gate values, log entry types | [GLOSSARY.md](GLOSSARY.md) |
 | Prompt templates for each step | [`internal/engine/infrastructure/templates/text/`](internal/engine/infrastructure/templates/text) |
 | End-to-end scenario tests | [`internal/scenario/README.md`](internal/scenario/README.md) |
 | Development tools (check selection, ledger, budget, generation) | [`internal/devtools/checkplan/README.md`](internal/devtools/checkplan/README.md) · [`internal/devtools/ledger/README.md`](internal/devtools/ledger/README.md) |
@@ -383,13 +383,13 @@ flowchart TB
     subgraph ADP["Interface Adapters (interface, infrastructure, cmd)"]
       CMD["Command<br/>loopctl subcommands"]
       CTL["Controller<br/>drives the runner, starts each run"]
-      PRE["Presenter<br/>record lines, your-turn text"]
+      PRE["Presenter<br/>log entries, your-turn text"]
       GW["Gateway<br/>implements interfaces"]
       INF["Infrastructure<br/>runs external commands"]
       subgraph UC["UseCase (application)"]
         UCN["Engine: decides what is next<br/>procedure for one run<br/>Runner: start and watch"]
         subgraph EN["Entity (domain)"]
-          ENN["step table, limits<br/>record line types, lane state"]
+          ENN["step table, limits<br/>log entry types, lane state"]
         end
       end
     end
@@ -404,7 +404,7 @@ Arrows show the direction of calls. Inner layers know nothing about outer ones. 
 
 | Layer | Location | Examples |
 |---|---|---|
-| Entity | `internal/*/domain` | step table (`engine/domain/step`), limits and record line types (`record/domain`) |
+| Entity | `internal/*/domain` | step table (`engine/domain/step`), limits and log entry types (`record/domain`) |
 | UseCase | `internal/*/application` | deciding what is next (`engine/application/engine`), procedure for one run (`engine/application/wrap`), runner (`runner/application`) |
 | Gateway and Infrastructure | `internal/*/infrastructure` | git (`worktree`), checks (`check`), PRs (`publish`), agents (`agent`), preflight check (`preflight`), notices (`notice`), record file (`recordfile`) |
 | Controller, Presenter, Command | `internal/*/interface` and `cmd/loopctl` | runner entry (`runnercli`), single-run entry (`stepcli`), start, status, answer (`enginecli`) |
@@ -488,7 +488,7 @@ flowchart LR
 | lint rule ledger | For each rule, records the commit with the original bug and the commit that fixed it, and a test verifies the rule fires there | ["lint rule ledger"](CONTRIBUTING.md#lint-の規則の台帳) |
 | property ledger and mutation | Each fixed bug is covered by a randomized test with a fixed seed, which fails if the bug comes back. A change is rejected if every test still passes after the protected code is deliberately broken | ["property ledger"](CONTRIBUTING.md#性質の台帳) |
 | spec (TLA+) | Verifies the runner's state transitions over every state of a chosen size | ["spec (TLA+)"](CONTRIBUTING.md#仕様tla) |
-| budget | Limits on the number of steps, gates, and record line types, and on lines of code. Only a person may raise them | `go run ./cmd/loopctl dev budget` |
+| budget | Limits on the number of steps, gates, and log entry types, and on lines of code. Only a person may raise them | `go run ./cmd/loopctl dev budget` |
 | check selection | A table that selects checks from the diff (`tools/check-plan.json`) | ["how checks are selected"](CONTRIBUTING.md#検査の選び方) |
 
 The loop treats serious findings it fixes in your repository the same way. It has the agent add a test or lint rule (a fix guard) that fails if the fix is reverted, and the engine verifies the guard by running it both before and after the fix.

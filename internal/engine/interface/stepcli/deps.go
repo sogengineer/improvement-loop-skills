@@ -23,6 +23,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/templates"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/worktree"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/recordfile"
 )
@@ -58,7 +59,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	env := os.Environ()
 	mainRef := worktree.NewMainline(o.Project, s.MainBranch, mainLimit).Ref(context.Background())
 	return wrap.Deps{
-		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch),
+		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch, s.Language),
 		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, publishEnv(env, s)),
 		Checks:      checksOf(self, o.Project, s, mainRef, env),
 		Agent:       agentOf(s, o.Seat, env),
@@ -68,7 +69,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		RenderBrief: engine.NewBriefs(templates.New(), s.Requests).WithProject(project).WithLanguage(s.Language).Render,
 		Entries:     recordfile.NewRecordReader(settings.Record(o.Loop)).Entries,
 		ReadOutcome: outcomefile.NewReader().Read,
-		Figures:     figures(o.Loop),
+		Figures:     figures(o.Loop, s.Language),
 		Declared:    engine.Declared,
 		MainRef:     mainRef,
 		PrePublish:  named(s.PrePRCheck != "", check.PrePublishName),
@@ -149,10 +150,10 @@ func agentOf(s settings.Settings, seat string, env []string) wrap.AgentPort {
 	return agent.NewPlainAgent(argv, env)
 }
 
-func figures(loop string) func(int, []domain.Entry) (string, error) {
+func figures(loop string, l message.Language) func(int, []domain.Entry) (string, error) {
 	return func(round int, entries []domain.Entry) (string, error) {
 		path := filepath.Join(loop, fmt.Sprintf(figuresName, round))
-		if err := os.WriteFile(path, []byte(engine.FiguresTable(entries, round, nil)), 0o600); err != nil {
+		if err := os.WriteFile(path, []byte(engine.FiguresTableIn(entries, round, nil, l)), 0o600); err != nil {
 			return "", err
 		}
 		return path, nil

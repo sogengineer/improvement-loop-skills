@@ -33,6 +33,17 @@ const (
 	ciLogLimit = 2
 )
 
+// WHY: 断りの字は記録の行を読み分けるので日本語のまま残し、人に見せる理由だけを組にする
+func RefusalText(refused string) message.Text {
+	if refused == movedRefusal {
+		return message.Rendered(refused, "A commit the loop didn't make was added to the PR. The next attempt takes it in and starts again from checks.")
+	}
+	if rest, ok := strings.CutPrefix(refused, ciUnfinished); ok {
+		return message.Rendered(refused, "CI didn't finish: "+rest)
+	}
+	return message.Rendered(refused, refused)
+}
+
 const (
 	stateDraft  = "draft"
 	stateOpen   = "open"
@@ -63,7 +74,7 @@ func (w *work) runChecks(ctx context.Context) error {
 	var failed []string
 	for _, name := range planned {
 		if passed, failure := w.runNamed(ctx, w.o.Cwd, shape.CheckResult{Check: name, Tree: tree, FullRunReason: fullRunReason}); !passed {
-			failed = append(failed, failure)
+			failed = append(failed, failureLine(w.d.Language, name, failure))
 		}
 	}
 	w.out.Result = &result.Step{Check: &result.Check{Tree: tree, Passed: len(failed) == 0, Failures: strings.Join(failed, "\n")}}
@@ -182,7 +193,7 @@ func (w *work) push(ctx context.Context, pub *result.Publish) error {
 	}
 	body, err := w.d.RenderBrief(domain.StepPublish, in)
 	if err != nil {
-		return message.Errorf("PR の本文を組めない: %w", "Cannot build the body of the PR: %w", err)
+		return message.Errorf("PR の本文を組めない: %w", "Cannot build the PR description: %w", err)
 	}
 	if _, err := w.d.Publisher.Publish(ctx, w.branch, fmt.Sprintf("%.256s", w.o.Theme), body, pub.Number != 0); err != nil {
 		var refused *RefusedError

@@ -28,7 +28,7 @@ const (
 	defaultSlots = 1 // WHY: 2以上にすると、公開どうしの git fetch が参照のロックでぶつかり、試行を失う
 )
 
-var ErrIncomplete = message.Errorf("設定に reports-dir と project-dir が要る", "The config needs reports-dir and project-dir")
+var ErrIncomplete = message.Errorf("設定に reports-dir と project-dir が要る", "The settings need reports-dir and project-dir")
 
 type file struct {
 	ReportsDir     string            `yaml:"reports-dir"`
@@ -95,12 +95,12 @@ type Settings struct {
 func Read(path string) (Settings, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return Settings{}, message.Errorf("設定を読めない: %w", "Cannot read the config: %w", err)
+		return Settings{}, message.Errorf("設定を読めない: %w", "Cannot read the settings: %w", err)
 	}
 	var f file
 	f.Harness.CheckSlots = uint64(defaultSlots)
 	if err := yaml.Unmarshal(raw, &f); err != nil {
-		return Settings{}, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the config as YAML (%s): %w", path, err)
+		return Settings{}, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the settings as YAML (%s): %w", path, err)
 	}
 	if f.ReportsDir == "" || f.ProjectDir == "" {
 		return Settings{}, ErrIncomplete

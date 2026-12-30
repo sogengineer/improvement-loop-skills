@@ -17,7 +17,10 @@ var (
 	briefPlaceAt   = regexp.MustCompile(`(?m)^- (?:設計書|PR の本文)を書く場所: (.+)$`)
 )
 
-const briefNoFiles = "なし"
+const (
+	briefNoFiles = "なし"
+	briefEnglish = "英語で書く。"
+)
 
 const (
 	KeyStep      = "step"
@@ -29,6 +32,7 @@ const (
 )
 
 type Header struct {
+	English   bool
 	Place     string
 	Step      string
 	Round     int
@@ -58,7 +62,7 @@ func ParseHeader(brief string) Header {
 	round, _ := strconv.Atoi(seen[KeyRound])     // WHY: 無ければ0（周に依らない）
 	attempt, _ := strconv.Atoi(seen[KeyAttempt]) // WHY: 無ければ0（何回目か分からない）
 	h := Header{Step: seen[KeyStep], Round: round, Theme: seen[KeyTheme], Slice: seen[KeySlice], Attempt: attempt,
-		ReplyPath: seen[KeyReplyPath]}
+		ReplyPath: seen[KeyReplyPath], English: strings.Contains(brief, briefEnglish)}
 	if m := briefFilesLine.FindStringSubmatch(brief); m != nil && m[1] != briefNoFiles {
 		h.Files = strings.Split(m[1], "・")
 	}

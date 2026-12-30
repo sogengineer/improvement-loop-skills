@@ -64,6 +64,7 @@ flowchart LR
 | 自動復旧 | `AutoRecovery` | エージェントが落ちたとき、手を順に変えて、人の手を借りずに直すこと | 立て直し |
 | ステータスバー | `StatusBar` | 画面の頭に出す、今の状態の1文と、出せる指示のボタン | 帯 |
 | あなたの対応待ち | `YourTurn` | 人が答えるか指示するまで進まない物と、その数。答えていない問い・指示を待つエスカレーション・ループ全体の停止（予期せぬ停止・止めたまま・ランナーが動いていない）を数える。マージ待ちの PR は数えない | あなたの番 |
+| 解説動画 | `ExplainerVideo` | PR が何を変えるかを、見る人に音と画面で説明する動画。PR の本文の一番上に付ける | — |
 | 途中の保存 | `SaveCommit` | エージェントを止めたとき・ステップが終わったときに、まだ保存していない変更を、テーマの作業の場所に積む1つのコミット。本文に `Loop-Save:` の行を持つ | 新しい言葉 |
 | まとめ | `Squash` | PR の前に、上流より後にある途中の保存を、中身の同じ1つのコミットにすること。push 済みの履歴は書き換えない | 新しい言葉 |
 | まとめる前のタグ | `SaveTag` | まとめの直前の先頭に付ける、ローカルだけのタグ（`loop-save/<ブランチ>/<時刻>`）。push しない | 新しい言葉 |
@@ -90,6 +91,8 @@ flowchart LR
 | 再スケジュール | `reschedule` | 試行の回数を使わずに、後の時刻へ回すこと。回数と時間の上限は、試行とは別に持つ。出典: Apache Airflow の Tasks | — |
 | 悲観的ロック | `pessimistic locking` | 長い仕事の間、同じ物を触る仕事を1つしか通さない形。始める前に取り、触る間ずっと他を待たせる。出典: Fowler の Pessimistic Offline Lock | — |
 | 楽観的並行制御 | `optimistic concurrency control` | ロックを取らずに進め、確定の前に他の変更とぶつからないかを確かめ、ぶつかればやり直す形。ぶつかりが多いと、やり直しで遅くなる。出典: Wikipedia の Optimistic concurrency control | — |
+| ロストアップデート | `lost update` | 2人が同じ物を同時に直したとき、後の書き込みが、先に入った直しに気づかず上書きで消すこと。出典: [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) の If-Match | — |
+| 形式検証 | `formal verification` | 決めた性質が成り立つかを、数学にもとづく手法で証明するか、反証すること。このスキル集では、反例を機械に探させることを指す。出典: Wikipedia の Formal verification | — |
 | コンフリクト | `conflict` | 同じ所を別々に変えたなどで、Git が自動でマージできない状態。出典: GitHub Docs の About merge conflicts | — |
 | Approve | `approve` | PR の中身を見た人が、マージしてよいと認めること。Loop Board では、この Mac のボードの記録に残し、GitHub の review には残さない。中身が変わると外れる。出典: GitHub Docs の Pull request reviews | — |
 | マージキュー | `merge queue` | 認めた PR を GitHub が順に並べ、確かめながらブランチへ入れる機能。これを使うブランチの PR は、Loop Board からはマージしない。出典: GitHub Docs の Managing a merge queue | — |

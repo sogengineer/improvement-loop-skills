@@ -53,13 +53,13 @@ const UI: Copy["UI"] = {
   recommended: "Recommended",
   why: "Why it's recommended",
   comment: "Comment (optional)",
-  quitHead: "If you abandon it",
+  quitHead: "If you stop it",
   keep: "Keep going",
   sendAnswer: "Send answer",
   retry: "Retry",
   retryHead: "If you retry",
   sending: "Sending",
-  sendingQuit: "Abandoning",
+  sendingQuit: "Stopping",
   backToBoard: "Back to board",
   stop: "Halt loop",
   haltTitle: "Halt this loop?",
@@ -178,7 +178,7 @@ const nextText: Copy["nextText"] = (left) => `Open next (${String(left)} left)`;
 const haltRunning: Copy["haltRunning"] = (count) =>
   `${plural(count, "running step")} will be cut off. When you resume, ${count === 1 ? "it starts" : "they start"} over.`;
 
-const lapText: Copy["lapText"] = (lap) => `try ${String(lap)}`;
+const lapText: Copy["lapText"] = (lap) => `attempt ${String(lap)}`;
 
 const stationNote: Copy["stationNote"] = (note) => {
   switch (note.kind) {
@@ -190,7 +190,7 @@ const stationNote: Copy["stationNote"] = (note) => {
     case "from":
       return `${note.clock}–`;
     case "tries":
-      return plural(note.count, "try", "tries");
+      return plural(note.count, "attempt");
     case "abandoned":
       return "Abandoned";
     case "now":
@@ -211,7 +211,7 @@ const stationSay: Copy["stationSay"] = (station, why) => {
 
 const aheadText: Copy["aheadText"] = STATION_STATES.ahead;
 
-const returnText: Copy["returnText"] = (lap) => `Back to try ${String(lap)}`;
+const returnText: Copy["returnText"] = (lap) => `Back to attempt ${String(lap)}`;
 
 const backText: Copy["backText"] = (back) => {
   switch (back?.kind) {
@@ -441,7 +441,7 @@ const footText: Copy["footText"] = (foot) => {
     case "next":
       return "Starts next";
     case "redo":
-      return `Redo, try ${String(foot.lap)}`;
+      return `Redo, attempt ${String(foot.lap)}`;
     case "slice":
       return `Slice ${String(foot.at)} of ${String(foot.total)}`;
     case "eta":
@@ -672,7 +672,7 @@ const DID_RUNNING: Readonly<Record<StepId, string>> = {
   check: "Running checks.",
   review: "Reading the changes.",
   accept: "Running it to verify the criteria.",
-  publish: "Opening the PR.",
+  publish: "Publishing the PR.",
   retro: "In progress.",
 };
 
@@ -692,7 +692,7 @@ const DID_DONE: Readonly<Record<StepId, { readonly none: string; readonly some: 
     none: "Verified the acceptance criteria.",
     some: (n) => `Verified ${plural(n, "acceptance criterion", "acceptance criteria")}.`,
   },
-  publish: { none: "Opened the PR.", some: () => "Opened the PR." },
+  publish: { none: "Published the PR.", some: () => "Published the PR." },
   retro: { none: "Finished.", some: () => "Finished." },
 };
 
@@ -704,7 +704,7 @@ const doneText = ({ step, end, count }: Parameters<Copy["didText"]>[0]): string 
     return "A premise no longer held, so it was abandoned here.";
   }
   if (step === "publish" && end !== "pass") {
-    return "Stopped before opening the PR.";
+    return "Stopped before publishing the PR.";
   }
   const words = DID_DONE[step];
   return count === null || count === 0 ? words.none : words.some(count);
@@ -819,7 +819,7 @@ const mergeAskAct: Copy["mergeAskAct"] = (count) => (count === 1 ? UI.merge : `M
 
 const askPrs = (prs: Parameters<Copy["requestName"]>[0]): string =>
   prs.length > 1
-    ? `${prs.map(repoPrText).join(" → ")} (in this order; if one stops, merged ones stay and the rest wait)`
+    ? `${prs.map(repoPrText).join(" → ")} (in this order. All are checked first; if any can't merge, none do. If one stops partway, merged ones stay)`
     : requestName(prs);
 
 const mergeAskNote: Copy["mergeAskNote"] = ({ prs, unapproved, unchecked }) =>
@@ -922,10 +922,10 @@ const SOLVE_NOTES: Readonly<Record<View["plan"], (view: View) => string | null>>
   soon: (view) => orHanded(view, soonText(view)),
   resume: (view) =>
     view.main === "github"
-      ? "The loop is halted. It won't start resolving until you resume it."
+      ? "The loop is stopped. It won't start resolving until you resume it."
       : orHanded(
           view,
-          "The loop is halted. If you hand it over, it resumes and resolves it. Other requests continue too.",
+          "The loop is stopped. If you hand it over, it resumes and resolves it. Other requests continue too.",
         ),
   working: (view) => orHanded(view, "Resolving now. When it's done, it runs the checks and updates the PR."),
   limited: limitedText,
@@ -1014,7 +1014,7 @@ const steerFailureText: Copy["steerFailureText"] = (result) => {
     case "closed":
       return "It's already a PR or finished, so nothing can be added to this request.";
     case "publishing":
-      return "The PR is being created, so nothing can be added to this request.";
+      return "The PR is being published, so nothing can be added to this request.";
     case "full":
       return "A request can take up to 20 steering additions.";
     case "old_runner":

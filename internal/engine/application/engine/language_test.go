@@ -12,6 +12,8 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -99,6 +101,25 @@ func TestTheNotesAndErrorsOfTheEngineAreInTheLanguageOfTheLoop(t *testing.T) {
 			if text == "" || languageJapanese.MatchString(text) != (l == message.Japanese) {
 				t.Errorf("%s の文: %q", l, text)
 			}
+		}
+	}
+}
+
+func TestTheReasonAPullWasNotPublishedIsInTheLanguageOfTheLoop(t *testing.T) {
+	run := domain.NewRun(domain.StepPublish, domain.NewTarget("t", ""), 1)
+	entries := []domain.Entry{domain.NewLoopStartedEntry(1, "go-2", "d", 1),
+		domain.NewIssuedEntry(domain.NewStamp(2, 1, "r1/t", 1), run, 100)}
+	for want, r := range map[string]*result.Step{
+		"公開できなかった: CI が終わらない: some checks have not finished": {Publish: &result.Publish{State: "draft", Head: "h", Refused: "CI が終わらない: some checks have not finished"}},
+		"公開できなかった: 結果に PR の欄が無い":                             {},
+	} {
+		p := progress.FoldWith(entries, Readings)
+		v := step.Judge(run, p, replyFacts(run, r, 1, p))
+		if got := v.In(message.Japanese).Why(); got != want {
+			t.Errorf("日本語の理由 %q（期待 %q）", got, want)
+		}
+		if got := v.In(message.English).Why(); !strings.HasPrefix(got, "Could not publish: ") || languageJapanese.MatchString(got) {
+			t.Errorf("英語の理由 %q", got)
 		}
 	}
 }

@@ -4,6 +4,7 @@ package wrap
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
@@ -42,6 +43,11 @@ type PublishPort interface {
 	FailedLog(ctx context.Context, job int64) (string, error)
 	Rerun(ctx context.Context, run int64) error
 }
+
+// WHY: 出力はパスを含みうるので、終了コードだけを文から切り離して渡す
+type CheckExitError int
+
+func (e CheckExitError) Error() string { return strconv.Itoa(int(e)) }
 
 // WHY: Guard と Lint は commit の中身を新しく展開して回す。作業の場所で回すと直す前を確かめられない
 type CheckPort interface {

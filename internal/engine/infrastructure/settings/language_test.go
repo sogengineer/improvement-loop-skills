@@ -34,8 +34,8 @@ func TestReadingErrorsAreSpokenInEnglishThroughTheWholeChain(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, size := Read(path)
-	englishStarts(t, message.FromError(missing), "Cannot read the config: ")
-	englishStarts(t, message.FromError(project), "Cannot read the config: ")
+	englishStarts(t, message.FromError(missing), "Cannot read the settings: ")
+	englishStarts(t, message.FromError(project), "Cannot read the settings: ")
 	englishStarts(t, message.FromError(size), "Write harness.min-free-space with a unit")
 }
 

@@ -35,7 +35,7 @@ type line struct {
 func recordPath() (string, error) {
 	dir, err := userstate.Dir()
 	if err != nil {
-		return "", message.Errorf("ボードの記録の場所を引けない: %w", "Cannot resolve where the Board record is: %w", err)
+		return "", message.Errorf("ボードの記録の場所を引けない: %w", "Cannot resolve where the Loop Board record is: %w", err)
 	}
 	return filepath.Join(dir, "board.jsonl"), nil
 }
@@ -51,7 +51,7 @@ func (jsonl) Marks() ([]pulls.Mark, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, message.Errorf("ボードの記録を読めない: %w", "Cannot read the Board record: %w", err)
+		return nil, message.Errorf("ボードの記録を読めない: %w", "Cannot read the Loop Board record: %w", err)
 	}
 	var out []pulls.Mark
 	for _, text := range strings.Split(string(raw), "\n") {
@@ -71,10 +71,10 @@ func (jsonl) Append(m pulls.Mark) error {
 	}
 	raw, err := json.Marshal(line{At: int64(m.At()), Repo: m.Repo(), Number: m.Number(), Kind: m.Kind(), Base: m.Base(), Head: m.Head(), Patch: m.Patch()})
 	if err != nil {
-		return message.Errorf("ボードの記録の行を組み立てられない: %w", "Cannot assemble a Board record line: %w", err)
+		return message.Errorf("ボードの記録の行を組み立てられない: %w", "Cannot assemble a Loop Board record line: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return message.Errorf("ボードの記録のフォルダを作れない: %w", "Cannot create the Board record folder: %w", err)
+		return message.Errorf("ボードの記録のフォルダを作れない: %w", "Cannot create the Loop Board record folder: %w", err)
 	}
 	lock, err := oslock.Hold(path + ".lock")
 	if err != nil {
@@ -84,7 +84,7 @@ func (jsonl) Append(m pulls.Mark) error {
 		_ = lock.Close() // WHY: 閉じられなくても、プロセスが終われば OS がロックを外す
 	}()
 	if err := appendLine(path, raw); err != nil {
-		return message.Errorf("ボードの記録を書けない: %w", "Cannot write the Board record: %w", err)
+		return message.Errorf("ボードの記録を書けない: %w", "Cannot write the Loop Board record: %w", err)
 	}
 	return nil
 }

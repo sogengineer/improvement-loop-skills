@@ -196,11 +196,11 @@ func startName(entries []domain.Entry, lane string) string {
 // WHY: 用意と実装の後の確かめが同じ取り込みをする。後では、エージェントが衝突を解いて取り込んでいれば済んでいて何もせず、解いていなければ同じ衝突が返る（用意の時の衝突を写すと、解いた直しまで断る）
 func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 	for _, from := range w.from {
-		note := "main を取り込んだ"
+		note := message.New("main を取り込んだ", "Merge main")
 		if from == w.added {
-			note = "PR に足されたコミットを取り込んだ"
+			note = message.New("PR に足されたコミットを取り込んだ", "Merge the commits added to the PR")
 		}
-		conflicts, err := w.d.Worktree.MergeInto(ctx, w.o.Cwd, from, note)
+		conflicts, err := w.d.Worktree.MergeInto(ctx, w.o.Cwd, from, note.In(w.d.Language))
 		if err != nil {
 			return nil, message.Errorf("%s を取り込めない: %w", "Cannot merge %s: %w", from, err)
 		}
@@ -209,7 +209,7 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 	if w.theme == "" {
 		return out, nil
 	}
-	conflicts, err := w.d.Worktree.MergeApart(ctx, w.o.Cwd, w.theme, "テーマのブランチを取り込んだ")
+	conflicts, err := w.d.Worktree.MergeApart(ctx, w.o.Cwd, w.theme, message.New("テーマのブランチを取り込んだ", "Merge the theme branch").In(w.d.Language))
 	if err != nil {
 		return nil, message.Errorf("%s を取り込めない: %w", "Cannot merge %s: %w", w.theme, err)
 	}
@@ -220,7 +220,7 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 func (w *work) agentWork(ctx context.Context) error {
 	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused()})
 	if err != nil {
-		return message.Errorf("依頼文を組めない: %w", "Cannot build the brief: %w", err)
+		return message.Errorf("依頼文を組めない: %w", "Cannot build the prompt: %w", err)
 	}
 	reply, usage, err := w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief)
 	w.out.Usage = usage
@@ -235,7 +235,8 @@ func (w *work) agentWork(ctx context.Context) error {
 	res, problems := w.d.CheckReply(w.o.Step, reply)
 	for i := 0; res != nil && res.Accept != nil && i < len(res.Accept.Criteria); i++ {
 		if c := res.Accept.Criteria[i]; c.Verdict == "met" && !w.d.Worktree.Exists(w.o.Cwd, c.Evidence) {
-			problems = append(problems, fmt.Sprintf("accept.criteria[%d].evidence の場所 %q に証拠が無い（保存した証拠のファイルの場所だけを書く）", i, c.Evidence))
+			problems = append(problems, message.New("accept.criteria[%d].evidence の場所 %q に証拠が無い（保存した証拠のファイルの場所だけを書く）",
+				"accept.criteria[%d].evidence points to %q, where there is no evidence (write only the path of the saved evidence file)", i, c.Evidence).In(w.d.Language))
 		}
 	}
 	if res != nil && res.Accept != nil {
@@ -286,10 +287,11 @@ func (w *work) usedBranches(ctx context.Context, in *result.Intake) (out []strin
 		}
 		for _, used := range []struct {
 			is    bool
-			where string
-		}{{local, "手元のブランチ"}, {remote, "origin のブランチ"}, {number > 0, fmt.Sprintf("PR #%d", number)}} {
+			where message.Text
+		}{{local, message.New("手元のブランチ", "a local branch")}, {remote, message.New("origin のブランチ", "a branch on origin")}, {number > 0, message.New("PR #%d", "PR #%d", number)}} {
 			if used.is {
-				out = append(out, fmt.Sprintf("intake.requests[%d].branch %q は使われている（%s）。使っていない別の名にする", i, q.Branch, used.where))
+				out = append(out, message.New("intake.requests[%d].branch %q は使われている（%s）。使っていない別の名にする",
+					"intake.requests[%d].branch %q is already in use (%s). Choose a name that is not in use", i, q.Branch, used.where).In(w.d.Language))
 			}
 		}
 	}
@@ -374,11 +376,11 @@ func (w *work) joinSlice(ctx context.Context, impl *result.Implement, declared b
 	if err != nil {
 		return message.Errorf("テーマの作業の場所を探せない: %w", "Cannot find the workspace of the theme: %w", err)
 	}
-	note := "スライス " + w.o.Slice + " を取り込んだ"
+	note := message.New("スライス %s を取り込んだ", "Merge slice %s", w.o.Slice)
 	if !declared {
-		note = "main の取り込みの直しを取り込んだ"
+		note = message.New("main の取り込みの直しを取り込んだ", "Merge the fixes made after merging main")
 	}
-	if impl.Conflicts, err = w.d.Worktree.MergeInto(ctx, theme, SliceBranch(w.o), note); err != nil {
+	if impl.Conflicts, err = w.d.Worktree.MergeInto(ctx, theme, SliceBranch(w.o), note.In(w.d.Language)); err != nil {
 		return message.Errorf("スライスをテーマのブランチへ取り込めない: %w", "Cannot merge the slice into the theme branch: %w", err)
 	}
 	impl.Merged = len(impl.Conflicts) == 0

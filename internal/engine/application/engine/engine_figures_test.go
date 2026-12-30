@@ -7,8 +7,13 @@ import (
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
+
+func FiguresTable(entries []domain.Entry, round int, budget []string) string {
+	return FiguresTableIn(entries, round, budget, message.Japanese)
+}
 
 func TestFiguresCountMergedPullsThatNeededARemediation(t *testing.T) {
 	pub := func(n int, state string, at domain.Instant) domain.Entry {

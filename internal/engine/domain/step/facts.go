@@ -4,6 +4,7 @@ package step
 
 import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -42,6 +43,7 @@ type Facts struct {
 	headMatches  bool
 	tree         string
 	refused      string
+	refusal      message.Text
 	moved        bool
 	backWhy      string
 	metrics      bool
@@ -74,7 +76,7 @@ func NewAcceptFacts(met []string, unmet int) Facts {
 }
 
 func NewPublishFacts(state string, headMatches bool, tree, refused string, conflict bool) Facts {
-	return Facts{step: domain.StepPublish, state: state, headMatches: headMatches, tree: tree, refused: refused, conflict: conflict}
+	return Facts{step: domain.StepPublish, state: state, headMatches: headMatches, tree: tree, refused: refused, refusal: message.Rendered(refused, refused), conflict: conflict}
 }
 
 func (f Facts) WithGuardRefused(reasons []string) Facts {
@@ -89,6 +91,12 @@ func (f Facts) WithMoved(moved bool) Facts {
 
 func (f Facts) WithBack(why string) Facts {
 	f.backWhy = why
+	return f
+}
+
+// WHY: 渡さない呼び手の断りは、両方の言語で同じ字のまま理由に出す
+func (f Facts) WithRefusal(why message.Text) Facts {
+	f.refusal = why
 	return f
 }
 

@@ -44,7 +44,7 @@ func askSpace(l message.Language, free, limit int64, err error) result.Question 
 		found = message.New("空きが下限の %sGB 以上あるかを確かめられなかった。", "Could not check that at least %sGB is free.", low)
 	}
 	premise := message.New("%sこのテーマの作業だけを止めていて、何も消していない。", "%s Only the work of this theme is stopped, and nothing has been deleted.", found)
-	retry := result.Choice{ID: spaceRetry, Label: message.New("もう一度", "Try again").In(l),
+	retry := result.Choice{ID: spaceRetry, Label: message.New("もう一度", "Retry").In(l),
 		Effect: message.New("空きを測り直す。足りていれば進み、足りなければまたここで待つ", "Measures the space again, then goes on if there is enough or waits here if not").In(l)}
 	why := message.New("ディスクを空けてから選ぶと、このテーマの続きから進む", "Free up disk space, then choose this to continue the theme where it stopped")
 	return result.Question{ID: spaceQuestion, Kind: "decision", Title: title.In(l), Premise: premise.In(l),

@@ -2,7 +2,6 @@ package reply
 
 import (
 	"encoding/json"
-	"fmt"
 	"sort"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
@@ -14,22 +13,34 @@ const checkQuestionsKey = "questions"
 
 // WHY: エンジンが集める欄も返答の値のまま返る。包みが上書きしないと、エージェントの申告が事実になる
 func Check(id domain.StepID, reply string) (*result.Step, []string) {
-	return checkWith(id, reply, questionRules)
+	return checkWith(id, reply, message.Japanese, questionRules)
 }
 
 // WHY: 日本語の問いの決まりのままだと、普通の英語で書いた問いが断られて人に届かない
 func CheckEnglish(id domain.StepID, reply string) (*result.Step, []string) {
-	return checkWith(id, reply, questionEnglishRules)
+	return checkWith(id, reply, message.English, questionEnglishRules)
 }
 
-func checkWith(id domain.StepID, reply string, rules func([]map[string]any) []string) (*result.Step, []string) {
+func checkWith(id domain.StepID, reply string, l message.Language, rules func([]map[string]any) []message.Text) (*result.Step, []string) {
+	step, problems := checkReply(id, reply, rules)
+	if len(problems) == 0 {
+		return step, nil
+	}
+	said := make([]string, 0, len(problems))
+	for _, p := range problems {
+		said = append(said, p.In(l))
+	}
+	return step, said
+}
+
+func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []message.Text) (*result.Step, []message.Text) {
 	known, ok := shapeOf(id)
 	if !ok {
-		return nil, []string{fmt.Sprintf("ステップ %s は契約に無い", id)}
+		return nil, []message.Text{message.New("ステップ %s は契約に無い", "Step %s is not in the contract", id)}
 	}
 	top, err := extractReply(reply)
 	if err != nil {
-		return nil, []string{err.Error()}
+		return nil, []message.Text{message.FromError(err)}
 	}
 	problems := checkTopProblems(id, top)
 	asking := false
@@ -41,7 +52,8 @@ func checkWith(id domain.StepID, reply string, rules func([]map[string]any) []st
 	if body, present := top[string(id)]; present {
 		problems = append(problems, checkBodyProblems(id, known, body, asking)...)
 	} else if !asking {
-		problems = append(problems, fmt.Sprintf("返答に %s の欄が無い（人に問うときは questions だけでもよい）", id))
+		problems = append(problems, message.New("返答に %s の欄が無い（人に問うときは questions だけでもよい）",
+			"The reply has no %s field (when asking a person, questions alone is enough)", id))
 	}
 	if len(problems) > 0 {
 		return nil, problems
@@ -58,16 +70,18 @@ func CheckAt(document, pullBody string, language message.Language) func(domain.S
 	return func(id domain.StepID, reply string) (*result.Step, []string) {
 		step, problems := check(id, reply)
 		if step != nil && step.Design != nil && step.Design.Document != document {
-			return nil, []string{fmt.Sprintf("design.document は %s にする（設計書もこの場所に書く。返答は %s）", document, step.Design.Document)}
+			return nil, []string{message.New("design.document は %s にする（設計書もこの場所に書く。返答は %s）",
+				"Set design.document to %s (write the design document there too; the reply has %s)", document, step.Design.Document).In(language)}
 		}
 		if step != nil && step.Accept != nil && step.Accept.PullBody != "" && step.Accept.PullBody != pullBody {
-			return nil, []string{fmt.Sprintf("accept.pull_body は %s にする（本文もこの場所に書く。返答は %s）", pullBody, step.Accept.PullBody)}
+			return nil, []string{message.New("accept.pull_body は %s にする（本文もこの場所に書く。返答は %s）",
+				"Set accept.pull_body to %s (write the PR description there too; the reply has %s)", pullBody, step.Accept.PullBody).In(language)}
 		}
 		return step, problems
 	}
 }
 
-func checkTopProblems(id domain.StepID, top map[string]any) []string {
+func checkTopProblems(id domain.StepID, top map[string]any) []message.Text {
 	var unknown []string
 	for key := range top {
 		if key != string(id) && key != checkQuestionsKey {
@@ -78,11 +92,12 @@ func checkTopProblems(id domain.StepID, top map[string]any) []string {
 		return nil
 	}
 	sort.Strings(unknown)
-	return []string{fmt.Sprintf("返答に契約に無いキー %v がある（%s の返答は %s と %s だけ）", unknown, id, id, checkQuestionsKey)}
+	return []message.Text{message.New("返答に契約に無いキー %v がある（%s の返答は %s と %s だけ）",
+		"The reply has keys that are not in the contract: %v (a reply for %s has only %s and %s)", unknown, id, id, checkQuestionsKey)}
 }
 
-func checkQuestionProblems(value any, rules func([]map[string]any) []string) []string {
-	var problems []string
+func checkQuestionProblems(value any, rules func([]map[string]any) []message.Text) []message.Text {
+	var problems []message.Text
 	questionsNode().check(value, checkQuestionsKey, &problems)
 	if len(problems) > 0 {
 		return problems
@@ -95,8 +110,8 @@ func checkQuestionProblems(value any, rules func([]map[string]any) []string) []s
 	return rules(typed)
 }
 
-func checkBodyProblems(id domain.StepID, known shape, body any, asking bool) []string {
-	var problems []string
+func checkBodyProblems(id domain.StepID, known shape, body any, asking bool) []message.Text {
+	var problems []message.Text
 	known.body.check(body, string(id), &problems)
 	if len(problems) > 0 || known.rules == nil {
 		return problems
@@ -104,14 +119,14 @@ func checkBodyProblems(id domain.StepID, known shape, body any, asking bool) []s
 	return known.rules(body.(map[string]any), asking)
 }
 
-func checkDecodeStep(top map[string]any) (*result.Step, []string) {
+func checkDecodeStep(top map[string]any) (*result.Step, []message.Text) {
 	raw, err := json.Marshal(top)
 	if err != nil {
-		return nil, []string{fmt.Sprintf("返答を組み直せない: %v", err)}
+		return nil, []message.Text{message.New("返答を組み直せない: %v", "Cannot rebuild the reply: %v", err)}
 	}
 	var step result.Step
 	if err := json.Unmarshal(raw, &step); err != nil {
-		return nil, []string{fmt.Sprintf("返答を結果の形へ写せない: %v", err)}
+		return nil, []message.Text{message.New("返答を結果の形へ写せない: %v", "Cannot map the reply to the shape of a result: %v", err)}
 	}
 	return &step, nil
 }

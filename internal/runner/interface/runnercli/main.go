@@ -267,7 +267,7 @@ func open(o options, choose EngineChoice) (loop, error) {
 	g, ok, err := choose(o.config)
 	switch {
 	case err != nil:
-		return loop{engine: g}, message.Errorf("ループの設定を読めない: %w", "Cannot read the loop config: %w", err)
+		return loop{engine: g}, message.Errorf("ループの設定を読めない: %w", "Cannot read the loop settings: %w", err)
 	case !ok:
 		return loop{engine: g}, errNoLoop
 	}

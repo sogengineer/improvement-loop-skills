@@ -77,7 +77,7 @@ func TestProblemsAndMergeLinesAreSpokenInTheChosenLanguage(t *testing.T) {
 	merged := Merge(map[string]any{"enabledPlugins": map[string]any{PluginID("m"): false}, "env": map[string]any{"LOOP_REPO": "a/b"}}, wanted)
 	lines := strings.Join(append(merged.Blockers(), merged.Summary(true)...), "\n")
 	for _, want := range []string{"Not installing the plugin: enabledPlugins.", `Fix: Set env.LOOP_REPO to "o/r" (now "a/b"`, "Added: env.LOOP_ALLOWED_DIRS",
-		`Not added because of a conflict: env.LOOP_REPO (now "a/b", the config gives "o/r"; not overwritten)`} {
+		`Not added because of a conflict: env.LOOP_REPO (now "a/b", the settings give "o/r"; not overwritten)`} {
 		if !strings.Contains(lines, want) {
 			t.Errorf("%q が無い:\n%s", want, lines)
 		}

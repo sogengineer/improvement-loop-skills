@@ -4,6 +4,8 @@
 
 困りごとを置いておくと、AI が「選ぶ、確かめる、作る、PR を出す」まで無人で進める、Claude Code のスキル集です。
 
+日本語と英語で使えます。ループが出す言葉は設定で決まり（`loopctl init --lang ja`）、AI が PR と問いを書くのは、その1つの言語だけです。Loop Board の表示の言語は、これとは別に選べます。詳しい文書は日本語だけです。
+
 ```sh
 npm install -g improvement-loop
 cd <対象のリポジトリ>

@@ -48,11 +48,10 @@ func englishConfig(t *testing.T, language string) englishLoop {
 	return l
 }
 
-func englishWrite(t *testing.T, l englishLoop, language string) {
+func englishWrite(t *testing.T, l englishLoop, language string, more ...string) {
 	t.Helper()
 	dir := filepath.Dir(l.config)
-	// WHY: 無いと、範囲の外の日本語だけの誤り（検査の決め方が無い）で通しが止まる
-	body := "check-command: \"true\"\nreports-dir: " + filepath.Join(dir, "reports") + "\nproject-dir: " + filepath.Join(dir, "proj") +
+	body := strings.Join(more, "") + "reports-dir: " + filepath.Join(dir, "reports") + "\nproject-dir: " + filepath.Join(dir, "proj") +
 		"\nworktrees-dir: " + filepath.Join(dir, "wt") + "\nrounds: 2\nthemes-per-round: 1\nlanguage: " + language + "\n"
 	if err := os.WriteFile(l.config, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -128,8 +127,18 @@ func TestAnEnglishLoopPrintsNoJapaneseFromStartToFinish(t *testing.T) {
 }
 
 func TestARunningEnglishLoopWritesLogsAndNotifiesWithoutJapanese(t *testing.T) {
+	for name, c := range map[string]struct{ setting, want string }{
+		"with-check-command":    {"check-command: \"true\"\n", "The preflight check found"},
+		"without-check-command": {"", "There is no way to choose checks"},
+	} {
+		t.Run(name, func(t *testing.T) { englishRunning(t, c.setting, c.want) })
+	}
+}
+
+func englishRunning(t *testing.T, setting, want string) {
 	t.Setenv("LC_ALL", "ja_JP.UTF-8")
 	l := englishConfig(t, "en")
+	englishWrite(t, l, "en", setting)
 	englishExpect(t, 0, "Started the loop", "start", "--config", l.config)
 	englishWrite(t, l, "ja")
 	g, ok, err := runnerChooseEngine(l.config)
@@ -165,6 +174,10 @@ func TestARunningEnglishLoopWritesLogsAndNotifiesWithoutJapanese(t *testing.T) {
 	if err != nil {
 		t.Fatal("通知が出ていない: ", err, lines.String())
 	}
+	if !strings.Contains(rec.StallNote(), want) {
+		t.Errorf("止まった理由 %q（期待 %q）", rec.StallNote(), want)
+	}
+	englishExpect(t, 0, "The runner is not running\nYour turn: 1\n- Whole loop\tEscalation preflight_denied: The preflight check found", "status", "--config", l.config)
 	for name, text := range map[string]string{"記録": rec.StallNote(), "通知": string(notified), "出力の行": lines.String()} {
 		t.Logf("%s:\n%s", name, text)
 		if text == "" || englishJapanese.MatchString(text) {

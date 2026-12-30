@@ -2,9 +2,9 @@
 
 English | [日本語](https://github.com/sogengineer/improvement-loop-skills/blob/main/packaging/npm/README.ja.md)
 
-Claude Code skills that work unattended. Leave your problems, and they pick, verify, build, and open draft pull requests.
+Claude Code skills that work unattended. Leave your problems, and they pick, verify, build, and open draft PRs.
 
-`loopctl init`, `request`, and `setup` work in English and Japanese. The Loop Board screens, the other commands, the detailed guides, and the pull requests and questions the loop writes are still only in Japanese.
+It works in English and Japanese. You choose the language of a loop in its settings (`loopctl init --lang en`), and the AI writes PRs and questions in that one language only. You choose the display language of the Loop Board separately. The detailed guides are still only in Japanese.
 
 ```sh
 npm install -g improvement-loop

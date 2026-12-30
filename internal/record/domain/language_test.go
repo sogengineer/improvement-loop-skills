@@ -32,7 +32,7 @@ func TestARefusedLineSpeaksBothLanguages(t *testing.T) {
 		t.Fatalf("受け付けない行の誤りに届かない: %v", err)
 	}
 	huntSpoken(t, message.FromError(err), `記録の行（woke・レーン "a"）を受け付けない: 今の状態からは移れない`,
-		`The record line (woke, lane "a") was refused: the lane cannot move from its current state`)
+		`The log entry (woke, lane "a") was refused: the lane cannot move from its current state`)
 }
 
 func huntSpoken(t *testing.T, text message.Text, ja, en string) {

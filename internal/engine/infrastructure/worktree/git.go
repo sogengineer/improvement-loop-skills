@@ -23,12 +23,14 @@ import (
 const engineMerge = "Loop-Engine-Merge: true"
 
 type git struct {
-	project string
-	base    string
+	project  string
+	base     string
+	language message.Language
 }
 
-func NewWorktree(project, base string) wrap.WorktreePort {
-	return &git{project: project, base: base}
+// WHY: 標準エラーの字は、包みが落ちたときに記録の理由になる
+func NewWorktree(project, base string, language ...message.Language) wrap.WorktreePort {
+	return &git{project: project, base: base, language: append(language, message.Japanese)[0]}
 }
 
 func (g *git) run(ctx context.Context, dir string, args ...string) (string, error) {
@@ -55,7 +57,7 @@ func (g *git) Prepare(ctx context.Context, cwd, branch string, from ...string) e
 			return err
 		}
 		if current != branch {
-			return message.Errorf("作業の場所 %s はブランチ %s にある（%s ではない）", "The work folder %s is on branch %s (not %s)", cwd, current, branch)
+			return message.Errorf("作業の場所 %s はブランチ %s にある（%s ではない）", "The workspace %s is on branch %s (not %s)", cwd, current, branch)
 		}
 		return g.settled(ctx, cwd, func() error { return nil })
 	}
@@ -84,7 +86,7 @@ func (g *git) Where(cwd, branch string) (string, error) {
 			return path, nil
 		}
 	}
-	return "", message.Errorf("ブランチ %s の作業の場所が無い", "There is no work folder for branch %s", branch)
+	return "", message.Errorf("ブランチ %s の作業の場所が無い", "There is no workspace for branch %s", branch)
 }
 
 func (g *git) Head(cwd string) (string, error) {
@@ -222,7 +224,8 @@ func (g *git) settled(ctx context.Context, cwd string, then func() error) error 
 	if _, err := g.run(ctx, cwd, "reset", "-q", "--hard"); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(os.Stderr, "前の試行の残りを refs/loop-leftovers/%s に控えて片付けた（%s）\n", saved, cwd) // WHY: 書けなくても片付けは済んでいる
+	_, _ = fmt.Fprintln(os.Stderr, message.New("前の試行の残りを refs/loop-leftovers/%s に控えて片付けた（%s）",
+		"Saved what the previous attempt left in refs/loop-leftovers/%s and cleaned it up (%s)", saved, cwd).In(g.language)) // WHY: 書けなくても片付けは済んでいる
 	return then()
 }
 

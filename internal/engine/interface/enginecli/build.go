@@ -96,7 +96,7 @@ func Open(config string) (loop string, e *engine.Engine, ok bool, err error) {
 	pinned, err := settings.Read(settings.Pinned(s.Loop))
 	if err != nil {
 		return "", nil, false, message.Errorf("ループを始めたときの設定の写しを読めない: %w",
-			"Cannot read the config copy made when the loop started: %w", err)
+			"Cannot read the settings copy made when the loop started: %w", err)
 	}
 	return s.Loop, Build(pinned), true, nil
 }
