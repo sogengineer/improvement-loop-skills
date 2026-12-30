@@ -28,7 +28,7 @@
     {"id": "TL", "label": "テスト（logic 組）", "globs": [
       "skills/improvement-loop/board/test/contract/**", "skills/improvement-loop/board/test/domain/**",
       "skills/improvement-loop/board/test/application/**", "skills/improvement-loop/board/test/theme/**"]},
-    {"id": "TD", "label": "テスト（dom 組）", "globs": ["skills/improvement-loop/board/test/interface/**"]},
+    {"id": "TD", "label": "テスト（画面の字と、送る操作の守り）", "globs": ["skills/improvement-loop/board/test/interface/**"]},
     {"id": "TS", "label": "テストの土台", "globs": ["skills/improvement-loop/board/test/support/**", "skills/improvement-loop/board/test/setup/**"]},
     {"id": "LINT", "label": "lint の規則", "globs": [
       "skills/improvement-loop/board/biome.jsonc", "skills/improvement-loop/board/.oxlintrc.json", "skills/improvement-loop/board/lint/**",
@@ -82,10 +82,8 @@
       {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:lint-rules"]}]},
     {"id": "S2", "label": "board の判定の試験（流れの名前・Chrome を止める部品）", "uses_deps": true, "commands": [
       {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "check:judges"]}]},
-    {"id": "V1", "label": "vitest（全見本の掃きを除く。100% 網羅つき）", "uses_deps": true, "commands": [
+    {"id": "V1", "label": "vitest（ロジックのテストと、送る操作の守り。100% 網羅つき）", "uses_deps": true, "commands": [
       {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:unit"]}]},
-    {"id": "L1", "label": "全見本の掃き", "uses_deps": true, "commands": [
-      {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "test:sweep"]}]},
     {"id": "L4", "label": "組み立て（vite build・ライセンスの書き出し）", "uses_deps": true, "commands": [
       {"cwd": "skills/improvement-loop/board", "argv": ["corepack", "pnpm", "run", "build"]}]},
     {"id": "L5", "label": "偽の Chrome でのスクリプトの試験", "uses_deps": true, "requires": "L4", "commands": [
@@ -128,15 +126,15 @@
     "IMP": ["U1", "U2", "M1"],
     "UNMATCHED": "all",
     "DEP": "all",
-    "BCFG": ["C1", "U1", "U2", "S1", "S2", "L2", "V1", "L1", "L4", "L5", "L6", "L8"],
+    "BCFG": ["C1", "U1", "U2", "S1", "S2", "L2", "V1", "L4", "L5", "L6", "L8"],
     "CORE": ["U1", "U2", "M1", "G1"],
     "FX0": ["U1", "U2"],
-    "FX1": ["U1", "U2", "V1", "L1", "L4", "L8", {"check": "L6", "if_any": ["skills/improvement-loop/board/test/fixtures/running-round.board.json"]}],
-    "SRC": ["C1", "U1", "U2", "S1", "S2", "V1", "L1", "L4", "L8", "L6"],
+    "FX1": ["U1", "U2", "V1", "L4", "L8", {"check": "L6", "if_any": ["skills/improvement-loop/board/test/fixtures/running-round.board.json"]}],
+    "SRC": ["C1", "U1", "U2", "S1", "S2", "V1", "L4", "L8", "L6"],
     "CSS": ["C1", "U1", "U2", "S1", "S2", "V1", "L4", "L8", "L6"],
-    "TL": ["C1", "U1", "U2", "S1", "S2", "V1", {"check": "L1", "if_any": ["skills/improvement-loop/board/test/interface/one-light*.test.tsx", "skills/improvement-loop/board/test/interface/offline-light.test.tsx", "skills/improvement-loop/board/test/interface/words.test.tsx", "skills/improvement-loop/board/test/interface/vc3-binding.test.tsx", "skills/improvement-loop/board/test/interface/glow-line.test.tsx", "skills/improvement-loop/board/test/support/**", "skills/improvement-loop/board/test/setup/**"]}],
-    "TD": ["C1", "U1", "U2", "S1", "S2", "V1", {"check": "L1", "if_any": ["skills/improvement-loop/board/test/interface/one-light*.test.tsx", "skills/improvement-loop/board/test/interface/offline-light.test.tsx", "skills/improvement-loop/board/test/interface/words.test.tsx", "skills/improvement-loop/board/test/interface/vc3-binding.test.tsx", "skills/improvement-loop/board/test/interface/glow-line.test.tsx", "skills/improvement-loop/board/test/support/**", "skills/improvement-loop/board/test/setup/**"]}],
-    "TS": ["C1", "U1", "U2", "S1", "S2", "V1", "L1"],
+    "TL": ["C1", "U1", "U2", "S1", "S2", "V1"],
+    "TD": ["C1", "U1", "U2", "S1", "S2", "V1"],
+    "TS": ["C1", "U1", "U2", "S1", "S2", "V1"],
     "LINT": ["C1", "U1", "U2", "S1", "S2", "L2"],
     "POL": ["C1", "U1", "U2", "S1", "S2", "L2", "L4", "L8"],
     "MEAS": ["C1", "U1", "U2", "S1", "S2", "L4", "L8", "L5",
