@@ -61,7 +61,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	return wrap.Deps{
 		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch),
 		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, publishEnv(env, s)),
-		Checks:      checksOf(self, o.Project, s, mainRef, env),
+		Checks:      checksOf(self, o.Project, s, mainRef, env, wrap.CheckOutput(o, o.Token)),
 		Agent:       agentOf(s, o.Seat, env),
 		Outcomes:    outcomefile.NewWriter(),
 		CheckReply:  reply.CheckAt(engine.DesignDocument(o), engine.PullBodyDocument(o), s.Language),
@@ -89,8 +89,8 @@ func publishEnv(env []string, s settings.Settings) []string {
 }
 
 // WHY: 表の無い対象で checkplan を呼ぶと、検査の結果が書けず「返答なし」を繰り返す
-func checksOf(self, project string, s settings.Settings, mainRef string, env []string) wrap.CheckPort {
-	cmds := check.Commands{Check: s.CheckCommand, Build: s.BuildCommand, PrePublish: s.PrePRCheck, Baseline: s.BaselineCheck, Guard: s.GuardTest, Lint: s.GuardLint, LintPaths: s.GuardPaths, Project: project, MainRef: mainRef, Prepare: s.PrepareCommand}
+func checksOf(self, project string, s settings.Settings, mainRef string, env []string, output string) wrap.CheckPort {
+	cmds := check.Commands{Check: s.CheckCommand, Build: s.BuildCommand, PrePublish: s.PrePRCheck, Baseline: s.BaselineCheck, Guard: s.GuardTest, Lint: s.GuardLint, LintPaths: s.GuardPaths, Project: project, MainRef: mainRef, Prepare: s.PrepareCommand, Output: output}
 	if !check.HasTable(project) {
 		return check.NewChecks(nil, nil, env, clock.Now, cmds)
 	}

@@ -31,6 +31,8 @@ type Figures struct {
 	instructions   int
 	takeIns        int
 	conflicts      int
+	flakySuspects  int
+	unmeasured     map[domain.StepID]int
 }
 
 func (f Figures) Adopted() int   { return f.adopted }
@@ -54,6 +56,7 @@ func (f Figures) Answers() int                { return f.answers }
 func (f Figures) Instructions() int           { return f.instructions }
 func (f Figures) TakeIns() int                { return f.takeIns }
 func (f Figures) ConflictTakeIns() int        { return f.conflicts }
+func (f Figures) FlakySuspects() int          { return f.flakySuspects }
 func (f Figures) Tokens(model string) int64   { return f.tokens[model] }
 
 func (f Figures) Models() []string {
@@ -62,6 +65,17 @@ func (f Figures) Models() []string {
 		out = append(out, m)
 	}
 	sort.Strings(out)
+	return out
+}
+
+func (f Figures) Unmeasured(id domain.StepID) int { return f.unmeasured[id] }
+
+func (f Figures) UnmeasuredSteps() []domain.StepID {
+	out := make([]domain.StepID, 0, len(f.unmeasured))
+	for id := range f.unmeasured {
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
 	return out
 }
 
@@ -97,10 +111,13 @@ type counter struct {
 	themes  map[string]*theme
 	issued  map[string]domain.Instant
 	waiting map[wait]map[string]domain.Instant
+	failed  map[checkedTree]bool
 }
 
+type checkedTree struct{ check, tree string }
+
 func Count(entries []domain.Entry, p progress.Progress, round int) Figures {
-	c := counter{f: Figures{tokens: map[string]int64{}}, themes: map[string]*theme{}, issued: map[string]domain.Instant{},
+	c := counter{f: Figures{tokens: map[string]int64{}, unmeasured: map[domain.StepID]int{}}, themes: map[string]*theme{}, issued: map[string]domain.Instant{}, failed: map[checkedTree]bool{},
 		waiting: map[wait]map[string]domain.Instant{waitAnswer: {}, waitReschedule: {}, waitEscalation: {}}}
 	for _, name := range p.Round(round).Themes() {
 		c.themes[progress.ThemeLane(round, name)] = &theme{}
@@ -148,6 +165,11 @@ func (c *counter) add(e domain.Entry) {
 		if e.FullRunReason() != "" {
 			c.f.heavyCheckTime += e.Took()
 		}
+		at := checkedTree{check: e.Check(), tree: e.Tree()}
+		if e.Passed() && c.failed[at] {
+			c.f.flakySuspects++
+		}
+		c.failed[at] = !e.Passed()
 	case domain.Answered:
 		if e.Answer() == "" {
 			return
@@ -192,6 +214,9 @@ func (c *counter) ended(e domain.Entry, t *theme) {
 	// WHY: 取れない訳があっても量は分からないので、欠けに数えないとトークンの数字を信じすぎる
 	if u.Missing() != "" || u == (domain.Usage{}) {
 		c.f.gaps++
+		if u.Missing() != domain.EngineStepUsage && u.Missing() != domain.NotStartedUsage {
+			c.f.unmeasured[e.Run().Step()]++
+		}
 	}
 	for _, adopted := range c.themes {
 		if e.Run().Step() == domain.StepIntake && e.Decision() == domain.GatePass {

@@ -20,7 +20,7 @@ import (
 )
 
 func TestWithoutATableTheStepChecksWithTheCheckCommand(t *testing.T) {
-	c := checksOf("/no/such/loopctl", t.TempDir(), settings.Settings{CheckCommand: "true"}, "main", nil)
+	c := checksOf("/no/such/loopctl", t.TempDir(), settings.Settings{CheckCommand: "true"}, "main", nil, "")
 	got, _, err := c.Plan(context.Background(), t.TempDir())
 	if err != nil || len(got) != 1 || got[0] != check.CommandName {
 		t.Fatalf("%v %v", got, err)
@@ -43,7 +43,7 @@ func TestTheTableIsComparedWithTheMainThatTheThemeTakesIn(t *testing.T) {
 	if err := os.WriteFile(self, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c := checksOf(self, project, settings.Settings{}, "origin/develop", os.Environ())
+	c := checksOf(self, project, settings.Settings{}, "origin/develop", os.Environ(), "")
 	ids, _, err := c.Plan(context.Background(), project)
 	if err != nil || len(ids) != 1 || ids[0] != "A1" {
 		t.Fatalf("選ぶとき: %v %v", ids, err)
@@ -158,6 +158,25 @@ func TestTheCheckAndThePublishCommandAreNotMarkedAsAStepAgent(t *testing.T) {
 	var refused *wrap.RefusedError
 	if _, err := d.Publisher.Publish(context.Background(), "b", "t", "body", false); !errors.As(err, &refused) || refused.Text != "mark=unset" {
 		t.Errorf("公開の環境に LOOP_STEP_AGENT が入った: %v", err)
+	}
+}
+
+func TestAFailedCheckKeepsItsOutputNextToTheResultOfItsStep(t *testing.T) {
+	loop, project := t.TempDir(), t.TempDir()
+	text := "reports-dir: /r\nproject-dir: " + project + "\ncheck-command: echo 原因; exit 1\n"
+	if err := os.WriteFile(settings.Pinned(loop), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const lane = "r1/t"
+	d, err := productionDeps(shape.Order{Loop: loop, Project: project, Cwd: project, Lane: lane, Token: 7, ResultPath: wrap.StepFile(loop, lane, 7, wrap.ResultSuffix)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if passed, _, err := d.Checks.Run(context.Background(), project, check.CommandName); passed || err == nil {
+		t.Fatalf("落ちるはずの検査 %v %v", passed, err)
+	}
+	if kept, err := os.ReadFile(wrap.StepFile(loop, lane, 7, ".check.log")); err != nil || !strings.Contains(string(kept), "原因\n") {
+		t.Errorf("落ちた検査の出力 %q %v", kept, err)
 	}
 }
 

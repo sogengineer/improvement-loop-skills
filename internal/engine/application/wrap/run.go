@@ -51,8 +51,6 @@ type Deps struct {
 	Language    message.Language
 }
 
-const engineStepUsage = "engine_step"
-
 func Run(ctx context.Context, d Deps, o shape.Order) error {
 	rows := step.Table()
 	at := slices.IndexFunc(rows, func(r step.Row) bool { return r.ID() == o.Step })
@@ -81,7 +79,7 @@ func (w *work) perform(ctx context.Context, row step.Row) error {
 		return err
 	}
 	if row.Actor() == step.ByEngine {
-		w.out.Usage = domain.NewMissingUsage(engineStepUsage)
+		w.out.Usage = domain.NewMissingUsage(domain.EngineStepUsage)
 		return w.engineWork(ctx)
 	}
 	if passed, err := w.baseline(ctx); err != nil || !passed {

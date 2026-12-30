@@ -36,15 +36,16 @@ func FiguresTableIn(entries []domain.Entry, round int, budget []string, l messag
 				"median %s (round total: running %s, reschedule %s, awaiting answer %s, escalation %s)",
 				minutes(f.MedianToPR()), minutes(f.RunTime()), minutes(f.RescheduleWait()), minutes(f.AnswerWait()), minutes(f.EscalationWait()))),
 		row("N3", message.New("機械の検査の時間", "Time spent in automated checks"),
-			message.New("%s（うち全部を回した検査 %s）", "%s (of which full checks %s)", minutes(f.CheckTime()), minutes(f.HeavyCheckTime()))),
+			message.New("%s（うち全部を回した検査 %s）・同じ木で落ちた後に通った検査 %d 件", "%s (of which full checks %s), checks that passed after failing on the same tree %d",
+				minutes(f.CheckTime()), minutes(f.HeavyCheckTime()), f.FlakySuspects())),
 		row("N4", message.New("PR 1本あたりのトークン（モデルごと）", "Tokens per PR (by model)"), tokens(f)),
 		row("N5", message.New("変更失敗率: マージした PR のうち、後で直しが要った割合（ループ全体）",
 			"Change failure rate: share of merged PRs that later needed a fix (whole loop)"), remediatedShare(entries)),
 		row("N6", message.New("問いの数と、答えまでの時間", "Questions and time to answer"), message.New("問い %d 件・答え %d 件・答えまで %s",
 			"questions %d, answers %d, time to answer %s", f.Asks(), f.Answers(), minutes(f.AnswerWait()))),
 		row("N7", message.New("複雑さの予算の使い具合", "Complexity budget usage"), budgetCell(budget)),
-		row("N8", message.New("記録の欠け", "Gaps in the record"), message.New("トークンの欠け %d 行・寄せた読めない行 %d 行",
-			"log entries missing tokens %d, unreadable log entries set aside %d", f.Gaps(), rec.UnreadableLines())),
+		row("N8", message.New("記録の欠け", "Gaps in the record"), message.New("トークンの欠け %d 行%s・寄せた読めない行 %d 行",
+			"log entries missing tokens %d%s, unreadable log entries set aside %d", f.Gaps(), unmeasured(f), rec.UnreadableLines())),
 		row("N9", message.New("オーナーの手間", "Owner effort"), message.New("PR %d 本・答え %d 件・人の指示 %d 件",
 			"PRs %d, answers %d, instructions %d", f.PRs(), f.Answers(), f.Instructions())),
 		row("N10", message.New("衝突を解く試行の割合", "Share of attempts that resolve conflicts"), ratio(f.ConflictTakeIns(), f.TakeIns())),
@@ -96,6 +97,19 @@ func tokens(f metrics.Figures) message.Text {
 		parts = append(parts, message.New("%s %d", "%s %d", name, per))
 	}
 	return dotted(parts)
+}
+
+func unmeasured(f metrics.Figures) message.Text {
+	steps := f.UnmeasuredSteps()
+	if len(steps) == 0 {
+		return message.New("", "")
+	}
+	total, parts := 0, make([]message.Text, 0, len(steps))
+	for _, id := range steps {
+		total += f.Unmeasured(id)
+		parts = append(parts, message.New("%s %d", "%s %d", id, f.Unmeasured(id)))
+	}
+	return message.New("（うち量の分からない実行 %d 行: %s）", " (of which runs with unknown usage %d: %s)", total, dotted(parts))
 }
 
 func budgetCell(lines []string) message.Text {

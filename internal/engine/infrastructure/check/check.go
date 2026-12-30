@@ -84,6 +84,7 @@ func (c *checks) Run(ctx context.Context, cwd, check string) (bool, domain.Span,
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.run)
 	return c.timed(cmd, message.New("検査を回せない", "Cannot run the checks"), func(code int) error {
+		c.keep(check, out.String()+"\n"+errOut.String())
 		return message.Errorf("終了コード %w: %s", "exit code %w: %s", wrap.CheckExitError(code), failedText(out.String(), errOut.String()))
 	})
 }

@@ -40,6 +40,37 @@ func TestAFixReturnedFromPublishReadsTheSameOnTheThemeAndTheMainLane(t *testing.
 	}
 }
 
+func TestAFixAfterAFailedCheckIsToldWhereTheWholeOutputOfThatRunIs(t *testing.T) {
+	const head = "\n検査の出力の全文（"
+	ended := func(at domain.Instant, id domain.StepID, d domain.GateDecision, s result.Step) domain.Entry {
+		return wiringEnd(t, movedThemeLane, id, d, at, wiringText(t, s))
+	}
+	fix := func(entries ...domain.Entry) string {
+		return task(wrap.BriefInputs{Order: shape.Order{Round: 1, Lane: movedThemeLane, Token: 9, Theme: "t", Step: domain.StepImplement, ResultPath: "/loop/steps/now.result.json"}, Entries: entries})
+	}
+	passed := ended(1, domain.StepCheck, domain.GatePass, result.Step{Check: &result.Check{Tree: "T", Passed: true}})
+	checked := ended(4, domain.StepCheck, domain.GateBack, result.Step{Check: &result.Check{Tree: "T", Failures: "抜粋"}})
+	refused := func(why string) domain.Entry {
+		return ended(6, domain.StepPublish, domain.GateBack, result.Step{Publish: &result.Publish{Refused: why}})
+	}
+	for _, c := range []struct {
+		name, got string
+		token     int64
+	}{
+		{"検査", fix(passed, checked), 4},
+		{"PR の前の検査", fix(checked, passed, refused(wrap.PrePublishRefusal+"抜粋")), 6},
+	} {
+		if _, place, _ := strings.Cut(c.got, head); !strings.HasSuffix(place, "）: "+wrap.StepFile("/loop/steps", movedThemeLane, c.token, ".check.log")) || !strings.Contains(c.got, "抜粋"+head) {
+			t.Errorf("%s の後の直しに、落ちた実行の出力の場所が無い: %q", c.name, c.got)
+		}
+	}
+	for _, why := range []string{wrap.CIRefusal + "check", wrap.ConflictRefusal + "a.go"} {
+		if got := fix(refused(why)); strings.Contains(got, head) {
+			t.Errorf("出力を残さない %q の直しに場所を書いた: %q", why, got)
+		}
+	}
+}
+
 const returnedPastHead = "（新しい順。もう直した物も含む）:\n"
 
 func returnedReview(t *testing.T, at domain.Instant, lane string, d domain.GateDecision, found ...result.Finding) domain.Entry {

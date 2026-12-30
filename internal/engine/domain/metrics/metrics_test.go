@@ -61,6 +61,48 @@ func TestCountRoundFigures(t *testing.T) {
 	}
 }
 
+func TestTheGapsNameOnlyTheRunsWhoseUsageIsUnknown(t *testing.T) {
+	entries := make([]domain.Entry, 0, 5)
+	for i, why := range []string{"engine_step", "not_started", "not_reported", "", "エージェントを起こしていない"} {
+		e, err := domain.NewJudgedEntry(domain.NewStamp(domain.Instant(i+1), 1, "r1/a", int64(i+1)), domain.NewRun(domain.StepReview, domain.NewTarget("a", ""), 1), domain.GatePass, false, "{}")
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, e.WithUsage(domain.NewMissingUsage(why)))
+	}
+	f := metrics.Count(entries, progress.FoldWith(entries, nil), 1)
+	if steps := f.UnmeasuredSteps(); f.Gaps() != 5 || len(steps) != 1 || steps[0] != domain.StepReview || f.Unmeasured(domain.StepReview) != 3 {
+		t.Errorf("欠け %d・量の分からない実行 %v %d", f.Gaps(), steps, f.Unmeasured(domain.StepReview))
+	}
+}
+
+func TestACheckIsAFlakySuspectOnlyWhenItPassesAfterFailingOnTheSameTree(t *testing.T) {
+	type ran struct {
+		check, tree string
+		passed      bool
+	}
+	for _, c := range []struct {
+		name string
+		rows []ran
+		want int
+	}{
+		{"同じ木で落ちて通った", []ran{{"go", "T", false}, {"go", "T", true}}, 1},
+		{"2度落ちて通った", []ran{{"go", "T", false}, {"go", "T", false}, {"go", "T", true}, {"go", "T", true}}, 1},
+		{"直した木で通った", []ran{{"go", "T", false}, {"go", "U", true}}, 0},
+		{"別の検査が通った", []ran{{"go", "T", false}, {"lint", "T", true}}, 0},
+		{"通っただけ", []ran{{"go", "T", true}, {"go", "T", true}}, 0},
+		{"通ってから落ちた", []ran{{"go", "T", true}, {"go", "T", false}}, 0},
+	} {
+		entries := make([]domain.Entry, 0, len(c.rows))
+		for i, r := range c.rows {
+			entries = append(entries, domain.NewCheckRanEntry(domain.NewStamp(domain.Instant(i+1), 1, "r1/a", int64(i+1)), r.check, r.tree, r.passed, 1, ""))
+		}
+		if got := metrics.Count(entries, progress.FoldWith(entries, nil), 1).FlakySuspects(); got != c.want {
+			t.Errorf("%s: %d 件（期待 %d）", c.name, got, c.want)
+		}
+	}
+}
+
 func TestTimeToPRStartsWhenTheThemeWasAdopted(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		adopted := domain.Instant(rapid.IntRange(1, 1000).Draw(rt, "adopted"))
