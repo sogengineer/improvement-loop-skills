@@ -21,8 +21,7 @@
     "check:judges": "node scripts/test-flow-names.ts && node scripts/test-chrome-guard.ts",
     "check:dist": "node scripts/check-policy.ts --dist",
     "test:lint-rules": "node scripts/test-lint-rules.ts",
-    "test:unit": "vitest run --coverage --exclude test/interface/one-light.test.tsx --exclude test/interface/offline-light.test.tsx --exclude test/interface/words.test.tsx",
-    "test:sweep": "vitest run test/interface/one-light.test.tsx test/interface/offline-light.test.tsx test/interface/words.test.tsx",
+    "test:unit": "vitest run --coverage",
     "check": "\"$npm_execpath\" run check:static && \"$npm_execpath\" run test:lint-rules && \"$npm_execpath\" run check:judges && \"$npm_execpath\" run test && \"$npm_execpath\" run build && \"$npm_execpath\" run test:chrome-scripts && \"$npm_execpath\" run test:fit && \"$npm_execpath\" run check:dist"
   },
   "dependencies": {
@@ -39,7 +38,6 @@
     "@astryxdesign/cli": "0.7.17",
     "@biomejs/biome": "2.5.15",
     "@testing-library/dom": "10.4.2",
-    "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.13",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

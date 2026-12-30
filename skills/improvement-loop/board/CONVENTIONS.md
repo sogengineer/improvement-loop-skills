@@ -11,6 +11,7 @@ Loop Board は、改善ループの進み具合を手元で見る画面。画面
   - 止める仕組み（先頭が主な仕組み）
 - 破ってはいけない決まりは、コード・lint・検査で止める。文書の決まりだけにしない。
 - 止める仕組みが「レビューだけ」の決まりは3つに絞った（CM4・NM4・AC6）。
+- 「スクリーンショットの確かめ」とある決まりは、落ちる検査が無い。画面を撮って、人かエージェントが目で見る（TS8）。
 - 抑制のコメントで検査を外さない。誤検知のときは、メッセージのとおりに書き直す。
 - 置き場の表・層の表・許す依存の表を直すときは、同じ PR で `lint/tests` の見本も直す。見本が鳴らない検査は壊れている（TS6）。
 
@@ -26,6 +27,7 @@ Loop Board は、改善ループの進み具合を手元で見る画面。画面
 | 頭の行・カードの題・列の見出しの収まりと、横のはみ出しの測定（実際のブラウザ）。「マージと完了」の下の欄が画面の中に見えていて焦点を隠さないことと、「マージできます」の数が届いてもカードが動かないことも見る | `scripts/test-name-fit.ts` | `pnpm check` の `test:fit`（Chrome が無ければ飛ばす） |
 | 測定で起こす Chrome は必ず止める（時間切れで親を失った Chrome が残ったため）。Chrome は直接起こさず、見張り役（`scripts/chrome-watchdog.ts`）を detached で起こし、見張り役が自分のグループの中で起こす。一時ディレクトリは見張り役が作る。親との stdin のパイプが閉じたら（親が正常終了・例外・シグナル・SIGKILL のどれでも）、見張り役が Chrome とその子を全部止め、一時ディレクトリも消す（削除が失敗してもグループへの SIGKILL は行う）。見張り役自身が SIGKILL されたときだけ Chrome が残りうる。他人のプロセスを ps で探して止める処理は持たない（pkill もしない）。親のシグナルは Chrome を止め、以後の起動を拒み、同じシグナルで自分を止め直す。親は見張り役が終わった後の番号へは kill を送らない。Chrome を起こす所は `scripts/chrome-guard.ts` を通す | `scripts/chrome-guard.ts`・`scripts/chrome-watchdog.ts`・`scripts/test-chrome-guard.ts`・`scripts/test-chrome-scripts.ts`（本物の Chrome を使わず、親の SIGKILL・シグナル・例外・見張り役が先に死ぬ・削除の失敗・出力の上限と閉じない場合・起こせなかったとき・出力の日本語・test-name-fit を偽 Chrome で起こした後の残りを確かめる。build の後で dist が無ければ落ちる） | `pnpm check`（`test:chrome-scripts`） |
 | pnpm の設定 | `pnpm-workspace.yaml`・`pnpm-lock.yaml` | `pnpm install`・`pnpm check` の頭 |
+| スクリーンショットの確かめ（画面の見た目・字・並び・焦点の移り） | ―（撮った画像を自動で比べる検査は無い） | 画面を変えたエージェントが前後を撮るとき・ループの「動かして確かめる」ステップ・PR を見る人 |
 | レビューだけ | ― | 実装の後の整合性の確かめ（codex を1回。枠の上限のときは Fable 1本） |
 
 `pnpm check` の順は次のとおり。
@@ -146,7 +148,7 @@ flowchart TB
 |---|---|---|
 | ST1 | 画面の状態は1つの純粋な reducer（`application/screen-state.ts`）に置く。状態は、URL の位置（見る範囲・進捗と「マージと完了」と追加の指定のどれを見ているか `&view=`・開いている要求・選んだ駅の番号 `&at=`）・`board.json` のデータと読めた様子（読み込み中・読めた・版の違い・形の違い・届かない）・開いている要求の中身（`theme.json` と、「マージと完了」の画面では `pull.json` も。読めた様子つき。別の要求を開くか閉じると捨て、読み直せない間は前の中身を残し、GitHub まで届いていない答えも読み直せない回と同じにする。ただし PR の様子は、残した中身でなく `pulls.json` の値で決める）・`pulls.json` のデータと読めた様子（まだ届いていない・読めた・読めない。届かない回は前の物を残し、開いている PR の「コンフリクトなし」は `unknown` に替える）・「マージと完了」の一覧の探す字と絞り込み・最後に取れた時刻・画面の言語・左の一覧で閉じたプロジェクトと、狭い幅で一覧を開いているか・全部を出した列と「マージと完了」の一覧のまとまり・出している確認の窓・最後に開いた要求（閉じた後に焦点を戻す先）・ブラウザの通知の許可の状態・画面から送れるか（配った画面に合言葉があるか）・送る様子と書きかけの答え（ループと要求の組ごと。答えだけをそのタブに残す。ST4）・「マージと完了」の一覧で選んだ要求（選べなくなれば外し、見る範囲が替われば空にする）・まとめてマージの確かめの窓の行（開いた時の値のまま持つ）・PR への書く操作の様子（要求ごと・まとめてマージは全体で1つ・Approve の要否はリポジトリごと）・閉じた知らせの番号・Approve の要否の窓を開いているか・コンフリクトの解消の窓（どの要求の窓か・任せた後の様子・ぶつかった所の読み）・結果を待っている1本だけのマージ（送る前の組の番号と要求）・追加の指定の下書きと送る様子（宛先ごと。下書きだけをそのタブに残す。ST4）・宛先ごとの会話（文・書きかけの文・1つ前の下書き・直した欄。そのタブに残す。ST4）と、返りを待っているか通らなかったか（残さない）・追加の指定の画面を開く前にいた所・次の周へ回す要求の取り消しの確かめの窓（開いた時の値のまま持つ）。範囲が無い・記録を読めないことは、データと範囲から毎回計算し、状態に置かない。通知のために前に読めた番の集まりは描かない値なので reducer に置かず、手順（`application/use-cases/turn-alerts.use-case.ts`）が持つ。`useState`・`useReducer`・`useEffect`・`createContext` を使えるのは `interface/app/` だけ | Biome（`lint/state-hooks-only-in-app.grit`） |
 | ST2 | 部品は props から描くだけ。見せる形は `domain/views/*.view.ts` の純粋な関数が作る | Biome（CX2 の上限 8） |
-| ST3 | 回る光は画面に1つまで。範囲の中で1つでもランナーが `working` で、更新が止まっていないとき、`RunnerPill` に1つだけ出す。それ以外は0。光の印（`data-light`）を出せるのは `parts/SpinLight.tsx` だけ。最後に取れてから10秒を過ぎたら「更新が止まっています・09:12 の時点」を頭の行と引き出しの題の下に出し、光を止める | Biome（`lint/light-attr-only-in-spin-light.grit`）・Vitest（TS3） |
+| ST3 | 回る光は画面に1つまで。範囲の中で1つでもランナーが `working` で、更新が止まっていないとき、`RunnerPill` に1つだけ出す。それ以外は0。光の印（`data-light`）を出せるのは `parts/SpinLight.tsx` だけ。最後に取れてから10秒を過ぎたら「更新が止まっています・09:12 の時点」を頭の行と引き出しの題の下に出し、光を止める | Biome（`lint/light-attr-only-in-spin-light.grit`）・スクリーンショットの確かめ（機械は止めない） |
 | ST4 | ブラウザの口（`localStorage`・`sessionStorage`・`setTimeout`・`document`・`window`・`location`・`Notification`）を読むのは `infrastructure/` だけ。`setInterval` はどこでも使わない。ブラウザの保存は6つで、知らせた番の控えと閉じたプロジェクトと選んだ画面の言語は `localStorage`、書きかけの答えと追加の指定の下書きと会話は `sessionStorage`（そのタブだけ・タブを閉じれば消える）。どれも口は `Prefs` で、読んだ値の形を確かめ、使えなくても画面は描く | Biome（`lint/browser-io-only-in-infrastructure.grit`・`noRestrictedGlobals`） |
 | ST5 | 生の HTML を差し込まない | Biome（`noDangerouslySetInnerHtml`） |
 | ST6 | 並びの key は id にする。添字を使わない | Biome（`noArrayIndexKey`） |
@@ -157,7 +159,7 @@ Astryx は Meta の、React 19 と StyleX の部品集。テーマの値は CSS 
 
 | 記号 | 決まり（何を・なぜ） | 止める仕組み |
 |---|---|---|
-| AX1 | 操作できる要素は Astryx の部品（`Button`・`Link` など）で書く。生の `button`・`a`・`input`・`select`・`dialog`・`details` を書かない。キーボードの操作・焦点の見た目・テーマを部品にそろえるため。図の中で押せるのも `Link` の駅だけで、React Flow の箱そのものには焦点を入れない（19章） | Biome（`lint/no-raw-controls.grit`）・Vitest（`handoff.test.tsx`: 済みと今の駅だけがリンクで、これから通る駅は押せない） |
+| AX1 | 操作できる要素は Astryx の部品（`Button`・`Link` など）で書く。生の `button`・`a`・`input`・`select`・`dialog`・`details` を書かない。キーボードの操作・焦点の見た目・テーマを部品にそろえるため。図の中で押せるのも `Link` の駅だけで、React Flow の箱そのものには焦点を入れない（19章） | Biome（`lint/no-raw-controls.grit`）・スクリーンショットの確かめ（図の駅。機械は止めない） |
 | AX2 | 色・長さ・字の大きさ・太さ・行間は、Astryx の CSS 変数だけで決める。CSS に直の値（16進・色の名前・rgb など）を書かない。SVG の `fill`・`stroke` には `currentColor`・`none`・`url(#…)` の文字列だけを書く（定数や式を通さない）。どの性質にも色の名前・16進を書かない。`style` 属性を使わない。`@media` と `@container` の条件の幅だけは数で書ける（条件の外の1行書きの中身は検査が見る） | 自前の検査（`check-styles.ts`）・Biome（`lint/no-inline-style.grit`・`lint/no-color-literal-in-svg.grit`・`lint/svg-paint-literal-only.grit`） |
 | AX3 | 使う CSS 変数は、Astryx の配る CSS に実在するものだけ。自前の変数は `board-tokens.css` に `--board-` で始めて置き、値は Astryx の変数1つ（かその整数倍の `calc`。回る光の長さ）にする。Astryx に対応する変数が無い不透明度と光の形だけ、決めた名前（`--board-light-reach`・`--board-tail`・`--board-head`）に限って数を許す。`--board-` 以外の変数（Astryx の `--color-…` など）を CSS で定義して上書きしない。例外は2つ。1つは `theme-overrides.css`（テーマの上書きを置く唯一の場所）で、見出し 1〜3 の行間（`--text-heading-1〜3-leading`）と、ボタンの角丸（`--_button-radius`）の4つと、20章の配色の表の変数だけ。もう1つは React Flow の `--xy-` の変数で、`route-map.css` の中で、React Flow の base.css が受ける名前に、Astryx か `--board-` の変数1つを結ぶ（19章） | 自前の検査（`check-styles.ts`） |
 | AX4 | Astryx の部品の中身を CSS で上書きしない（クラス名の選択子・StyleX のクラス・`!important`）。版を上げると黙って崩れるため。変えたいときは部品の props を使う。React Flow のクラス（`.react-flow__…`。作り手が見た目の口として公開している名前）と図の枠（`.lb-flow…`）を書けるのは `route-map.css` だけ。もう1つの例外は `theme-overrides.css` の `[data-astryx-theme] .astryx-button`（ボタンの角丸を部品 12px にそろえる1つ）で、ボタンの props に角丸が無く、抹茶の全丸が面の 18px・部品の 12px の段とそろわないため | 自前の検査（`check-styles.ts`）・Biome（`noImportantStyles`） |
@@ -173,7 +175,7 @@ npm の `astryx`（スコープなし）は Meta の Astryx と別物（ISC・0.
 |---|---|---|
 | VC1 | 値の名前（工程・テーマの状態など）の表は配る側が持つ。画面は `board.json` の字をそのまま出し、名前が無ければ「名前の無い状態」と出す。推し量って名前を作らない。状態の印は `state` から `domain/marks.ts` が決める | Vitest（`marks.test.ts`） |
 | VC2 | `src` に日本語の字（ひらがな・カタカナ・漢字）を直書きしない。CSS の文字列（`content` など）にも書かない。画面の枠の言葉（ボタン・見出し・「入力」「出力」など）は `interface/copy/ui-labels.ts` の表に置き、同じ名前の英語を `ui-labels-en.ts` に置く。部品は表を直に読まず、`interface/app/CopyContext.tsx` の `useCopy()` で画面の言語の表を引く。画面の言語は、保存した選択・アプリの窓の指定・ブラウザの言語の順で決まり、どれにも日本語と英語が無ければ英語 | Biome（`lint/no-japanese-literal.grit`）・自前の検査（`check-styles.ts` の CSS の文字列） |
-| VC3 | `ui-labels.ts` にデータの値の名前を写さない。印のアイコンと色の組は状態で決め、言葉では決めない | Vitest（`words.test.tsx`・`marks.test.ts`） |
+| VC3 | `ui-labels.ts` にデータの値の名前を写さない。印のアイコンと色の組は状態で決め、言葉では決めない | Vitest（`marks.test.ts`。印の組だけ）。名前の写しはスクリーンショットの確かめ（機械は止めない） |
 
 ## 6. 型（TY）
 
@@ -204,11 +206,12 @@ npm の `astryx`（スコープなし）は Meta の Astryx と別物（ISC・0.
 |---|---|---|
 | TS1 | domain・application・contract は、行と分岐を全部通す（100%）。この3層は純粋な関数なので、通せない分岐は要らない分岐 | Vitest（`coverage.thresholds` の場所ごとの下限） |
 | TS2 | 間合いは、性質テスト（fast-check）でも確かめる。見本の数件では、境目の組み合わせを拾えないため | 自前の検査（`check-policy.ts` がテストのファイルと `fc.assert` があるかを見る） |
-| TS3 | 全部の見本で光を数える。更新が止まった状態でも数える。光は `working` のとき1つまで、それ以外と更新が止まったときは0 | Vitest（`test/interface/one-light.test.tsx`・`offline-light.test.tsx`） |
-| TS4 | 見本の `board.json`（`test/fixtures/scene1.board.json`〜`scene7.board.json`）は固めた物を置き、画面のテストが全部を `parseLoopBoard()` に通す。配る側も同じ見本を作ることを Go のテストで確かめ、形の食い違いを両側のテストで止める | Vitest |
+| TS3 | 光は `working` のとき1つまで、それ以外と更新が止まったときは0 | Vitest（`head.view.test.ts`。光を出すかの判断）。画面に出る数はスクリーンショットの確かめ（機械は止めない） |
+| TS4 | 見本の `board.json`（`test/fixtures/scene1.board.json`〜`scene7.board.json`）は固めた物を置き、契約のテスト（`parse.test.ts`）が全部を `parseLoopBoard()` に通す。配る側も同じ見本を作ることを Go のテストで確かめ、形の食い違いを両側のテストで止める | Vitest |
 | TS5 | `it.only`・`skip` を残さない | Biome（`noFocusedTests`・`noSkippedTests`） |
 | TS6 | 検査ごとに「当たる例・当たらない例」の見本を `lint/tests/<名前>/` に置き、試験で鳴ることを確かめる | 自前の検査（`test-lint-rules.ts`） |
-| TS7 | 印と言葉の対応・更新が止まったときの止まり方を、結果で確かめる。100% の網羅は結果を確かめない | Vitest（変異の試験は持たない。オーナーの決定 2026-12-19） |
+| TS7 | 印と言葉の対応・更新が止まったときの止まり方を、ロジックの結果で確かめる。100% の網羅は結果を確かめない | Vitest（変異の試験は持たない。オーナーの決定 2026-12-19） |
+| TS8 | 画面を組み立てて確かめるテストを足さない。見た目はスクリーンショットで確かめ、確かめたい判断は domain か application の純粋な関数に出してロジックのテストを書く。例外は、送る操作の守りの `test/interface/sends.test.tsx` だけで、件数も増やさない（表は `UI_TESTS`） | 自前の検査（`check-policy.ts`。名前を `*.test.ts` に替えても、描く道具と画面の部品の読み込みで止める） |
 
 ## 9. 複雑さ（CX）
 
@@ -247,7 +250,7 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | 記号 | 決まり（何を・なぜ） | 止める仕組み |
 |---|---|---|
 | NM1 | ファイル名は kebab-case にする。部品の `.tsx` だけは PascalCase。ASCII だけを使う | Biome（`useFilenamingConvention`）・自前の検査（置き場ごとの名前の形） |
-| NM2 | 役目は接尾辞で示す（`.use-case.ts`・`.port.ts`・`.view.ts`・`*Screen.tsx`・`.test.ts(x)`・`.property.test.ts`） | 自前の検査（`PLACEMENTS`） |
+| NM2 | 役目は接尾辞で示す（`.use-case.ts`・`.port.ts`・`.view.ts`・`*Screen.tsx`・`.test.ts`・`.property.test.ts`） | 自前の検査（`PLACEMENTS`） |
 | NM3 | 識別子は ASCII の camelCase・PascalCase にする。`board.json` の欄名も camelCase で、そのまま使う | Biome（`useNamingConvention`） |
 | NM4 | 語は `board.json` と用語集の語にそろえる（`theme`・`lane`・`turn`・`round`・`step`）。1つの物に2つの名前を付けない。欄名を画面用に言い換える写しの層も作らない | レビューだけ |
 
@@ -260,14 +263,14 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | DE3 | ライセンスは許す一覧（MIT・ISC・BSD・Apache-2.0 ほか）だけ。リポジトリは MIT で配るため。配る dist には第三者のライセンスの文（`THIRD-PARTY-LICENSES.txt`。等幅の字の形 JetBrains Mono の OFL を含む）を組み立てで出す。一覧は手で並べず、vite が実際に混ぜた物から作り、文の無い物があれば組み立てを止める。`lightningcss-` で始まる機械ごとの本体は例外 | 自前の検査（`pnpm licenses list --json`・`check-policy.ts --dist`） |
 | DE4 | 公開から7日たっていない版を入れない。乗っ取られた版を掴まないため | pnpm（`minimumReleaseAge: 10080`）・自前の検査（設定があるか） |
 | DE5 | lock は `package.json` と一致させる。入れる物のビルドのスクリプトは走らせない | pnpm（`--frozen-lockfile`・`allowBuilds` で全部 `false`） |
-| DE6 | 画面は外から何も読まない（CDN・外の字の形）。React・Astryx・等幅の字の形（JetBrains Mono のみ）・React Flow は組み立てに入れて配る。見出しと本文の書体は端末の日本語ゴシック体で、字の形のファイルは配らない。図の中に外へのリンクは出さない（19章） | 自前の検査（組み立てた物に外の URL が無い）・Go のテスト（CSP。14章の PY5）・Vitest（図の中の外への宛先は0） |
+| DE6 | 画面は外から何も読まない（CDN・外の字の形）。React・Astryx・等幅の字の形（JetBrains Mono のみ）・React Flow は組み立てに入れて配る。見出しと本文の書体は端末の日本語ゴシック体で、字の形のファイルは配らない。図の中に外へのリンクは出さない（19章） | 自前の検査（組み立てた物に外の URL が無い）・Go のテスト（CSP。14章の PY5）・スクリーンショットの確かめ（図の中のリンク。機械は止めない） |
 
 ## 13. アクセシビリティ（AC）
 
 | 記号 | 決まり（何を・なぜ） | 止める仕組み |
 |---|---|---|
 | AC1 | Biome の a11y の群は全部 error にする | Biome |
-| AC2 | 開閉（畳んだ一覧・引き出し）は `aria-expanded` を持つか、ダイアログとして開く。Tab で届き、Enter・Space で開閉できる。開閉した後も光の数は TS3 のとおり | Vitest（`@testing-library/user-event` でキーボードだけで操作する） |
+| AC2 | 開閉（畳んだ一覧・引き出し）は `aria-expanded` を持つか、ダイアログとして開く。Tab で届き、Enter・Space で開閉できる。開閉した後も光の数は TS3 のとおり | スクリーンショットの確かめでキーボードだけで操作する（機械は止めない） |
 | AC3 | 状態は色だけで伝えない。`StatusMark` はアイコン（`interface/copy/ui-icons.ts` が id から引く lucide-react の形）と言葉を組で出す。カードの上のバッジ（Astryx の `Badge`）はアイコンを持たず、色と言葉で出す。アイコンは id で決め、言葉では決めない。状態の色の変数を使えるのは `status-mark.css` だけ | tsc（必須の props）・自前の検査（`check-styles.ts`） |
 | AC4 | 動きを減らす設定では、光を回さず縁だけ残す。`@keyframes`・`animation`・`transition` を書けるのは `spin-light.css` だけで、そこに `prefers-reduced-motion` の節を置く。`spin-light.css` の選択子は回る光の物に限り、`animation` は光の縁（`.lb-light[data-light]::before`）の規則の中だけ。CSS だけで2つめの光を足せない | 自前の検査（`check-styles.ts`） |
 | AC5 | `index.html` は `lang="en"` にし、開いたら画面の言語（`ja`・`en`）に書き替える | 自前の検査（`check-policy.ts`） |
@@ -348,7 +351,7 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | カンバン | 5列（受け付け・設計・実装・検査とレビュー・マージ待ち）。高さは中身のまま・題は全文・棒なし。カードには、見分けが要るときだけリポジトリとループの名を出す。マージ待ちの列だけ、頭の線の下に「マージできます 2」を出す。GitHub の返事が来るまでは数を出さず、行の高さだけを空ける（届いたときにカードを動かさないため） |
 | 「マージと完了」の画面 | 左に一覧（マージ待ち・マージ済み・打ち切り）、右に選んだ要求の中身。Approve とマージは、本文が長くても見えるよう中身の下に固定し、押せない理由をそのすぐ上に出す。draft の切り替えと、見に行くリンク（GitHub・「進捗で各ステップを見る」。どちらもボタンの形）は題の下に置く。画面の幅が 1024px 以上なら2列で、左右を別々に縦へ送り、`item` が無ければ一覧の一番上の中身を出す。1024px より狭ければ1列で、`item` が無ければ一覧、あれば中身と「一覧へ戻る」。両方を DOM に置き、狭い幅で見せない側は CSS の `display: none` で消すので、Tab と読み上げに入らない |
 | 「マージと完了」の画面の焦点 | 行を押したとき、行が見えたままなら（2列）焦点は行に残す。焦点の先が消えたとき（1列）だけ、中身の題か、元の行へ移す。幅は見ず、焦点の先が箱を持つかで決める（`BoardRoot`）。下の欄に焦点が隠れないよう、中身の押せる物に、欄より広い下の余白（`scroll-margin-block-end`）を持たせる。右は、別の要求へ替わったときだけ先頭へ戻し、読み直しでは動かさない |
-| PR の本文 | Markdown で出す。生の HTML は字のまま、画像と図は描かずリンクにする。押せるのは `http(s)` の宛先だけで、相対の宛先と `#` は字にする（この画面の中を指してしまうため）。見出しの深さは、中身の題の下に続くようにそろえる。`<details>` は閉じた畳みにする（`pr-body.test.tsx`） |
+| PR の本文 | Markdown で出す。生の HTML は字のまま、画像と図は描かずリンクにする。押せるのは `http(s)` の宛先だけで、相対の宛先と `#` は字にする（この画面の中を指してしまうため）。見出しの深さは、中身の題の下に続くようにそろえる。`<details>` は閉じた畳みにする（生の HTML と宛先は `sends.test.tsx`、ほかはスクリーンショットの確かめ。機械は止めない） |
 | GitHub に聞けないとき | 記録にある状態と PR の番号・リンクは出し続け、聞けない事だけを知らせる。PR の様子は、待てば分かる物が「GitHub に確認中」、聞けない物が「確認できません」。列の名と同じ「マージ待ち」にはしない（何を待つのかが分からないため）。開いている要求の中身が GitHub まで届かなかった回は、前に読んだ本文を残し、様子は一覧の値で決める。その中身の Approve・マージ・draft の切り替えは、消さずに押せなくし、理由を下の欄に出す。一覧で選んでマージするのは、配る側が1本ごとに GitHub で確かめ直すので止めない |
 | 長さと時刻の字 | 時刻は「09:12」、長さは1時間未満が「26分」、それより長ければ「約43時間」、トークンは「376万」 |
 | 影 | 影は引き出しと浮かぶ説明の中だけ。面は縁と地だけ。Astryx の切り替え（`SegmentedControl`）が選んだ物に付ける影は、部品のままにする |
@@ -365,7 +368,7 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | DP1 | interface が読める外のパッケージに `@xyflow/react` を足した。読めるのは `parts/RouteMap.tsx`・`parts/FlowStage.tsx` だけ | Biome の overrides・`lint/tests/layers-interface` の見本 |
 | AX3・AX5 | テーマの層が React Flow の `base.css` を読み、`route-map.css` で `--xy-` の変数を定義する | `check-styles.ts`: `--xy-` の定義は `route-map.css` だけ・値は変数1つ・名前は base.css が `var()` で受けるものだけ。見本 `styles-flow-token`・`styles-flow-unknown`・`styles-variable-override` |
 | AX4 | `.react-flow__…` のクラスの選択子を `route-map.css` だけで書ける | `check-styles.ts`（見本 `styles-flow-selector`） |
-| AX1 | React Flow の中の要素は検査が届かない | 押せるのは、済みと今の駅に置いた Astryx の `Link` だけ。動かす・拡げる・選ぶ・つなぐ・React Flow のキーボードの操作は止め、図と箱そのものには焦点を入れない。リンクの名前が回・状態・時間・戻した理由を持ち、線は読み上げから外す（`handoff.test.tsx`・`handoff-words.test.ts`） |
+| AX1 | React Flow の中の要素は検査が届かない | 押せるのは、済みと今の駅に置いた Astryx の `Link` だけ。動かす・拡げる・選ぶ・つなぐ・React Flow のキーボードの操作は止め、図と箱そのものには焦点を入れない。リンクの名前が回・状態・時間・戻した理由を持ち、線は読み上げから外す（字は `handoff-words.test.ts`、ほかはスクリーンショットの確かめ。機械は止めない） |
 | AC4 | React Flow の base.css は `@keyframes`（動く線）を持つ | 線に `animated` を付けない。回る光は図に置かない（ST3） |
 | DE6 | 帰属の表示を `proOptions.hideAttribution` で隠す（オーナーの判断） | 図の中の外への宛先は0（駅のリンクは同じ画面の `#…` だけ）。ライセンスの文の同梱（DE3）は変えない |
 
@@ -404,15 +407,15 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | 決まり | 中身 | 理由 | 止める仕組み |
 |---|---|---|---|
 | 欄を出すのは合言葉のある画面だけ | サーバーが配った index.html に起動ごとの合言葉（`meta[name="loop-board-answer"]`）があるときだけ、送る欄を出す | 送る口の無いサーバーで押せないボタンを出さない | `http-board-source.test.ts` |
-| 問いの欄 | 1つを選ぶ部品で、推す案を選んでおく。送るボタンは1つ。選んだ案と書いた字は、引き出しを閉じても、送れなくても、画面を読み込み直しても残す。記録できた答えと、今の対応待ちに無い問いの下書きは消す | 押しただけで取り返しの付かない答えが送られないようにする。読み込み直して推す案に戻ると、選んでいない案を送りうる | `sending.test.ts`・`local-prefs.test.ts`・`answering.test.tsx` |
+| 問いの欄 | 1つを選ぶ部品で、推す案を選んでおく。送るボタンは1つ。選んだ案と書いた字は、引き出しを閉じても、送れなくても、画面を読み込み直しても残す。記録できた答えと、今の対応待ちに無い問いの下書きは消す | 押しただけで取り返しの付かない答えが送られないようにする。読み込み直して推す案に戻ると、選んでいない案を送りうる | `sending.test.ts`・`local-prefs.test.ts`・`sends.test.tsx` |
 | 送る間・結果 | 送る間は「送っています」を出し、同じ操作を二重に送らない。送れなければボタンの横に理由を出す（応答が無いときは起こし直しを案内する）。記録できた後はカードの状態に出す | 記録した番は次の読みで消えるので、結果はカードの状態で分かる | `sending.test.ts`・`screen-state.test.ts`・`session.test.ts` |
 | 送る中身の `at` | 答え・もう一度・やめるは、番の起きた時刻 `at` を付けて送る。止めるは付けない | 画面が見ていた番と違う番に記録しないため | `http-board-source.test.ts` |
-| 記録されなかった操作 | 番が終わっていて記録されなかった答えや指示は、送った引き出しの一番上だけで知らせる。引き出しを離れるか次に送ると消える | 次の問いがあっても無くても気づけるようにし、同じことを2か所で言わない | `answering.test.tsx`・`guards.test.tsx` |
-| 止める前の確かめ | 「ループを止める」は確認の窓を通す。動いている作業（`runner.running`）があれば、打ち切られる件数とやり直しを伝える。止められなくなったら窓を閉じる | ランナーは動いているエージェントをその場で打ち切る | `answering.test.tsx`・`screen-state.test.ts` |
+| 記録されなかった操作 | 番が終わっていて記録されなかった答えや指示は、送った引き出しの一番上だけで知らせる。引き出しを離れるか次に送ると消える | 次の問いがあっても無くても気づけるようにし、同じことを2か所で言わない | `sending.test.ts`・`drawer.view.test.ts`・`screen-state.test.ts` |
+| 止める前の確かめ | 「ループを止める」は確認の窓を通す。動いている作業（`runner.running`）があれば、打ち切られる件数とやり直しを伝える。止められなくなったら窓を閉じる | ランナーは動いているエージェントをその場で打ち切る | `sends.test.tsx`・`screen-state.test.ts` |
 | 通知 | 新しい番は1回だけ知らせる。停止（再開できる状態）は、続く間に1回だけ知らせ、次の停止はまた知らせる | 読み直すたびに知らせ直さない | `turn-arrivals.test.ts` |
 | PR への書く操作（Approve・draft・マージ・Approve の要否） | 同じ物を二重に送らない。送るのは画面で見た PR の先頭のコミットと取り込む先。応答が無いとき以外は全部を読み直してから返りを知らせる。返りの語は `parseChangeReply()` | 開いた後に変わった中身を送らず、前の様子のボタンが一瞬もどらないようにする | `change-pulls.test.ts`・`merge.property.test.ts`・`http-board-source.test.ts`・`parse.test.ts` |
-| 書く操作の部品 | 押せないボタンも消さず、理由の1文を同じ画面に出す。緑は1か所に1つで、選択の欄が出ている間は中身のマージを主にしない。確かめの窓は開いた時の行だけで描き、送っている間は閉じない | 押した後に並びが動かず、始まったかが分からないまま窓が消えないようにする | `merge.test.tsx`・`approve-modes.test.tsx` |
-| コンフリクトの解消 | 送るのはループの再開（今の `restart`）だけで、ループが動いていれば何も送らず任せた形にする。ぶつかった所は窓を開いた時に1回だけ読み、返りを待たずに押せる。一覧（`pulls.json`）と中身（`pull.json`）の片方でもコンフリクトと言えば、コンフリクトとして見せる。自分から開く結果は、送る前に見ていた組の番号と違う組だけから取る。任せた形（題と文）にするのは、ループが解消する様子のときだけ。再開の失敗は、この窓から送った物だけを出す | ループは自分で解消に取りかかるので、足す指示が無い。2つは着く順がそろわず、古い方を見せると、マージが止まった直後に「なくなりました」と出る | `solve.test.tsx`・`solve.view.test.ts`・`solve.test.ts`・`pulls.test.ts`・`pull.view.test.ts` |
+| 書く操作の部品 | 押せないボタンも消さず、理由の1文を同じ画面に出す。緑は1か所に1つで、選択の欄が出ている間は中身のマージを主にしない。確かめの窓は開いた時の行だけで描き、送っている間は閉じない | 押した後に並びが動かず、始まったかが分からないまま窓が消えないようにする | `sends.test.tsx`（確かめの窓）・`pull-acts.view.test.ts`・`merge.property.test.ts`。並びと色はスクリーンショットの確かめ（機械は止めない） |
+| コンフリクトの解消 | 送るのはループの再開（今の `restart`）だけで、ループが動いていれば何も送らず任せた形にする。ぶつかった所は窓を開いた時に1回だけ読み、返りを待たずに押せる。一覧（`pulls.json`）と中身（`pull.json`）の片方でもコンフリクトと言えば、コンフリクトとして見せる。自分から開く結果は、送る前に見ていた組の番号と違う組だけから取る。任せた形（題と文）にするのは、ループが解消する様子のときだけ。再開の失敗は、この窓から送った物だけを出す | ループは自分で解消に取りかかるので、足す指示が無い。2つは着く順がそろわず、古い方を見せると、マージが止まった直後に「なくなりました」と出る | `solve.view.test.ts`・`solve.test.ts`・`pulls.test.ts`・`pull.view.test.ts` |
 | 追加の指定と、次の周への要求の送信・取り消し | 同じ宛先を返りが来るまで二重に送らない。送れなければ下書きを残し、下書きを消すのは届いたときだけ。下書きは、行き先にも欄のある字だけが宛先と一緒に移り（題は次の周どうしだけ）、行き先の書きかけは残す。送っている間は下書きを受けない。通った返りが途中で切れたら、失敗でなく、応答が無いのと同じに扱う。応答が無いとき以外は板と `theme.json` を読み直してから返りを知らせる。送れるかを決めるのは配る側で、返りの語は `parseSteerReply()` | 書いた字を失わず、二重に足さないようにする | `steering.property.test.ts`・`steering.test.ts`・`steer.view.test.ts`・`http-board-source.test.ts`・`parse.test.ts` |
-| 会話 | 会話は下書きを書くだけで、「追加する」を押すまで何も記録しない。下書きと会話はいつも一緒に移り、一緒に消える。送った字は返事が来るまで入力欄の値に残し、失敗・やめる・読み込み直しで戻す。返りを待つ間は会話と下書きを受けない。同じ宛先を返りが来るまで二重に送らず、やめた後の返りは捨てる。板は読み直さない。送れない訳のある宛先でも会話はできる | 書いた字を失わず、下書きが別の宛先へ付かないようにする | `talk.test.ts`（domain・application）・`talk.property.test.ts`・`talk.test.tsx`・`http-board-source.test.ts`・`parse.test.ts` |
+| 会話 | 会話は下書きを書くだけで、「追加する」を押すまで何も記録しない。下書きと会話はいつも一緒に移り、一緒に消える。送った字は返事が来るまで入力欄の値に残し、失敗・やめる・読み込み直しで戻す。返りを待つ間は会話と下書きを受けない。同じ宛先を返りが来るまで二重に送らず、やめた後の返りは捨てる。板は読み直さない。送れない訳のある宛先でも会話はできる | 書いた字を失わず、下書きが別の宛先へ付かないようにする | `talk.test.ts`（domain・application）・`talk.property.test.ts`・`sends.test.tsx`（Enter）・`http-board-source.test.ts`・`parse.test.ts` |
 | 返りの形は契約で確かめる | `parseSendReply()` が番号と本文の `result` の組を確かめ、食い違いは送れなかった（`failed`）にする。会話の口は `parseTalkReply()` が確かめ、知らない要求（404）は本文の語によらず `gone` | TY4 | `parse.test.ts` |

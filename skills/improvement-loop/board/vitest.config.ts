@@ -5,33 +5,9 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      projects: [
-        {
-          extends: true,
-          test: {
-            name: "logic",
-            environment: "node",
-            include: [
-              "test/contract/**/*.test.ts",
-              "test/domain/**/*.test.ts",
-              "test/application/**/*.test.ts",
-              "test/theme/**/*.test.ts",
-              "test/interface/**/*.test.ts",
-            ],
-            setupFiles: ["test/setup/no-network.ts"],
-          },
-        },
-        {
-          extends: true,
-          test: {
-            name: "dom",
-            environment: "happy-dom",
-            execArgv: ["--max-old-space-size=8192"],
-            include: ["test/interface/**/*.test.tsx"],
-            setupFiles: ["test/setup/no-network.ts", "test/setup/dom.ts"],
-          },
-        },
-      ],
+      environment: "node",
+      include: ["test/**/*.test.ts", "test/interface/sends.test.tsx"],
+      setupFiles: ["test/setup/no-network.ts"],
       coverage: {
         provider: "v8",
         include: ["src/domain/**", "src/application/**", "src/contract/**"],

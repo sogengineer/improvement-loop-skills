@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
@@ -43,6 +43,18 @@ const REQUIRED_PROPERTY_TESTS = [
   "test/domain/poll-delay.property.test.ts",
   "test/domain/kanban.property.test.ts",
 ];
+const UI_TESTS: ReadonlyMap<string, number> = new Map([["test/interface/sends.test.tsx", 5]]);
+const DRAWS = new RegExp(
+  `["'\`](?:${[
+    "@testing-library/(?!user-event\\b)",
+    "(?:happy-dom|jsdom|react-dom|react-test-renderer)\\b",
+    "(?:@vitest/browser|vitest/browser|vitest-browser)",
+    "(?:@|(?:\\.\\.?/)+src)/(?:interface/(?!(?:copy|theme)/)|composition/|main\\b)",
+  ].join("|")})`,
+);
+const IT = /(?<![\w.])(?:it|test)(?:\.\w+)*\s*\(/g;
+const UI_TEST_WHY =
+  "見た目はスクリーンショットで確かめるので、画面を組み立てるテストは足さない（TS8）。確かめたい判断は domain か application の純粋な関数に出し、ロジックのテストを書く";
 const MIN_RELEASE_AGE_MINUTES = 10080;
 const ASTRYX_SAME_VERSION = ["@astryxdesign/core", "@astryxdesign/theme-matcha", "@astryxdesign/cli"];
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
@@ -154,6 +166,20 @@ export function requiredTestProblems(exists: (path: string) => boolean, read: (p
   );
 }
 
+/** 名前だけを見ると *.test.ts に替えて足せるため、描く道具と画面の部品の読み込みも見る（TS8） */
+export function uiTestProblems(files: readonly { path: string; text: string }[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const limit = UI_TESTS.get(path);
+    if (limit !== undefined) {
+      const count = [...text.matchAll(IT)].length;
+      return count === limit
+        ? []
+        : [`${path}: it が ${String(count)} 件（表 UI_TESTS では ${String(limit)} 件）。${UI_TEST_WHY}`];
+    }
+    return extname(path) !== ".ts" || DRAWS.test(text) ? [`${path}: ${UI_TEST_WHY}`] : [];
+  });
+}
+
 export function htmlProblems(indexHtml: string): string[] {
   return /<html[^>]*\blang="en"/.test(indexHtml) ? [] : ['index.html の <html> に lang="en" を付ける（AC5）'];
 }
@@ -170,6 +196,9 @@ function git(args: string[]): string {
 
 function sourceChecks(): string[] {
   const src = walk("src");
+  const tests = walk("test")
+    .filter((path) => extname(path) !== ".json")
+    .map((path) => ({ path, text: readFileSync(path, "utf8") }));
   const repoRoot = git(["rev-parse", "--show-toplevel"]).trim();
   const docs = git(["-C", repoRoot, "ls-files", "-z", "--", "*AGENTS.md", "*CLAUDE.md"])
     .split("\0")
@@ -185,6 +214,7 @@ function sourceChecks(): string[] {
     ),
     ...aliasProblems(readFileSync("tsconfig.json", "utf8"), readFileSync("vite.config.ts", "utf8")),
     ...requiredTestProblems(existsSync, (p) => readFileSync(p, "utf8")),
+    ...uiTestProblems(tests),
     ...htmlProblems(readFileSync("index.html", "utf8")),
   ];
 }

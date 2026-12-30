@@ -14,11 +14,12 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import JSON5 from "json5";
 import { z } from "zod";
+import { uiTestProblems } from "./check-policy.ts";
 
 const CASES = "lint/tests";
 const KINDS = ["hit", "miss"] as const;
 const expectSchema = z.object({
-  tool: z.enum(["biome", "oxlint", "tsc", "comments", "styles"]).default("biome"),
+  tool: z.enum(["biome", "oxlint", "tsc", "comments", "styles", "uiTests"]).default("biome"),
   category: z.string(),
   message: z.string().optional(),
   project: z.string().optional(),
@@ -28,6 +29,7 @@ type Expected = z.infer<typeof expectSchema>;
 
 const REQUIRED_SAMPLES: readonly Pick<Expected, "tool" | "category">[] = [
   { tool: "comments", category: "suppressionWithoutReason" },
+  { tool: "uiTests", category: "TS8" },
 ];
 type Finding = { file: string; category: string; message: string };
 
@@ -141,12 +143,24 @@ function runScript(script: string): (root: string, work: string) => Finding[] {
     });
 }
 
+function runUiTests(_root: string, work: string): Finding[] {
+  return KINDS.flatMap((kind) => {
+    const base = join(work, kind);
+    const files = walk(base).map((f) => ({ path: relative(base, f), text: readFileSync(f, "utf8") }));
+    return uiTestProblems(files).map((line) => {
+      const [path = "", message = ""] = line.split(": ", 2);
+      return { file: join(kind, path), category: /（(TS\d+)）/.exec(line)?.[1] ?? "", message };
+    });
+  });
+}
+
 const RUNNERS: Record<Expected["tool"], (root: string, work: string, expected: Expected) => Finding[]> = {
   biome: runBiome,
   oxlint: runOxlint,
   tsc: runTsc,
   comments: runScript("check-comments.ts"),
   styles: runScript("check-styles.ts"),
+  uiTests: runUiTests,
 };
 
 function runCase(root: string, name: string): string[] {
