@@ -28,6 +28,7 @@ const (
 	// WHY: 返答の形の確かめと答えの照らしが同じ問いを指すので、字を1か所に置く
 	FormalQuestion = "formal-check-left"
 	FormalProceed  = "proceed"
+	formalRecheck  = "recheck"
 
 	// WHY: 止めた後に設計を直して返す時間が要る。無いとリースが切れて試行ごと失う
 	formalMargin = 10 * domain.Minute
@@ -42,11 +43,15 @@ type formalTurn struct {
 }
 
 // WHY: 答えは問いの id しか持たないので、問うた前提を反例の順番そのものにして、字の一致で照らす
-func (f *formalTurn) answered(order string, proceed bool) {
+func (f *formalTurn) answered(order, choice string, ended map[domain.Reason]bool) {
 	if _, known := f.found[order]; !known {
 		f.found[order] = result.Counterexample{Order: order}
 	}
-	f.proceed[order] = proceed
+	f.proceed[order] = choice == FormalProceed
+	// WHY: 切れた・断られた跡で飛ばし続けると、人が調べ直すと答えても1度も調べない
+	if !f.proceed[order] {
+		clear(ended)
+	}
 }
 
 // WHY: 飛ばした回の記録から反例が消えると、残した穴も直すと決めた穴も PR で読めない
@@ -114,7 +119,7 @@ func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 			}
 		case e.Kind() == domain.Answered && json.Unmarshal([]byte(e.Answer()), &a) == nil:
 			if a.Question == FormalQuestion && premise != "" {
-				f.answered(premise, a.Choice == FormalProceed)
+				f.answered(premise, a.Choice, ended)
 			}
 		}
 	}
@@ -177,7 +182,12 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	if f.skip != "" {
 		reason := message.New("エンジンが飛ばした", "Skipped by the engine").In(w.d.Language)
 		res.Design.FormalCheck = &result.FormalCheck{Verdict: "skipped", Skip: f.skip, Reason: reason, Counterexamples: f.carried()}
-		return nil
+		w.askLeft(res)
+		// WHY: 飛ばす回の依頼文には形式検証の節が無く、反例の試験の条件が設計の書き直しで落ちる
+		for _, t := range untestedExamples(res.Design) {
+			out = append(out, t.In(w.d.Language))
+		}
+		return out
 	}
 	c := res.Design.FormalCheck
 	if f.run.Dir == "" || c == nil {
@@ -194,6 +204,7 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 		say(t)
 	}
 	if c.Verdict != "checked" {
+		w.askLeft(res)
 		return out
 	}
 	switch finished, passed := f.run.Outputs(c.Method); {
@@ -203,6 +214,44 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	case !passed && !has("open") && !has("accepted"):
 		say(message.New("残した反例が無いのに、作業フォルダの out/ に通った出力が無い",
 			"No counterexample is left, but out/ in the work folder has no output of a passed check"))
+	}
+	return out
+}
+
+// WHY: 調べ直せない回に黙って載せると、直していない穴が実装へ進む。通すのは人が残すと答えた物だけ
+func (w *work) askLeft(res *result.Step) {
+	c := res.Design.FormalCheck
+	at := slices.IndexFunc(c.Counterexamples, func(x result.Counterexample) bool { return x.State != "accepted" })
+	// WHY: ほかの問いがある回はどのみち進まないので、人に届く問いを1つに保つ
+	if c.Verdict != "skipped" || at < 0 || len(res.Questions) > 0 {
+		return
+	}
+	say := func(t message.Text) string { return t.In(w.d.Language) }
+	res.Questions = []result.Question{{
+		ID: FormalQuestion, Kind: "decision",
+		Title:   say(message.New("調べ直せていない反例を残して進めますか", "Go on with a counterexample that was not rechecked?")),
+		Premise: strings.TrimSpace(c.Counterexamples[at].Order),
+		Choices: []result.Choice{
+			{ID: FormalProceed, Label: say(message.New("残して進める", "Leave it and go on")),
+				Effect: say(message.New("この順番の穴を残すと PR に書いて実装へ進みます", "The PR says this ordering gap was left, and implementation starts"))},
+			{ID: formalRecheck, Label: say(message.New("残さず、もう一度調べる", "Do not leave it, check again")),
+				Effect: say(message.New("設計からやり直します。調べられなければ、また問います", "Redoes the design. If the check still cannot run, you are asked again"))},
+		},
+		Recommended: formalRecheck,
+		Why:         say(message.New("直ったことを機械で確かめていないためです", "No machine has confirmed that it is fixed")),
+	}}
+}
+
+func untestedExamples(d *result.Design) (out []message.Text) {
+	for _, x := range d.FormalCheck.Counterexamples {
+		known := slices.ContainsFunc(d.Criteria, func(c result.Criterion) bool { return c.ID == x.Criterion })
+		held := slices.ContainsFunc(d.Slices, func(s result.SlicePlan) bool {
+			return slices.Contains(s.Criteria, x.Criterion) && step.Covers(s.Files, x.Test)
+		})
+		if x.Criterion != "" && (!known || !held) {
+			out = append(out, message.New("反例の試験の条件 %s が design.criteria に無いか、試験 %s がその条件を持つスライスの files に無い",
+				"The criterion %s of a counterexample test is not in design.criteria, or the test %s is not in the files of a slice that has it", x.Criterion, x.Test))
+		}
 	}
 	return out
 }
