@@ -87,12 +87,14 @@ func (s *Server) BoardIn(language message.Language) boardview.Board {
 	return out
 }
 
-func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+func (s *Server) Serve(ctx context.Context, ln net.Listener, names ...TailnetName) error {
 	at, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
 		return message.Errorf("待ち受けの番号を引けない", "Cannot resolve the listening port")
 	}
-	handler, err := s.Handler(local(at.Port))
+	access := local(at.Port)
+	access.Names = names
+	handler, err := s.Handler(access)
 	if err != nil {
 		return err
 	}
