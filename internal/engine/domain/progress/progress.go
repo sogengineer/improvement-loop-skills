@@ -23,12 +23,14 @@ type Lane struct {
 	asked    domain.StepID
 	answers  map[domain.StepID]bool
 	closed   bool
+	running  bool
 }
 
 func (l Lane) Name() string                    { return l.name }
 func (l Lane) Attempts(step domain.StepID) int { return l.attempts[step] }
 func (l Lane) Asking() bool                    { return l.asking }
 func (l Lane) Closed() bool                    { return l.closed }
+func (l Lane) Running() bool                   { return l.running }
 
 // WHY: ほかのステップの進みで答えを外すと、問うたステップの次の依頼文に答えが入らない
 func (l Lane) AnswerFor(step domain.StepID) bool { return l.answers[step] }

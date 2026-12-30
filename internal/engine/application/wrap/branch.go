@@ -38,6 +38,13 @@ func StepFile(dir, lane string, token int64, suffix string) string {
 
 const ResultSuffix = ".result.json"
 
+const checkOutputSuffix = ".check.log"
+
+// WHY: 残す側と次の依頼文で名の作りが違うと、直すエージェントが無いファイルを指される
+func CheckOutput(o shape.Order, token int64) string {
+	return StepFile(filepath.Dir(o.ResultPath), o.Lane, token, checkOutputSuffix)
+}
+
 // WHY: ハッシュを外すと、字の置き換えで r1/a/b と r1/a-b や日本語のテーマどうしが同じ名になる
 func LaneName(lane string) string {
 	label := strings.Map(func(r rune) rune {

@@ -63,7 +63,7 @@ func (w *work) baseline(ctx context.Context) (bool, error) {
 	passed, failure := w.runNamed(ctx, w.o.Project, shape.CheckResult{Check: w.d.Baseline, Tree: tree})
 	if !passed {
 		w.out.Result = &result.Step{Questions: []result.Question{baselineQuestion(w.d.Language, w.d.Baseline, failure)}}
-		w.out.Usage = domain.NewMissingUsage(engineStepUsage)
+		w.out.Usage = domain.NewMissingUsage(domain.EngineStepUsage)
 	}
 	return passed, nil
 }

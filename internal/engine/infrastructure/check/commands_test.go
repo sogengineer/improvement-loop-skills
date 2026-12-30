@@ -9,7 +9,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 func TestWithoutATableTheCheckCommandIsOneGroup(t *testing.T) {
@@ -115,5 +119,61 @@ func TestWithoutATableTheBuildFollowsTheCheck(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(cwd, "prepared")); err != nil {
 		t.Fatal("準備のコマンドを回していない")
+	}
+}
+
+func TestTheWholeOutputOfEveryFailedCheckIsKept(t *testing.T) {
+	lost := "S-01 変異1: 生き残った"
+	noisy := "echo '" + lost + "'; i=0; while [ $i -lt 40 ]; do echo \"| 行 $i |\"; i=$((i+1)); done; echo 誤りの側 >&2; exit 1"
+	kept := filepath.Join(t.TempDir(), "kept.check.log")
+	c := NewChecks(nil, []string{script(t, noisy)}, nil, (&tickClock{}).Now, Commands{Check: "true", PrePublish: noisy, Output: kept})
+	cwd := t.TempDir()
+	if ok, _, err := c.Run(context.Background(), cwd, CommandName); !ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	if _, err := os.Stat(kept); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("通った検査の出力を残した: %v", err)
+	}
+	for _, name := range []string{PrePublishName, "M1"} {
+		if ok, _, err := c.Run(context.Background(), cwd, name); ok || err == nil {
+			t.Fatalf("落ちるはずの検査 %v %v", ok, err)
+		}
+	}
+	raw, err := os.ReadFile(kept)
+	if err != nil || strings.Contains(Excerpt(string(raw)), lost) {
+		t.Fatalf("抜粋に出ない原因を試していない: %v", err)
+	}
+	first, second, _ := strings.Cut(string(raw), "=== M1 ===\n")
+	first, headed := strings.CutPrefix(first, "=== "+PrePublishName+" ===\n")
+	for name, part := range map[string]string{PrePublishName: first, "M1": second} {
+		if !headed || !strings.HasPrefix(part, lost+"\n") || !strings.HasSuffix(part, "| 行 39 |\n\n誤りの側\n\n") {
+			t.Errorf("%s の出力が頭から末尾まで残っていない:\n%s", name, raw)
+		}
+	}
+	if place, err := os.Stat(kept); err != nil || place.Mode().Perm() != 0o600 {
+		t.Errorf("鍵が写りうる出力の権限 %v %v", place, err)
+	}
+}
+
+func TestKeepingTheOutputNeverChangesTheCheck(t *testing.T) {
+	cwd := t.TempDir()
+	for _, output := range []string{"", filepath.Join(cwd, "none", "kept.check.log")} {
+		c := NewChecks(nil, nil, nil, (&tickClock{}).Now, Commands{Check: "echo 原因; exit 3", Output: output})
+		if ok, _, err := c.Run(context.Background(), cwd, CommandName); ok || err == nil || message.FromError(err).In(message.Japanese) != "check-command が落ちた（終了コード 3）: 原因" {
+			t.Errorf("残す場所 %q で検査の結果が変わった: %v %v", output, ok, err)
+		}
+	}
+	if left, err := os.ReadDir(cwd); err != nil || len(left) != 0 {
+		t.Errorf("残せないはずの出力が残った: %v %v", left, err)
+	}
+}
+
+func TestOnlyTheTailOfAHugeOutputIsKept(t *testing.T) {
+	kept := filepath.Join(t.TempDir(), "kept.check.log")
+	c := &checks{cmds: Commands{Output: kept}}
+	c.keep("go", "最初の行"+strings.Repeat("穴", outputMax/3)+"最後の行")
+	raw, err := os.ReadFile(kept)
+	if err != nil || len(raw) > outputMax+100 || !utf8.Valid(raw) || !strings.HasPrefix(string(raw), "=== go ===\n（出力が大きいので、先頭を切った。下は末尾だけ）\n穴") || strings.Contains(string(raw), "最初の行") || !strings.HasSuffix(string(raw), "最後の行\n") {
+		t.Fatalf("残した大きさ %d・字として読める %v・%v", len(raw), utf8.Valid(raw), err)
 	}
 }

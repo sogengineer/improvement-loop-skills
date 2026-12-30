@@ -207,7 +207,7 @@ func judgeImplement(run domain.Run, f Facts, t progress.Theme) Verdict {
 	declared, _ := t.SliceFiles(slice)
 	for _, file := range f.files {
 		if sliced && !Covers(declared, file) {
-			return redo(message.New("スライスが宣言していないファイルを触った（前の試行の分も含む。宣言の外の変更を戻してからコミットする）", "Files the slice did not declare were touched (earlier attempts included; revert the changes outside the declaration, then commit)"))
+			return redo(message.New("スライスが宣言していないファイルを触った（前の試行の分も含む。宣言の外の変更を戻してからコミットする）。宣言の外の直しが要るなら、人に問わず、defect に要るファイルと訳を書く（設計へ戻る）", "Files the slice did not declare were touched (earlier attempts included; revert the changes outside the declaration, then commit). If a change outside the declaration is needed, do not ask a person: write the files and the reason in defect (the theme goes back to the design)"))
 		}
 	}
 	if !f.merged {

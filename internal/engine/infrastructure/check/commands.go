@@ -25,6 +25,9 @@ const (
 	PrepareName    = "prepare-command"
 )
 
+// WHY: 上限が無いと、出力の多い検査が落ちるたびにループのフォルダが膨らむ
+const outputMax = 1 << 20
+
 const tableRel = "tools/check-plan.json"
 
 // WHY: 事前点検で断らないと、包みが結果を書けず「返答なし」を繰り返す
@@ -35,6 +38,7 @@ type Commands struct {
 	Check, Build, PrePublish, Guard, Lint, Project, MainRef, Prepare string
 	Baseline                                                         bool
 	LintPaths                                                        []string
+	Output                                                           string
 }
 
 func HasTable(project string) bool {
@@ -82,8 +86,26 @@ func (c *checks) runCommand(ctx context.Context, cwd, name, command string) (boo
 	}
 	cmd, out, errOut := c.command(ctx, dir, []string{"/bin/sh", "-c", command})
 	return c.timed(cmd, message.New("%s を回せない", "Cannot run %s", name), func(code int) error {
-		return message.Errorf("%s が落ちた（終了コード %w）: %s", "%s failed (exit code %w): %s", name, wrap.CheckExitError(code), Excerpt(out.String()+"\n"+errOut.String()))
+		all := out.String() + "\n" + errOut.String()
+		c.keep(name, all)
+		return message.Errorf("%s が落ちた（終了コード %w）: %s", "%s failed (exit code %w): %s", name, wrap.CheckExitError(code), Excerpt(all))
 	})
+}
+
+// WHY: 抜粋は知らない道具の落ちた行を拾えない。出力を残さないと、直す側が原因を知るのに回し直す
+func (c *checks) keep(name, output string) {
+	if c.cmds.Output == "" {
+		return
+	}
+	if over := len(output) - outputMax; over > 0 {
+		output = "（出力が大きいので、先頭を切った。下は末尾だけ）\n" + strings.ToValidUTF8(output[over:], "")
+	}
+	f, err := os.OpenFile(c.cmds.Output, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, err = f.WriteString("=== " + name + " ===\n" + output + "\n")
+		err = errors.Join(err, f.Close())
+	}
+	_ = err // WHY: 残せなくても検査の結果は変わらず、抜粋は記録に残る
 }
 
 // WHY: 作業の場所で回すと壊れた main に気づけないので、main の中身を展開して回す

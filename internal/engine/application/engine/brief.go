@@ -234,7 +234,7 @@ func task(in wrap.BriefInputs) string {
 	case fromPublish && strings.HasPrefix(refused, wrap.CIRefusal):
 		text = ciFixTask + refused
 	case fromPublish && strings.HasPrefix(refused, wrap.PrePublishRefusal):
-		text = "PR の前の検査の後の直し。落ちた検査を通す。\n" + refused
+		text = "PR の前の検査の後の直し。落ちた検査を通す。\n" + refused + wholeOutput(in, domain.StepPublish)
 	case fromPublish:
 		text = conflictTask + "main を取り込み、衝突したファイルを直す。\n" + refused
 	case o.Slice != "":
@@ -242,7 +242,7 @@ func task(in wrap.BriefInputs) string {
 	case len(given.Steers) > 0:
 		text = steerTask + "\n" + decided(given.Steers)
 	case back == domain.StepCheck:
-		text = "検査の後の直し。落ちた検査を通す。\n" + lastOf(in.Entries, o.Lane, domain.StepCheck, failures)
+		text = "検査の後の直し。落ちた検査を通す。\n" + lastOf(in.Entries, o.Lane, domain.StepCheck, failures) + wholeOutput(in, domain.StepCheck)
 	case back == domain.StepReview:
 		text = reviewFixTask + "\n" + lastOf(in.Entries, o.Lane, domain.StepReview, findings) + earlierFindings(in.Entries, o.Lane)
 	case back == domain.StepAccept:
@@ -275,13 +275,30 @@ func recorded(e domain.Entry, lane string, id domain.StepID) bool {
 	return e.Kind() == domain.RunEnded && e.Lane() == lane && e.Run().Step() == id && e.Reason() == domain.ReplyRecorded
 }
 
-func LastResult(entries []domain.Entry, lane string, id domain.StepID) (*result.Step, bool) {
+func lastRecorded(entries []domain.Entry, lane string, id domain.StepID) *domain.Entry {
 	for i := len(entries) - 1; i >= 0; i-- {
 		if recorded(entries[i], lane, id) {
-			return result.Decode(entries[i].StepResult())
+			return &entries[i]
 		}
 	}
-	return nil, false
+	return nil
+}
+
+func LastResult(entries []domain.Entry, lane string, id domain.StepID) (*result.Step, bool) {
+	e := lastRecorded(entries, lane, id)
+	if e == nil {
+		return nil, false
+	}
+	return result.Decode(e.StepResult())
+}
+
+// WHY: 前の版で落ちた検査や、起こせなかった検査には出力のファイルが無いので、無いときの進め方も渡す
+func wholeOutput(in wrap.BriefInputs, id domain.StepID) string {
+	e := lastRecorded(in.Entries, in.Order.Lane, id)
+	if e == nil {
+		return ""
+	}
+	return "\n検査の出力（上の抜粋に原因が無いときに読む。大きい出力は末尾だけで、先頭を切ったことが頭の1行にある。ファイルが無ければ抜粋だけで進める。鍵が写りうるので、中身も場所も返答とコミットに写さない）: " + wrap.CheckOutput(in.Order, e.Token())
 }
 
 // WHY: 直前の指摘だけを渡すと、同じ作りの穴が続いていることが伝わらず、1つずつ塞いで上限に達する

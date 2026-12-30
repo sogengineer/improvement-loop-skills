@@ -12,6 +12,7 @@ import (
 type Project struct {
 	Summary, Persona, Value, RefactorRule, AgentsFile, Decisions, Requirements, Irreversible            string
 	Consent, Terms, CommentRule, UIRules, DesignSystem, Verify, TestCommand, CheckCommand, BuildCommand string
+	PrePublish, Publish                                                                                 string
 	Axes, Legal, Market                                                                                 []Pair
 	Areas, Observations                                                                                 []string
 	Guarded                                                                                             bool
@@ -54,7 +55,8 @@ func (p Project) section(id domain.StepID) string {
 		tables = append(tables, table("吟味の軸", "軸", "問い", p.axes()), table("市場の情報（分野ごとに見るもの）", "分野", "見るもの", p.Market))
 	case domain.StepDesign:
 		lines = append(product, line{"作業の指示", p.AgentsFile}, line{"決定の記録", p.Decisions}, line{"要件の置き場", p.Requirements},
-			line{"取り消せない変更になりうるファイル（正規表現）", p.Irreversible}, line{"同意・開示の画面", p.Consent}, line{"利用条項を確かめた記録", p.Terms})
+			line{"取り消せない変更になりうるファイル（正規表現）", p.Irreversible}, line{"同意・開示の画面", p.Consent}, line{"利用条項を確かめた記録", p.Terms},
+			line{"PR の前の検査", p.PrePublish}, line{"PR の出し口（スクリプト）", p.Publish})
 		tables = append(tables, table("法務の観点", "観点", "問い", p.Legal))
 	case domain.StepImplement:
 		lines = []line{{"作業の指示", p.AgentsFile}, {"要件の置き場", p.Requirements}, {"コメントの基準", p.CommentRule},

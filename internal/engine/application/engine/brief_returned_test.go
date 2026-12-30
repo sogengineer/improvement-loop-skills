@@ -40,6 +40,90 @@ func TestAFixReturnedFromPublishReadsTheSameOnTheThemeAndTheMainLane(t *testing.
 	}
 }
 
+func TestAFixAfterAFailedCheckIsToldWhereTheWholeOutputOfThatRunIs(t *testing.T) {
+	const head = "\n検査の出力（上の抜粋に原因が無いときに読む。大きい出力は末尾だけで、先頭を切ったことが頭の1行にある。"
+	ended := func(at domain.Instant, id domain.StepID, d domain.GateDecision, s result.Step) domain.Entry {
+		return wiringEnd(t, movedThemeLane, id, d, at, wiringText(t, s))
+	}
+	fix := func(entries ...domain.Entry) string {
+		return task(wrap.BriefInputs{Order: shape.Order{Round: 1, Lane: movedThemeLane, Token: 9, Theme: "t", Step: domain.StepImplement, ResultPath: "/loop/steps/now.result.json"}, Entries: entries})
+	}
+	passed := ended(1, domain.StepCheck, domain.GatePass, result.Step{Check: &result.Check{Tree: "T", Passed: true}})
+	checked := ended(4, domain.StepCheck, domain.GateBack, result.Step{Check: &result.Check{Tree: "T", Failures: "抜粋"}})
+	refused := func(why string) domain.Entry {
+		return ended(6, domain.StepPublish, domain.GateBack, result.Step{Publish: &result.Publish{Refused: why}})
+	}
+	for _, c := range []struct {
+		name, got string
+		token     int64
+	}{
+		{"検査", fix(passed, checked), 4},
+		{"PR の前の検査", fix(checked, passed, refused(wrap.PrePublishRefusal+"抜粋")), 6},
+	} {
+		if _, place, _ := strings.Cut(c.got, head); !strings.HasSuffix(place, "）: "+wrap.StepFile("/loop/steps", movedThemeLane, c.token, ".check.log")) || !strings.Contains(c.got, "抜粋"+head) {
+			t.Errorf("%s の後の直しに、落ちた実行の出力の場所が無い: %q", c.name, c.got)
+		}
+	}
+	for _, why := range []string{wrap.CIRefusal + "check", wrap.ConflictRefusal + "a.go"} {
+		if got := fix(refused(why)); strings.Contains(got, head) {
+			t.Errorf("出力を残さない %q の直しに場所を書いた: %q", why, got)
+		}
+	}
+}
+
+func TestTheNextDesignReadsWhyTheImplementationSentTheThemeBackSinceTheLastDesign(t *testing.T) {
+	const head = "\n- 実装からの申告"
+	reported := func(at domain.Instant, lane, why string) domain.Entry {
+		return wiringEnd(t, lane, domain.StepImplement, domain.GateBack, at, wiringText(t, result.Step{Implement: &result.Implement{Defect: why}}))
+	}
+	designed := func(at domain.Instant, d domain.GateDecision) domain.Entry {
+		return wiringEnd(t, movedThemeLane, domain.StepDesign, d, at, wiringText(t, result.Step{Design: &result.Design{Document: "/d.md"}}))
+	}
+	entries := []domain.Entry{
+		designed(1, domain.GatePass),
+		reported(2, "r1/t/a", "b.go も\n直す"),
+		reported(3, "r1/t2/a", "よそのテーマ"),
+		designed(4, domain.GateAsk),
+		designed(5, domain.GatePass),
+		reported(6, movedThemeLane, "c.go も直す"),
+	}
+	for _, c := range []struct {
+		upto int
+		want []string
+	}{{1, nil}, {3, []string{"r1/t/a）: b.go も 直す"}}, {4, []string{"r1/t/a）: b.go も 直す"}}, {5, nil}, {6, []string{movedThemeLane + "）: c.go も直す"}}} {
+		got := strings.Split(Briefs{}.documents(domain.StepDesign, wrap.BriefInputs{Order: shape.Order{Round: 1, Theme: "t", Lane: movedThemeLane}, Entries: entries[:c.upto]}), head)[1:]
+		if len(got) != len(c.want) {
+			t.Fatalf("%d 行目までの申告: %q（期待 %q）", c.upto, got, c.want)
+		}
+		for i, want := range c.want {
+			if !strings.HasSuffix(got[i], want) {
+				t.Errorf("%d 行目までの申告: %q（期待 %q）", c.upto, got[i], want)
+			}
+		}
+	}
+}
+
+func TestAReportIsHandedOverOnceAndOnlyWhileItsLaneHasNotPassed(t *testing.T) {
+	ended := func(at domain.Instant, lane string, d domain.GateDecision, why string) domain.Entry {
+		return wiringEnd(t, lane, domain.StepImplement, d, at, wiringText(t, result.Step{Implement: &result.Implement{Defect: why}}))
+	}
+	design := wiringEnd(t, movedThemeLane, domain.StepDesign, domain.GatePass, 1, wiringText(t, result.Step{Design: &result.Design{Document: "/d.md"}}))
+	entries := []domain.Entry{
+		design,
+		ended(2, "r1/t/a", domain.GateAsk, "問いと一緒の申告"),
+		ended(3, "r1/t/a", domain.GatePass, ""),
+		ended(4, "r1/t/c", domain.GateRedo, "c の古い申告"),
+		ended(5, "r1/t/c", domain.GateRedo, "c の新しい申告"),
+		ended(6, "r1/t/b", domain.GateBack, "b の申告"),
+		ended(7, "r1/t/b", domain.GateRedo, ""),
+	}
+	_, got, _ := strings.Cut(defectReports(entries, movedThemeLane), "レーン ")
+	if strings.Contains(got, "問いと一緒") || strings.Contains(got, "古い") || strings.Count(got, "\n- ") != 1 ||
+		!strings.HasPrefix(got, "r1/t/b）: b の申告\n") || !strings.HasSuffix(got, "r1/t/c）: c の新しい申告") {
+		t.Errorf("設計に渡す申告: %q", got)
+	}
+}
+
 const returnedPastHead = "（新しい順。もう直した物も含む）:\n"
 
 func returnedReview(t *testing.T, at domain.Instant, lane string, d domain.GateDecision, found ...result.Finding) domain.Entry {

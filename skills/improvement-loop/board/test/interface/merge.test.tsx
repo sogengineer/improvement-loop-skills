@@ -468,7 +468,7 @@ describe("選択と確かめの窓", () => {
     await run.user.click(named("選んだ1本をマージする"));
     expect(dialog().textContent).toContain("それぞれの取り込み先に入れます。");
     expect(askedRows()[0]).toContain(
-      "#41 → #266（この順。1本でも止まれば、どれもマージしません）・Approve なし・検査なし",
+      "#41 → #266（この順。先に全部を確かめ、1本でも通らなければどれもマージしません。始めた後に止まったときは、済んだ分は残ります）・Approve なし・検査なし",
     );
   });
 

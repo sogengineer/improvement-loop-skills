@@ -30,7 +30,6 @@ var destinationsNotCarried = map[string]string{
 	"design.premises[].claim":           "前提の根拠の扱いは次の版で扱う",
 	"design.premises[].miss":            "通過判定が読む",
 	"design.schema_change":              "通過判定が読み、人に問う",
-	"implement.defect":                  "今はどこにも渡らない。通過判定は有無だけを読む（次の版で扱う）",
 	"implement.replies[].action":        "退けた物は指摘の一覧に理由つきで出る",
 	"implement.replies[].guard.file":    "エンジンが試験を回す",
 	"implement.replies[].guard.name":    "エンジンが試験を回す",
@@ -192,6 +191,7 @@ func TestEveryReplyFieldReachesALaterBriefOrThePullBody(t *testing.T) {
 		seen = append(seen, text)
 	}
 	render(domain.StepDesign, 1, "", intake)
+	render(domain.StepDesign, 1, "", intake, design, row(domain.StepImplement, sliceLane, domain.GateBack, nil))
 	render(domain.StepImplement, 1, slice, intake, design)
 	render(domain.StepImplement, 1, "", intake, design, implement)
 	render(domain.StepImplement, 1, "", intake, design, review(domain.GateBack))

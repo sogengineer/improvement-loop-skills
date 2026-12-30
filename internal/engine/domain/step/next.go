@@ -137,6 +137,8 @@ func surveyTheme(p progress.Progress, t progress.Theme) []Status {
 	switch {
 	case l.Asking():
 		mine = Status{lane: t.Lane(), state: StateAsking}
+	case !t.Designed() && anySliceRunning(p, t):
+		mine = Status{lane: t.Lane(), state: StateBlocked}
 	case !t.Designed():
 		mine = ready(l, n, domain.StepDesign, domain.NewTarget(t.Name(), ""))
 	case waiting:
@@ -149,6 +151,16 @@ func surveyTheme(p progress.Progress, t progress.Theme) []Status {
 		mine = ready(l, n, nextAfterCheck(t), domain.NewTarget(t.Name(), ""))
 	}
 	return append([]Status{mine}, out...)
+}
+
+// WHY: 終わりを待たずに設計をやり直すと、その申告が設計に届かず、古い宣言で直した変更がテーマに残る
+func anySliceRunning(p progress.Progress, t progress.Theme) bool {
+	for _, s := range t.Slices() {
+		if p.Lane(progress.SliceLane(t.Round(), t.Name(), s.ID())).Running() {
+			return true
+		}
+	}
+	return false
 }
 
 func nextAfterCheck(t progress.Theme) domain.StepID {

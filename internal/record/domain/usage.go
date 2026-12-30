@@ -15,6 +15,8 @@ func NewUsage(input, output, cache int64) Usage {
 // WHY: この字の付いた問いは試行に数えない。変えると、記録済みの行が試行に数え直される
 const NotStartedUsage = "not_started"
 
+const EngineStepUsage = "engine_step"
+
 func NewMissingUsage(why string) Usage {
 	return Usage{missing: why}
 }
