@@ -25,13 +25,13 @@
 
 | 読むもの | 場所 | 使い方 |
 |---|---|---|
-| 良い画面の基準 | `<ux-criteria-file>` | 担当の基準の章と審査の章だけ（下のコマンドで開く） |
-| 実例 | `<ux-examples-file>` | `placement` と `behavior` のときだけ。案の「当てた場面の型」の id の区画と、`parts`（部品の表の見本）・`grouping`（まとまり）だけ |
+| 良い画面の基準 | `<ux-criteria-file>` | 担当の基準の章、対で読む基準の章、審査の章（下のコマンドで開く） |
+| 実例 | `<ux-examples-file>` | 案の「当てた場面の型」の id の区画と、`parts`（部品の表の見本）・`grouping`（まとまり）だけ |
 | デザインシステム | `<design-system-file>` | 案が使う値と部品 |
 | 設計原則 | `<ui-principles-file>` | `rules` のときだけ。全章と「プロジェクトの例外」の節 |
 | プロジェクトの決まり | `<decisions-file>`、`<requirements-dir>` の要件、`<agents-file>` | `rules` のときだけ |
 
-- 基準の章: `placement` は `awk '/^## /{p=/^## ([1-4]|8|10)\./}p' ファイル`、`behavior` は `awk '/^## /{p=/^## ([5-8]|10)\./}p' ファイル`、`rules` は `awk '/^## /{p=/^## 10\./}p' ファイル`。
+- 基準の章: `placement` は `awk '/^## /{p=/^## ([1-4]|8|10)\./}p' ファイル`、`behavior` は `awk '/^## /{p=/^## ([5-8]|10)\./}p' ファイル`、`rules` は `awk '/^## /{p=/^## (8|10)\./}p' ファイル`。
 - 実例の区画: `awk '/<section.*id="home"/,/<\/section>/' ファイル`（`home` を id に替える）。
 - `placement` と `behavior` は画面のコードを読まない。`rules` は決まりが指す箇所を確かめるときだけ `<project-dir>`（`<main-branch>` の最新）のコードを読む。
 - 指定が「なし」で始まる、またはファイルが無い一次情報は、無いものとする。
