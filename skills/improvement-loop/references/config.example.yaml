@@ -123,6 +123,7 @@ harness:
   check-concurrency: 1                 # 1つのループで同時に走らせる重い検査と公開の数。1以上の整数。書かなければ 1。2以上にすると、公開どうしの git fetch がぶつかることがある
   min-free-space: 20GB                 # 作業の場所（worktree）を新しく作る直前に測る、ディスクの空きの下限。50GB のように単位まで書く。0 なら測らない。下回るか測れなければ、そのテーマだけを人の答え待ちにする
   areas: []                          # 候補を探す範囲（パスの並び）。空なら全体を1つの範囲にする。{name: 名前} の形で書くと name を渡す
+  formal-check: auto                   # auto なら、設計のステップで要るテーマだけ形式検証する（Claude Code の proofsniff プラグインと Docker が要る。無ければ飛ばして進む）。off か書かなければしない。ほかの値は断る
   disable: []                          # 要求の採否で外す仕事。書けるのは growth（成長施策の要求票）だけで、ほかの名は断る。候補の洗い出しは外せない（受け箱の要求が themes-per-round に満たない周は必ず求める）。市場の調べは market-topics を空にして外す
   follow:
     fetch-seconds: 0                   # GitHub から <main-branch> を取る間の下限（秒）。0 以下は既定の 300

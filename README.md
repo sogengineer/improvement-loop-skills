@@ -11,7 +11,7 @@ English | [日本語](README.ja.md)
 
 **Leave your problems, and AI picks, verifies, builds, and opens the PR, all unattended.**
 
-![version 1.31.0](https://img.shields.io/badge/version-1.31.0-3e481d?style=flat-square)
+![version 1.32.0](https://img.shields.io/badge/version-1.32.0-3e481d?style=flat-square)
 ![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-74834a?style=flat-square)
 ![License MIT](https://img.shields.io/badge/license-MIT-74834a?style=flat-square)
 ![Runs unattended](https://img.shields.io/badge/runs-unattended_on_a_schedule-f0ad0a?style=flat-square)
