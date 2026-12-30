@@ -22,10 +22,6 @@ func TestNoLostEditIsEverReportedAsNone(t *testing.T) {
 		for kind, change := range kinds {
 			for _, when := range []string{"無し", "読む前", "読んで書く間", "書いた後"} {
 				for _, history := range []string{"読める", "読めない", "自分の行が無い"} {
-					// WHY: 自分の行が見えず他人の行だけ増える形は、行の数では自分の行と見分けられない
-					if history == "自分の行が無い" && (when == "読んで書く間" || when == "書いた後") {
-						continue
-					}
 					name := strings.Join([]string{act, kind, when, history}, "/")
 					f, hub, _ := newVideoFlow(human)
 					if act != "付ける" {

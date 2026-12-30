@@ -20,7 +20,9 @@ func edits(more bool) string {
 		next = "true"
 	}
 	return `,"userContentEdits":{"pageInfo":{"hasNextPage":` + next + `},"nodes":[` +
-		`{"id":"E2","createdAt":"2026-01-03T00:00:00Z"},{"id":"E1","createdAt":"2026-01-02T03:04:05Z"}]}`
+		`{"id":"E2","createdAt":"2026-01-03T00:00:00Z","editor":{"isViewer":true}},` +
+		`{"id":"E3","createdAt":"2026-01-04T00:00:00Z","editor":{}},` +
+		`{"id":"E4","createdAt":"2026-01-05T00:00:00Z","editor":null},{"id":"E1","createdAt":"2026-01-02T03:04:05Z"}]}`
 }
 
 func TestTheBodyIsReadWithItsHistoryEveryTime(t *testing.T) {
@@ -28,7 +30,7 @@ func TestTheBodyIsReadWithItsHistoryEveryTime(t *testing.T) {
 	gh.say(bodyNode(`,"repository":{"isPrivate":true}` + edits(false)))
 	g := &GitHub{}
 	got, ok := g.PullBody("owner/name", 1)
-	want := pulls.NewVideoBody("a\r\nb", "abc", pulls.StateMerged, true, []string{"E2"})
+	want := pulls.NewVideoBody("a\r\nb", "abc", pulls.StateMerged, true, []pulls.VideoEdit{{ID: "E2", Mine: true}, {ID: "E3"}, {ID: "E4"}})
 	if !ok || !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v %+v", ok, got)
 	}

@@ -66,6 +66,9 @@ type pullNode struct {
 		Nodes []struct {
 			ID        string     `json:"id"`
 			CreatedAt *time.Time `json:"createdAt"`
+			Editor    *struct {
+				IsViewer bool `json:"isViewer"`
+			} `json:"editor"`
 		} `json:"nodes"`
 	} `json:"userContentEdits"`
 	partial bool
@@ -79,13 +82,14 @@ func (n pullNode) body() (pulls.VideoBody, bool) {
 	}
 	// WHY: 答えが無いときは公開とする。非公開と言い切ると、見ないまま上げられる
 	private := n.Repository != nil && n.Repository.IsPrivate
-	var history []string
+	var history []pulls.VideoEdit
 	if n.Edits != nil && !n.partial && !n.Edits.PageInfo.HasNextPage {
-		history = []string{}
+		history = []pulls.VideoEdit{}
 		for _, edit := range n.Edits.Nodes {
 			// WHY: 作ったときの行は最初の直しで増える。数えると、直した人がいないのに知らせる
 			if edit.CreatedAt == nil || n.CreatedAt == nil || !edit.CreatedAt.Equal(*n.CreatedAt) {
-				history = append(history, edit.ID)
+				mine := edit.Editor != nil && edit.Editor.IsViewer
+				history = append(history, pulls.VideoEdit{ID: edit.ID, Mine: mine})
 			}
 		}
 	}

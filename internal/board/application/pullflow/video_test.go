@@ -25,7 +25,7 @@ type fakeVideoHub struct {
 	state              string
 	private, old, down bool
 	noHistory, silent  bool
-	edits              []string
+	edits              []pulls.VideoEdit
 	downAfterWrite     bool
 	uploads, writes    int
 	// WHY: 書き込みの前と後に、ほかの人の直しや失敗を差し込む
@@ -35,9 +35,11 @@ type fakeVideoHub struct {
 	keepImage               bool
 }
 
-func (h *fakeVideoHub) edit(body string) {
+func (h *fakeVideoHub) edit(body string) { h.record(body, false) }
+
+func (h *fakeVideoHub) record(body string, mine bool) {
 	h.body = body
-	h.edits = append(h.edits, fmt.Sprint("e", len(h.edits)))
+	h.edits = append(h.edits, pulls.VideoEdit{ID: fmt.Sprint("e", len(h.edits)), Mine: mine})
 }
 
 func (h *fakeVideoHub) Fresh(string, int) (boardview.Pull, bool) { return boardview.Pull{}, true }
@@ -50,7 +52,7 @@ func (h *fakeVideoHub) PullBody(string, int) (pulls.VideoBody, bool) {
 	if state == "" {
 		state = pulls.StateMerged
 	}
-	history := append([]string{}, h.edits...)
+	history := append([]pulls.VideoEdit{}, h.edits...)
 	if h.noHistory {
 		history = nil
 	}
@@ -81,7 +83,7 @@ func (h *fakeVideoHub) send(body string) error {
 	if h.silent {
 		h.body = body
 	} else {
-		h.edit(body)
+		h.record(body, true)
 	}
 	if h.afterWrite != nil {
 		h.afterWrite()

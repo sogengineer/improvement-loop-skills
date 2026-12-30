@@ -18,17 +18,23 @@ const (
 	VideoBroken   VideoState = "broken"
 )
 
+// WHY: 行の数だけでは、自分の行が出ないときに他人の行を自分の行と取り違える
+type VideoEdit struct {
+	ID   string
+	Mine bool
+}
+
 // WHY: boardview.PullDetail は画面へ返す控えで、足すと編集の履歴まで画面に出る
 type VideoBody struct {
 	text, head   string
 	state        State
 	private      bool
-	edits        []string
+	edits        []VideoEdit
 	historyKnown bool
 }
 
 // WHY: edits が nil は履歴を読めなかった印。空の並びにすると、直しが無いと言い切ってしまう
-func NewVideoBody(text, head string, state State, private bool, edits []string) VideoBody {
+func NewVideoBody(text, head string, state State, private bool, edits []VideoEdit) VideoBody {
 	return VideoBody{text: text, head: head, state: state, private: private, edits: slices.Clone(edits), historyKnown: edits != nil}
 }
 
@@ -240,10 +246,14 @@ func OtherEdits(before, after VideoBody, wrote bool) VideoOthers {
 	if !before.historyKnown || !after.historyKnown {
 		return VideoUnchecked
 	}
-	added := 0
-	for _, id := range after.edits {
-		if !slices.Contains(before.edits, id) {
-			added++
+	mine, theirs := 0, 0
+	for _, edit := range after.edits {
+		switch {
+		case slices.ContainsFunc(before.edits, func(old VideoEdit) bool { return old.ID == edit.ID }):
+		case edit.Mine:
+			mine++
+		default:
+			theirs++
 		}
 	}
 	own := 0
@@ -251,9 +261,9 @@ func OtherEdits(before, after VideoBody, wrote bool) VideoOthers {
 		own = 1
 	}
 	switch {
-	case added > own:
+	case theirs > 0 || mine > own:
 		return VideoEdited
-	case added < own:
+	case mine < own:
 		return VideoUnchecked
 	}
 	return VideoAlone
