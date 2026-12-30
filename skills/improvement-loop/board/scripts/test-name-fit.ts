@@ -221,6 +221,12 @@ setTimeout(() => {
     if (column.scrollWidth > column.clientWidth) out.push({ text: column.className, box: column.clientWidth, content: column.scrollWidth });
   }
   if (asked.has("reply")) {
+    const head = document.querySelector(".lb-drawer-head");
+    const inner = drawer.right - parseFloat(getComputedStyle(head).paddingRight);
+    for (const e of head.querySelectorAll(".lb-outline")) {
+      const right = e.getBoundingClientRect().right;
+      if (right > inner + 1) out.push({ text: "右の余白が無い: " + e.textContent.trim(), box: Math.round(inner), content: Math.round(right) });
+    }
     for (const e of document.querySelectorAll(".lb-drawer-head button, .lb-drawer-head a")) {
       const rect = e.getBoundingClientRect();
       if (rect.width > 0 && (rect.left < drawer.left - 1 || rect.right > drawer.right + 1)) {
