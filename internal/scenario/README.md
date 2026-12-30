@@ -52,6 +52,7 @@ flowchart LR
 | 7.2 古い形のループを開く | `TestScenarioOldFormatLoopIsLeftAlone` | 古い形 |
 | 7.2 答えが依頼文に入り続ける | `TestScenarioAnswerStaysInEveryBrief` | 回る |
 | 7.2 使用量の上限で席を替える | `TestScenarioReviewSeatAtUsageLimitIsReplaced` | 席の替え |
+| proofsniff の無い機械で `formal-check: auto` のループが、問いを出さずに PR まで進み、飛ばした理由が本文に出る。入れる・起こすコマンドは呼ばない | `TestScenarioRealFormalCheckIsSkippedWithoutProofsniff`（`real_formal_test.go`。偽の `claude` はプラグインの呼び出しを、偽の `docker` は全部の呼び出しを控える） | 回る |
 | CI が落ちたらテーマを閉じずに直しへ戻る | `TestScenarioRealLoopctlFixesAFailingCI`（`real_test.go`） | 回る |
 | 受け入れで戻った後の直しも、独立レビューを通してから PR にする | `TestScenarioRealFixAfterAcceptIsReviewedBeforeThePull`（`reviewed_test.go`） | 回る |
 | スライスの途中に届いた追加の指定を、直しの1回で取り込み、レビューと受け入れを通してから PR にする | `TestScenarioRealSteeringDuringASliceIsTakenBeforeThePull`（`steering_test.go`） | 回る |

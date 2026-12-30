@@ -79,11 +79,11 @@ func TestAWrittenConfigIsReadBackAndItsRulesAreUsable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.Project != project || s.Prefix != "app-" || s.CheckCommand != p.Check.Line() || s.PrepareCommand != "npm ci" || s.BaselineCheck ||
-		s.Agent != p.Agent || s.Rounds != 3 || s.ThemesPerRound != 2 || s.Worktrees != filepath.Join(home, "agent-worktrees") {
+		!s.FormalCheck || s.Agent != p.Agent || s.Rounds != 3 || s.ThemesPerRound != 2 || s.Worktrees != filepath.Join(home, "agent-worktrees") {
 		t.Fatalf("%+v", s)
 	}
 	body := read(t, p.Config)
-	for _, want := range []string{"# 改善ループの設定", "repo: o/app", "agents-file: CLAUDE.md", "家計簿の: アプリ の続き", "baseline-check: false"} {
+	for _, want := range []string{"# 改善ループの設定", "repo: o/app", "agents-file: CLAUDE.md", "家計簿の: アプリ の続き", "baseline-check: false", "formal-check: auto"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q が無い:\n%s", want, body)
 		}
@@ -179,6 +179,10 @@ func TestInheritingKeepsCommentsAndOtherKeysAndSwapsTheFolder(t *testing.T) {
 	s, err := settings.Read(p.Config)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// WHY: 引き継ぎで欄を足すと、前のループが頼んでいない形式検証が黙って始まる
+	if s.FormalCheck || strings.Contains(got, "formal-check") {
+		t.Fatalf("前の設定に無い欄を足した:\n%s", got)
 	}
 	if s.PrepareCommand != "" || s.BuildCommand != "make build" || s.Requests != filepath.Join(p.Reports, "requests") || strings.Contains(got, "一回目") {
 		t.Fatalf("%+v\n%s", s, got)

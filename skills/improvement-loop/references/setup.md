@@ -11,6 +11,7 @@
 | 別系統のレビュー用 CLI（任意。例: codex） | 独立レビュー（コードの差分に1回）。起動のコマンドは `config.yaml` の `second-opinion-command` に書く。使用量の上限で終わったときの代わりの席は `second-opinion-fallback`（既定 `fable`）。使えないときの扱いは表の下 |
 | `gh`（GitHub CLI）の認証と、PR を作る権限 | エンジンが出し口（`publish-command`、無ければ付属のスクリプト）を通して行う push・draft の PR の作成。エージェントは打たない。`discussion-issues: true` にするなら、Issue を立てる・コメントする・閉じる権限も |
 | 対象のリポジトリの check と build のコマンド | 完了条件。エンジンが、レビューの前と受け入れの前に回す。`loopctl init` が候補を出す |
+| proofsniff プラグインと Docker（任意） | 設計のステップの形式検証（下の「形式検証（任意）」）。無くてもループは回る |
 | Node.js 18 以上（npm） | `npm install -g improvement-loop` で、この機械用に組み立て済みの `loopctl`（エンジン・ランナー・ガードのフックの判定）と、Mac なら Loop Board のアプリを取ってくる。Go は要らない。Node の版を切り替えて使う人は、入れた版のときだけ `loopctl` が見つかるので、ほかの版のフォルダでは `npx improvement-loop <コマンド>` と打つ。npm を使わないときは、下の「ほかの入れ方」 |
 | Docker とネットワーク（Loop Board をブラウザで見るときだけ） | 画面のファイルは Docker で組み立てる（初回とプラグインを更新した後の最初の起動。数分。Node は要らない）。Mac のアプリには組み立て済みの画面が入っているので要らない。起こし方は下の「Loop Board を起こす」 |
 
@@ -255,6 +256,7 @@ loopctl board --loops /path/to/agent-reports
 | `prepare-command` | テーマ・スライスの作業の場所を用意するたびに（取り込みの後、エージェントと検査の前に）、その場所で回す準備のコマンド。エンジンが作る作業の場所には依存（`node_modules` など）が無く、取り込んだ `<main-branch>` で依存が変わることもあるので、依存を入れるコマンドを書く。毎回回すので、済んでいれば何もしないコマンドにする（例: `bun install --frozen-lockfile`）。落ちたら、そのステップは進まない | 回さない（依存の要らない対象） |
 | `harness.follow.fetch-seconds` | GitHub から `<main-branch>` を取る間の下限（秒）。手元の `<main-branch>` の ref は進めない | 300 秒（0 以下も既定） |
 | `harness.follow.pull-seconds` | ループが出した開いている PR の状態を聞き直す間（秒）。全周の後も、PR がどれもマージか閉じるまで（最後の周から7日まで）聞き直す | 900 秒（0 以下も既定） |
+| `harness.formal-check` | `auto` なら、設計のステップで要るテーマだけ形式検証する（下の「形式検証（任意）」）。`auto` と `off` のほかは断る。`loopctl init` が新しく作る設定には `auto` と書き、前の設定を引き継ぐときは足さない | `off` |
 | `harness.check-concurrency` | 1つのループで同時に走らせる重い検査（検査のステップ・公開・main の検査）の数。1以上の整数。`harness.baseline-check` が真なら、周の始めとスライスの実装も、main の検査のために空きを待つ。空き待ちの間は、リースも試行も使わない。2以上にすると、公開どうしの `git fetch` がぶつかることがある | 1 |
 | `harness.min-free-space` | 作業の場所（worktree）を新しく作る直前に測る、ディスクの空きの下限。`50GB` のように単位まで書く（B・KB・MB・GB・TB。1000 の累乗）。`0` なら測らない。下回るか測れなければ作らず、そのテーマだけを人の答え待ちにする。空けてから「もう一度」を選ぶと測り直す。試行は使わず、何も消さない。今ある作業の場所を使うときは測らない | 20GB |
 | `harness.lease.check-seconds` | 検査のステップ（エンジンが検査を回す）のリース（秒）。検査が長いプロジェクトで延ばす。過ぎると子の組ごと止め、試行を1回使う。ランナーの起動の引数（`--lease-*`）はエージェントのステップだけを延ばすので、検査はここで延ばす | 3600 秒（ステップの表の値。0 以下も既定） |
@@ -274,6 +276,23 @@ loopctl board --loops /path/to/agent-reports
 | 周の始めと、スライスの実装の前 | `harness.baseline-check` が真（既定）なら、`<main-branch>` の中身を展開して `<check-command>` を回す（同じ `<main-branch>` の木で通っていれば回さない）。落ちたら人に問う（もう一度回す・飛ばして進める）。依存の入らない展開で必ず落ちる対象は `false` にする（`loopctl init` は、準備のコマンドがあれば `false` と書く） | `baseline-check` |
 
 Go のエンジンは、ステップに関係する設定（製品・誰の困りごとか・事業の核・吟味の軸・法務の観点・市場の情報・観察の取り方・候補を探す範囲・作業の指示・決定の記録・要件を置くフォルダ・コメントと画面の決まり・テストと検査とビルドのコマンド・動かし方）を、依頼文の「読むもの」に入れる。モデル（`roles`）を `--model` で足すのは、名が `claude` で始まるか `harness.runner.claude-compatible` にある実行ファイルだけで、独立レビューの代わりの席は `harness.runner.by-role` の `second-opinion-fallback` のコマンドで起こす。
+
+### 形式検証（任意）
+
+`harness.formal-check: auto` のループは、設計のステップで、順番の穴（ロック・再開・上限など）を形式検証で調べる。要るかはテーマごとに設計のエージェントが決め、要らないテーマでは流さない。調べるのは設計を写した仕様で、実際のコードは性質ごとの試験で確かめる。
+
+使うには、ランナーを起こす前に次の2つをしておく。ループは、どちらも代わりにしない。
+
+1. Claude Code に proofsniff を入れる。`claude plugin marketplace add sogengineer/proofsniff` の後に `claude plugin install proofsniff@proofsniff` を流す。`harness.runner.command` は claude 互換のコマンドにする。
+2. Docker を起こし、入れた proofsniff のフォルダで `bash tools/run-examples.sh` を1回流す。検査に使うイメージがここで組み立てられる。流さないと、初回は組み立ての時間が上限に含まれて、飛ばすことがある。
+
+| 項目 | 中身 |
+|---|---|
+| 上限 | 1回の形式検証で30分。リースが先に切れるときは、切れる10分前まで。超えたら、エンジンが自分で起こした物だけを止める |
+| リース | `auto` のループの設計のステップは60分（`off` は20分）。固まった設計のエージェントに気づくまでの時間も延びる |
+| 作業の場所 | 一時フォルダの `loopctl-formal/`。対象のリポジトリと worktree には何も書かない |
+| 飛ばすとき | proofsniff か Docker が使えない・ほかの重い検査とぶつかった・操作が断られた・上限に達した。問いは出さずに設計を進め、理由を PR の本文に書く |
+| 直しきれない穴 | 起きる順番を書いた問いが届く。残して進めると答えたときだけ、穴を残したまま進む |
 
 ### 問いと予期せぬ停止の通知（任意）
 

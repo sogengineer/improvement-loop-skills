@@ -56,6 +56,7 @@ type sheet struct {
 type sheetHarness struct {
 	Runner        sheetRunner `yaml:"runner"`
 	BaselineCheck bool        `yaml:"baseline-check"`
+	FormalCheck   string      `yaml:"formal-check"`
 }
 
 type sheetRunner struct {
@@ -124,7 +125,7 @@ func (f folder) fresh(p application.Plan) (string, error) {
 		}
 	}
 	// WHY: main の確かめは依存の無い一時のフォルダで回るので、準備が要るリポジトリでは必ず落ちる
-	s.Harness = sheetHarness{Runner: sheetRunner{Command: p.Agent}, BaselineCheck: p.Prepare.Line() == ""}
+	s.Harness = sheetHarness{Runner: sheetRunner{Command: p.Agent}, BaselineCheck: p.Prepare.Line() == "", FormalCheck: "auto"}
 	body, err := yaml.Marshal(s)
 	if err != nil {
 		return "", message.Errorf("設定を組み立てられない: %w", "Cannot put the settings together: %w", err)

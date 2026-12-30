@@ -11,7 +11,7 @@
 
 **困りごとを置いておけば、AI が「選ぶ、確かめる、作る、PR を出す」まで無人で進めるスキル集です。**
 
-![版 1.31.0](https://img.shields.io/badge/版-1.31.0-3e481d?style=flat-square)
+![版 1.32.0](https://img.shields.io/badge/版-1.32.0-3e481d?style=flat-square)
 ![Claude Code のプラグイン](https://img.shields.io/badge/Claude_Code-プラグイン-74834a?style=flat-square)
 ![ライセンス MIT](https://img.shields.io/badge/ライセンス-MIT-74834a?style=flat-square)
 ![無人で回す](https://img.shields.io/badge/動かし方-無人で定時実行-f0ad0a?style=flat-square)
