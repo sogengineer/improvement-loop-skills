@@ -18,6 +18,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
 const (
@@ -65,8 +66,15 @@ func TestOnlyAFullTailnetNameIsTaken(t *testing.T) {
 		"mac.example.ts.net.evil.example", "mac.example.tsxnet", "a" + long + ".t.ts.net", strings.Repeat(long+".", 4) + "ts.net",
 	} {
 		_, err := NewTailnetName(given)
-		if err == nil || !strings.Contains(err.Error(), "mac.example.ts.net") {
-			t.Errorf("%q を断らないか、例が無い: %v", given, err)
+		if err == nil {
+			t.Errorf("%q を断らない", given)
+			continue
+		}
+		said := message.FromError(err)
+		for language, example := range map[message.Language]string{message.Japanese: "例: " + tailHost, message.English: "e.g. " + tailHost} {
+			if !strings.Contains(said.In(language), example) {
+				t.Errorf("%q: %s の文に例が無い: %s", given, language, said.In(language))
+			}
 		}
 	}
 }
