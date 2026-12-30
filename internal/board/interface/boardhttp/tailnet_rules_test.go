@@ -244,10 +244,12 @@ func TestAFunnelRequestIsRefusedEverywhereOnceANameIsGiven(t *testing.T) {
 	reads := []string{"/", "/index.html", "/assets/a.js", "/board.json", "/pulls.json", themePath, themePullsPath, conflictPath}
 	writes := orders()
 	writes[pullPath], writes[mergePath], writes[settingsPath], writes[openPath] = `{}`, `{}`, `{}`, `{}`
-	for _, host := range []string{testHost, tailHost} {
+	// WHY: Origin が組に合わないと Funnel を見なくても断られ、試験が緩みに気づけない
+	for host, scheme := range map[string]string{testHost: "http://", tailHost: "https://"} {
 		for _, value := range []string{"", "?1"} {
 			funnel := func(r *http.Request) {
 				r.Host = host
+				r.Header.Set("Origin", scheme+host)
 				r.Header["Tailscale-Funnel-Request"] = []string{value}
 			}
 			for _, path := range reads {
