@@ -4,8 +4,6 @@ package engine
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"maps"
 	"path/filepath"
 	"strings"
@@ -15,6 +13,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -24,12 +23,22 @@ const (
 	SeatFallback    = "fallback"
 )
 
-const (
-	stepsDir     = "steps"
-	unknownModel = "起こしたモデルの名が分からない"
-)
+const stepsDir = "steps"
 
-var ErrNoOutcome = errors.New("結果のファイルが無いか、この実行の物でない")
+var ErrNoOutcome = message.Errorf("結果のファイルが無いか、この実行の物でない", "There is no result file, or it does not belong to this run")
+
+// WHY: ランナーは Error() の字を note に書き、組の誤りの Error() は日本語なので、英語を返す形で包む
+type englishError struct{ error }
+
+func (e englishError) Error() string { return message.FromError(e.error).In(message.English) }
+func (e englishError) Unwrap() error { return e.error }
+
+func (e *Engine) spokenError(err error) error {
+	if err == nil || e.opts.Language != message.English {
+		return err
+	}
+	return englishError{err}
+}
 
 type Ticket struct {
 	Lane   string
@@ -50,6 +59,7 @@ type Options struct {
 	AdoptCap  int
 	Models    map[domain.StepID]string
 	Fallback  string
+	Language  message.Language
 }
 
 // WHY: mu は、追い（Follow）が残す聞いた PR の状態・main を取った時刻・取れなかった文を、券と記録から読むときに守る
@@ -96,7 +106,8 @@ func (e *Engine) mainHead() string {
 func (e *Engine) InstallGuards(ctx context.Context) error {
 	if e.ready != nil {
 		if err := e.ready(); err != nil {
-			return err
+			// WHY: ランナーは Error() の字を note に残すので、ここでループの言語の字にする
+			return message.Localize(err, e.opts.Language)
 		}
 	}
 	return e.guards.Install(ctx)
@@ -163,23 +174,28 @@ func (e *Engine) Order(t Ticket, token int64, leaseUntil domain.Instant) (string
 		Theme: t.Run.Target().Theme(), Slice: t.Run.Target().Slice(), Attempt: t.Run.Attempt(), Model: t.Model, Seat: t.Seat,
 		Cwd: t.Cwd, Dirs: t.Dirs, Branch: t.Branch, ResultPath: resultPath}
 	if err := e.orders.Write(path, o, leaseUntil); err != nil {
-		return "", "", fmt.Errorf("包みの入力を書けない: %w", err)
+		return "", "", e.spokenError(message.Errorf("包みの入力を書けない: %w", "Cannot write the input of the step: %w", err))
 	}
 	return path, resultPath, nil
 }
 
 // WHY: 検査の行を足さずに判定すると、検査のステップの木が取れない
 func (e *Engine) Record(_ context.Context, entries []domain.Entry, lane string, token int64, resultPath string) ([]domain.Entry, error) {
+	made, err := e.recordOutcome(entries, lane, token, resultPath)
+	return made, e.spokenError(err)
+}
+
+func (e *Engine) recordOutcome(entries []domain.Entry, lane string, token int64, resultPath string) ([]domain.Entry, error) {
 	issued := issuedOf(entries, lane, token)
 	if issued == nil {
-		return nil, fmt.Errorf("%w: レーン %s の番号 %d の始まりが記録に無い", ErrNoOutcome, lane, token)
+		return nil, message.Errorf("%w: レーン %s の番号 %d の始まりが記録に無い", "%w: the record has no start of lane %s number %d", ErrNoOutcome, lane, token)
 	}
 	out, wake, err := e.outcomes.Read(resultPath)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNoOutcome, err)
+		return nil, message.Errorf("%w: %w", "%w: %w", ErrNoOutcome, err)
 	}
 	if out.Lane != lane || out.Token != token || out.Step != issued.Run().Step() {
-		return nil, fmt.Errorf("%w: 結果はレーン %s の番号 %d の %s の物", ErrNoOutcome, out.Lane, out.Token, out.Step)
+		return nil, message.Errorf("%w: 結果はレーン %s の番号 %d の %s の物", "%w: the result belongs to lane %s number %d step %s", ErrNoOutcome, out.Lane, out.Token, out.Step)
 	}
 	stamp := domain.NewStamp(e.now(), issued.Round(), lane, token)
 	made := make([]domain.Entry, 0, len(out.Checks)+1)
@@ -192,7 +208,7 @@ func (e *Engine) Record(_ context.Context, entries []domain.Entry, lane string, 
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return append(made, e.withFetchNote(end.WithSeat(issued.Model(), issued.Seat()).WithUsage(usageOf(out, *issued)))), nil
+	return append(made, e.withFetchNote(end.WithSeat(issued.Model(), issued.Seat()).WithUsage(e.usageOf(out, *issued)))), nil
 }
 
 func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcome, wake domain.Instant, entries []domain.Entry) (*domain.Entry, error) {
@@ -200,17 +216,18 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 	switch out.Reason {
 	case domain.ReplyRecorded:
 		if out.Result == nil {
-			return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false).WithNote("結果のファイルに結果が無い")), nil
+			note := message.New("結果のファイルに結果が無い", "The result file has no result").In(e.opts.Language)
+			return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false).WithNote(note)), nil
 		}
 		raw, err := encodeResult(out.Result)
 		if err != nil {
 			return nil, err
 		}
 		p := progress.FoldWith(entries, Readings).Upto(stamp.Round())
-		v := step.Judge(run, p, replyFacts(run, out.Result, e.opts.AdoptCap, p))
+		v := step.Judge(run, p, replyFacts(run, out.Result, e.opts.AdoptCap, p)).In(e.opts.Language)
 		end, err := domain.NewJudgedEntry(stamp, run, v.Decision(), v.Closes(), raw)
 		if err != nil {
-			return nil, fmt.Errorf("実行の終わりを作れない: %w", err)
+			return nil, message.Errorf("実行の終わりを作れない: %w", "Cannot build the end of the run: %w", err)
 		}
 		return entryOf(end.WithNote(v.Why()).WithMovedTree(v.MovedTree())), nil
 	case domain.UsageLimit, domain.ProviderDown:
@@ -226,7 +243,7 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 	case domain.PermissionDenied:
 		return entryOf(domain.NewReapedEntry(stamp, run, domain.PermissionDenied, false).WithNote(strings.Join(out.Denied, "\n"))), nil
 	}
-	return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false)), nil
+	return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false).WithNote(strings.Join(out.Refusal, "\n"))), nil
 }
 
 // WHY: 独立レビューの席に限らないと、代わりの席も上限のとき、待たずに起こし直し続ける
@@ -239,12 +256,12 @@ func entryOf(e domain.Entry) *domain.Entry {
 }
 
 // WHY: モデル名の無いトークンを書くと、次に読むときにこの行が読めない行として寄せられる
-func usageOf(out shape.Outcome, issued domain.Entry) domain.Usage {
+func (e *Engine) usageOf(out shape.Outcome, issued domain.Entry) domain.Usage {
 	switch {
 	case out.Usage.Missing() != "":
 		return out.Usage
 	case issued.Model() == "":
-		return domain.NewMissingUsage(unknownModel)
+		return domain.NewMissingUsage(message.New("起こしたモデルの名が分からない", "The name of the model that was run is unknown").In(e.opts.Language))
 	}
 	return out.Usage
 }

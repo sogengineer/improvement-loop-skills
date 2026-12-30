@@ -59,13 +59,13 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	mainRef := worktree.NewMainline(o.Project, s.MainBranch, mainLimit).Ref(context.Background())
 	return wrap.Deps{
 		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch),
-		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, env),
+		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, publishEnv(env, s)),
 		Checks:      checksOf(self, o.Project, s, mainRef, env),
 		Agent:       agentOf(s, o.Seat, env),
 		Outcomes:    outcomefile.NewWriter(),
-		CheckReply:  reply.CheckAt(engine.DesignDocument(o), engine.PullBodyDocument(o)),
+		CheckReply:  reply.CheckAt(engine.DesignDocument(o), engine.PullBodyDocument(o), s.Language),
 		Document:    readText,
-		RenderBrief: engine.NewBriefs(templates.New(), s.Requests).WithProject(project).Render,
+		RenderBrief: engine.NewBriefs(templates.New(), s.Requests).WithProject(project).WithLanguage(s.Language).Render,
 		Entries:     recordfile.NewRecordReader(settings.Record(o.Loop)).Entries,
 		ReadOutcome: outcomefile.NewReader().Read,
 		Figures:     figures(o.Loop),
@@ -78,7 +78,13 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		Now:         clock.Now,
 		Wait:        clock.Wait,
 		MinFree:     s.MinFree,
+		Language:    s.Language,
 	}, nil
+}
+
+// WHY: 渡さないと公開のスクリプトが日本語で断り、後の値が勝つので人の環境の値も上書きする
+func publishEnv(env []string, s settings.Settings) []string {
+	return append(env[:len(env):len(env)], "PUBLISH_LANGUAGE="+string(s.Language))
 }
 
 // WHY: 表の無い対象で checkplan を呼ぶと、検査の結果が書けず「返答なし」を繰り返す

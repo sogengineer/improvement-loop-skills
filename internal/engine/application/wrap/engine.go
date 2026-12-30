@@ -12,6 +12,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
@@ -46,18 +47,18 @@ func (w *work) engineWork(ctx context.Context) error {
 	case domain.StepPublish:
 		return w.publish(ctx)
 	}
-	return fmt.Errorf("エンジンのステップ %q の手順が無い", w.o.Step)
+	return message.Errorf("エンジンのステップ %q の手順が無い", "There is no procedure for the engine step %q", w.o.Step)
 }
 
 // WHY: 落ちた組があっても後の組を回す。止めると、直しに渡す失敗の要約が欠ける
 func (w *work) runChecks(ctx context.Context) error {
 	tree, err := w.d.Worktree.Tree(w.o.Cwd)
 	if err != nil {
-		return fmt.Errorf("木のハッシュを読めない: %w", err)
+		return message.Errorf("木のハッシュを読めない: %w", "Cannot read the tree hash: %w", err)
 	}
 	planned, fullRunReason, err := w.d.Checks.Plan(ctx, w.o.Cwd)
 	if err != nil {
-		return fmt.Errorf("検査を選べない: %w", err)
+		return message.Errorf("検査を選べない: %w", "Cannot choose the checks: %w", err)
 	}
 	var failed []string
 	for _, name := range planned {
@@ -69,12 +70,14 @@ func (w *work) runChecks(ctx context.Context) error {
 	return nil
 }
 
-func failureLine(name string, err error) string {
+func failureLine(l message.Language, name string, err error) string {
 	if err != nil {
-		return name + ": " + err.Error()
+		return name + ": " + message.FromError(err).In(l)
 	}
-	return name + ": 落ちた"
+	return message.New("%s: 落ちた", "%s: failed", name).In(l)
 }
+
+func listJoin(l message.Language) string { return message.New("・", ", ").In(l) }
 
 func passedChecks(entries []domain.Entry, tree string) map[string]bool {
 	out := map[string]bool{}
@@ -92,7 +95,7 @@ func (w *work) publish(ctx context.Context) error {
 	w.out.Result = &result.Step{Publish: pub}
 	number, state, _, err := w.d.Publisher.Pull(ctx, w.branch)
 	if err != nil {
-		return fmt.Errorf("PR の有無を聞けない: %w", err)
+		return message.Errorf("PR の有無を聞けない: %w", "Cannot ask whether there is a PR: %w", err)
 	}
 	pub.Number, pub.State = number, state
 	ended := state == stateMerged || state == stateClosed
@@ -103,9 +106,10 @@ func (w *work) publish(ctx context.Context) error {
 	switch {
 	case ended:
 	case w.apart:
-		pub.Refused = fmt.Sprintf("PR のブランチが、ループの手元と別々に進んだ（人が履歴を書き換えたか、公開前の直しがある間にコミットが足された）。手元のブランチ %s を PR に合わせてから「もう一度」を選ぶか、この PR を人が引き取る", w.branch)
+		pub.Refused = message.New("PR のブランチが、ループの手元と別々に進んだ（人が履歴を書き換えたか、公開前の直しがある間にコミットが足された）。手元のブランチ %s を PR に合わせてから「もう一度」を選ぶか、この PR を人が引き取る",
+			"The PR branch and the local branch of the loop have diverged (someone rewrote the history, or commits were added while an unpublished fix existed). Match the local branch %s to the PR and choose Try again, or take over this PR yourself", w.branch).In(w.d.Language)
 	case len(w.conflicts) > 0:
-		pub.Refused = ConflictRefusal + strings.Join(w.conflicts, "・")
+		pub.Refused = ConflictRefusal + strings.Join(w.conflicts, listJoin(w.d.Language))
 	case !moved:
 		passed, err := w.prePublish(ctx, pub)
 		if err != nil {
@@ -126,13 +130,13 @@ func (w *work) pushAndWait(ctx context.Context, pub *result.Publish) (err error)
 	pushed := pub.Refused == ""
 	if pushed {
 		if pub.Refused, err = w.awaitCI(ctx); err != nil {
-			return fmt.Errorf("CI を待てない: %w", err)
+			return message.Errorf("CI を待てない: %w", "Cannot wait for CI: %w", err)
 		}
 	}
 	// WHY: 断られた後も聞き直す（押し上げる前に人がマージか閉じた PR は、通して閉じる）
 	var head string
 	if pub.Number, pub.State, head, err = w.d.Publisher.Pull(ctx, w.branch); err != nil {
-		return fmt.Errorf("公開の後の PR を聞けない: %w", err)
+		return message.Errorf("公開の後の PR を聞けない: %w", "Cannot ask about the PR after publishing: %w", err)
 	}
 	if err := w.finishPublish(pub); err != nil {
 		return err
@@ -147,7 +151,7 @@ func (w *work) pushAndWait(ctx context.Context, pub *result.Publish) (err error)
 func (w *work) treeMoved() (bool, error) {
 	tree, err := w.d.Worktree.Tree(w.o.Cwd)
 	if err != nil {
-		return false, fmt.Errorf("木のハッシュを読めない: %w", err)
+		return false, message.Errorf("木のハッシュを読めない: %w", "Cannot read the tree hash: %w", err)
 	}
 	checked := lastCheckedTree(w.entries, w.o.Lane, domain.ThemeOf(w.o.Lane))
 	return checked == "" || tree != checked, nil
@@ -174,11 +178,11 @@ func lastCheckedTree(entries []domain.Entry, lanes ...string) string {
 func (w *work) push(ctx context.Context, pub *result.Publish) error {
 	in := BriefInputs{Order: w.o, Entries: w.entries}
 	if !w.d.Guarded {
-		in.GuardNote = guardNote(w.entries, w.o.Lane)
+		in.GuardNote = guardNote(w.d.Language, w.entries, w.o.Lane)
 	}
 	body, err := w.d.RenderBrief(domain.StepPublish, in)
 	if err != nil {
-		return fmt.Errorf("PR の本文を組めない: %w", err)
+		return message.Errorf("PR の本文を組めない: %w", "Cannot build the body of the PR: %w", err)
 	}
 	if _, err := w.d.Publisher.Publish(ctx, w.branch, fmt.Sprintf("%.256s", w.o.Theme), body, pub.Number != 0); err != nil {
 		var refused *RefusedError
@@ -186,7 +190,7 @@ func (w *work) push(ctx context.Context, pub *result.Publish) error {
 			pub.Refused = refused.Text
 			return nil
 		}
-		return fmt.Errorf("PR を公開できない: %w", err)
+		return message.Errorf("PR を公開できない: %w", "Cannot publish the PR: %w", err)
 	}
 	return nil
 }
@@ -195,7 +199,7 @@ func (w *work) push(ctx context.Context, pub *result.Publish) error {
 func (w *work) awaitCI(ctx context.Context) (string, error) {
 	head, err := w.d.Worktree.Head(w.o.Cwd)
 	if err != nil {
-		return "", fmt.Errorf("先頭を読めない: %w", err)
+		return "", message.Errorf("先頭を読めない: %w", "Cannot read the head: %w", err)
 	}
 	// WHY: 直し0コミットで同じ先頭の落ちはコードのせいでない。回し直さないと同じ落ちで直しへ戻り続ける
 	before := lastPushed(w.entries, w.o.Lane)
@@ -222,7 +226,7 @@ func (w *work) awaitCI(ctx context.Context) (string, error) {
 		case !pending && waited >= ciSettle:
 			return "", nil
 		case waited >= ciLimit:
-			return ciUnfinished + fmt.Sprintf("%d 分待っても終わらない検査がある", ciLimit/domain.Minute), nil
+			return ciUnfinished + message.New("%d 分待っても終わらない検査がある", "some checks have not finished after %d minutes", ciLimit/domain.Minute).In(w.d.Language), nil
 		}
 		if err := w.d.Wait(ctx, ciEvery); err != nil {
 			return "", err
@@ -248,21 +252,21 @@ func (w *work) ciFailure(ctx context.Context, failed []shape.CICheck) string {
 		}
 		log, err := w.d.Publisher.FailedLog(ctx, c.Job)
 		if err != nil {
-			log = "落ちたログを読めない: " + err.Error()
+			log = message.New("落ちたログを読めない: %s", "Cannot read the failed log: %s", err).In(w.d.Language)
 		}
 		logs = append(logs, "["+c.Name+"]\n"+log)
 	}
-	return CIRefusal + strings.Join(append([]string{strings.Join(names, "・")}, logs...), "\n")
+	return CIRefusal + strings.Join(append([]string{strings.Join(names, listJoin(w.d.Language))}, logs...), "\n")
 }
 
 func (w *work) finishPublish(pub *result.Publish) error {
 	head, err := w.d.Worktree.Head(w.o.Cwd)
 	if err != nil {
-		return fmt.Errorf("先頭を読めない: %w", err)
+		return message.Errorf("先頭を読めない: %w", "Cannot read the head: %w", err)
 	}
 	tree, err := w.d.Worktree.Tree(w.o.Cwd)
 	if err != nil {
-		return fmt.Errorf("木のハッシュを読めない: %w", err)
+		return message.Errorf("木のハッシュを読めない: %w", "Cannot read the tree hash: %w", err)
 	}
 	pub.Head, pub.MainHead, pub.Tree = head, w.mainHead, tree
 	return nil

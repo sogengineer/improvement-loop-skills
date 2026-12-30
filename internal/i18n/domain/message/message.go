@@ -31,6 +31,11 @@ func New(ja, en string, args ...any) Text {
 	return Text{ja: fmt.Sprintf(ja, spoken(Japanese, args)...), en: fmt.Sprintf(en, spoken(English, args)...)}
 }
 
+// WHY: New は2つの文に同じ引数を埋めるので、言語ごとに中身の違う組み立て済みの字は渡せない
+func Rendered(ja, en string) Text {
+	return Text{ja: ja, en: en}
+}
+
 func FromError(err error) Text {
 	return Text{ja: err.Error(), en: inEnglish(err).Error()}
 }
@@ -40,6 +45,20 @@ func (t Text) In(l Language) string {
 		return t.en
 	}
 	return t.ja
+}
+
+// WHY: Error() の字をそのまま記録する呼び手に選んだ言語の字を渡す。errors.Is は元の誤りに届く
+type localized struct {
+	error
+	language Language
+}
+
+func (l localized) Error() string { return FromError(l.error).In(l.language) }
+
+func (l localized) Unwrap() error { return l.error }
+
+func Localize(err error, language Language) error {
+	return localized{error: err, language: language}
 }
 
 type pair struct {
