@@ -98,31 +98,30 @@ func shortFailure(name string, err error) string {
 
 func baselineQuestion(l message.Language, name string, err error) result.Question {
 	say := func(t message.Text) string { return t.In(l) }
-	var exit CheckExitError
-	ran := err == nil || errors.As(err, &exit)
-	// WHY: 起こせなかっただけで落ちたと言うと、壊れていない main を直しに行かせる
-	either := func(failed, unrun string) string {
-		if ran {
-			return failed
-		}
-		return unrun
-	}
-	return result.Question{
+	q := result.Question{
 		ID: BaselineQuestion, Kind: "decision",
-		Title: say(message.New("main の検査が落ちている（基本の検証）", either("The checks of main are failing (baseline check)", "The checks of main could not be run (baseline check)"))),
+		Title: say(message.New("main の検査が落ちている（基本の検証）", "The checks of main are failing (baseline check)")),
 		// WHY: 検査の出力はパスやハッシュを含むので、英語の問いには載せない
 		Premise: say(message.New("壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。%s",
-			either("To avoid building on a broken main, the checks ran on the contents of main and failed. %s",
-				"The checks run on the contents of main first, to avoid building on a broken main. This time it is not known whether main passes. %s"),
-			message.Rendered(failureLine(message.Japanese, name, err), shortFailure(name, err)+either(" Run the checks on main to see the output.", " Fix what keeps the checks from running, then run again.")))),
+			"To avoid building on a broken main, the checks ran on the contents of main and failed. %s",
+			message.Rendered(failureLine(message.Japanese, name, err), shortFailure(name, err)+" Run the checks on main to see the output."))),
 		Choices: []result.Choice{
-			{ID: baselineRetry, Label: say(message.New("main を直したので、もう一度回す", either("main is fixed, run again", "The checks can run now, run again"))),
+			{ID: baselineRetry, Label: say(message.New("main を直したので、もう一度回す", "main is fixed, run again")),
 				Effect: say(message.New("同じステップで基本の検証から回し直す", "Runs the same step again from the baseline check"))},
 			{ID: baselineSkip, Label: say(message.New("検査を飛ばして進める", "Skip the check and go on")),
 				Effect: say(message.New("このレーンでは、このステップが通るまで基本の検証を回さない", "This lane runs no baseline check until this step passes"))},
 		},
 		Recommended: baselineRetry,
-		Why: say(message.New("main が落ちたまま積むと、テーマの検査が main の落ちで止まる", either("Building on a failing main stops the theme checks on the failures of main",
-			"Going on without this check means a failure of main, if there is one, stops the theme checks later"))),
+		Why:         say(message.New("main が落ちたまま積むと、テーマの検査が main の落ちで止まる", "Building on a failing main stops the theme checks on the failures of main")),
 	}
+	var exit CheckExitError
+	// WHY: 起こせなかっただけで落ちたと言うと、壊れていない main を直しに行かせる
+	if l == message.English && err != nil && !errors.As(err, &exit) {
+		q.Title = "The checks of main could not be run (baseline check)"
+		q.Premise = "The checks run on the contents of main first, to avoid building on a broken main. " + shortFailure(name, err) +
+			" It is not known whether main passes. Fix what keeps the checks from running, then run again."
+		q.Choices[0].Label = "The checks can run now, run again"
+		q.Why = "Going on without this check means a failure of main, if there is one, stops the theme checks later"
+	}
+	return q
 }
