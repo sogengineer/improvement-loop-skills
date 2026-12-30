@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
@@ -56,9 +57,9 @@ func replyText(s script.Script, head script.Header, cwd, do string) (string, err
 		}
 	case domain.StepAccept:
 		const evidence = "evidence-criterion-1.txt"
-		err := os.WriteFile(filepath.Join(cwd, evidence), []byte("動かして確かめた\n"), 0o600)
+		err := os.WriteFile(filepath.Join(cwd, evidence), []byte(replySpoken(head, "動かして確かめた\n")), 0o600)
 		if head.Place != "" {
-			err = errors.Join(err, os.WriteFile(head.Place, []byte(replyPullBody), 0o600))
+			err = errors.Join(err, os.WriteFile(head.Place, []byte(replySpoken(head, replyPullBody)), 0o600))
 		}
 		if err != nil {
 			return "", fmt.Errorf("証拠か本文を保存できない: %w", err)
@@ -85,7 +86,7 @@ func replyText(s script.Script, head script.Header, cwd, do string) (string, err
 	if err != nil {
 		return "", fmt.Errorf("返答を作れない: %w", err)
 	}
-	return "済んだ\n\n" + replyFence + "\n" + string(raw) + "\n```\n", nil
+	return replySpoken(head, "済んだ\n\n"+replyFence+"\n"+string(raw)+"\n```\n"), nil
 }
 
 func replyDesign(do string) *result.Design {
@@ -138,7 +139,7 @@ func replyCommit(cwd string, head script.Header) ([]string, error) {
 			return nil, fmt.Errorf("偽の変更を書けない: %w", werr)
 		}
 	}
-	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "偽の変更 " + head.Lane()}} {
+	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", replySpoken(head, "偽の変更 ") + head.Lane()}} {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = cwd
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -147,6 +148,22 @@ func replyCommit(cwd string, head script.Header) ([]string, error) {
 	}
 	return files, nil
 }
+
+var replyEnglish = strings.NewReplacer(replyPullBody, replyEnglishBody, "動かして確かめた", "Ran it", "済んだ", "Done", "偽の変更 ", "Fake change ",
+	"保存を速くする", "Make saving faster", "保存を待たされる", "Saving keeps people waiting", "保存は1回の書き込み", "A save is one write",
+	"保存が1秒以内に終わる", "A save ends within a second", "保存の口", "Saving", "読み直し", "Reading again",
+	"数字の表", "Figures", "振り返り", "Retrospective")
+
+func replySpoken(head script.Header, text string) string {
+	if head.English {
+		return replyEnglish.Replace(text)
+	}
+	return text
+}
+
+const replyEnglishBody = "## What this PR is about\nSaving is faster.\n<details><summary>Background and approach</summary>\nA save is now one write.\n</details>\n" +
+	"<details><summary>What changes and what stays the same</summary>\nSaving gets faster.\n</details>\n## What to look at in review\nNothing in particular.\n" +
+	"## How it was checked\nSaved a file and looked at it.\n## Findings left open\nNo findings are left open.\n"
 
 // WHY: 本物の loopctl の PR の本文の検査に通る形なので、見出しを削ると落ちる
 const replyPullBody = "## そもそもこの PR は何か\n保存を速くした。\n<details><summary>背景と直し方</summary>\n書き込みを1回にした。\n</details>\n" +

@@ -19,6 +19,7 @@ var bilingualPlaces = []string{
 	"internal/runner/",
 	"cmd/loopctl/runner.go",
 	"internal/engine/interface/enginecli/",
+	"internal/engine/interface/stepcli/",
 	"internal/engine/application/engine/turn.go",
 	"internal/engine/application/engine/figures.go",
 	"internal/engine/infrastructure/settings/",
