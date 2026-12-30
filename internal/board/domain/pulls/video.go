@@ -4,9 +4,6 @@
 package pulls
 
 import (
-	"encoding/binary"
-	"io"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -97,8 +94,6 @@ const (
 	videoBrandAt = 8
 	videoHead    = 12
 	fenceRun     = 3
-	boxHead      = 8
-	boxLongHead  = 16
 )
 
 var videoStart = regexp.MustCompile(`^<!-- loop-board:video:start head=[0-9a-f]+ -->$`)
@@ -116,31 +111,6 @@ func CheckVideoFile(size int64, start []byte) VideoRefusal {
 		return VideoNotMP4
 	}
 	return VideoAccepted
-}
-
-// WHY: 先頭の形だけでは途中で切れたファイルも通るので、箱が末尾まで揃い moov があるかを見る
-func WholeMP4(size int64, file io.ReaderAt) bool {
-	moov := false
-	head := make([]byte, boxLongHead)
-	for at := int64(0); at < size; {
-		read, _ := file.ReadAt(head, at) // WHY: 末尾の短い読みは誤りになるので、読めた長さで決める
-		if read < boxHead {
-			return false
-		}
-		length, least := int64(binary.BigEndian.Uint32(head)), int64(boxHead)
-		switch {
-		case length == 0:
-			length = size - at
-		case length == 1 && read == boxLongHead:
-			length, least = int64(binary.BigEndian.Uint64(head[boxHead:])&math.MaxInt64), boxLongHead
-		}
-		if length < least || length > size-at {
-			return false
-		}
-		moov = moov || string(head[videoBoxAt:videoBrandAt]) == "moov"
-		at += length
-	}
-	return moov
 }
 
 // WHY: 別の人の動画と取り違えないよう、目印の間を丸ごと比べる。改行の違いは比べない

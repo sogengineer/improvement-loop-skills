@@ -5,8 +5,10 @@ package pullwrite
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -24,6 +26,10 @@ const (
 	videoLimit    = 10 * time.Minute
 	videoStartLen = 12
 	videoBodyFile = "body.md"
+	boxTypeAt     = 4
+	boxTypeEnd    = 8
+	boxHead       = 8
+	boxLongHead   = 16
 )
 
 // WHY: New の口に足すと、動画を使わないマージの替え玉まで全部のメソッドが要る
@@ -131,7 +137,32 @@ func (videoFiles) Whole(path string) bool {
 	}
 	defer func() { _ = f.Close() }() // WHY: 読むだけなので閉じる失敗は結果を変えない
 	info, err := f.Stat()
-	return err == nil && pulls.WholeMP4(info.Size(), f)
+	return err == nil && wholeMP4(info.Size(), f)
+}
+
+// WHY: 先頭の形だけでは途中で切れたファイルも通るので、箱が末尾まで揃い moov があるかを見る
+func wholeMP4(size int64, file io.ReaderAt) bool {
+	moov := false
+	head := make([]byte, boxLongHead)
+	for at := int64(0); at < size; {
+		read, _ := file.ReadAt(head, at) // WHY: 末尾の短い読みは誤りになるので、読めた長さで決める
+		if read < boxHead {
+			return false
+		}
+		length, least := int64(binary.BigEndian.Uint32(head)), int64(boxHead)
+		switch {
+		case length == 0:
+			length = size - at
+		case length == 1 && read == boxLongHead:
+			length, least = int64(binary.BigEndian.Uint64(head[boxHead:])&math.MaxInt64), boxLongHead
+		}
+		if length < least || length > size-at {
+			return false
+		}
+		moov = moov || string(head[boxTypeAt:boxTypeEnd]) == "moov"
+		at += length
+	}
+	return moov
 }
 
 // WHY: 元の名は使わない。上げた物の名から、手元のファイルの名が見える
