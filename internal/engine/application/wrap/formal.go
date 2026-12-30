@@ -139,6 +139,26 @@ func (w *work) checkOf(f formalTurn) func(domain.StepID, string) (*result.Step, 
 	return w.d.CheckReply
 }
 
+func (f formalTurn) mismatched(c *result.FormalCheck) (out []message.Text) {
+	listed := map[string]bool{}
+	for _, x := range c.Counterexamples {
+		order := strings.TrimSpace(x.Order)
+		listed[order] = true
+		if x.State == "accepted" && !f.proceed[order] {
+			out = append(out, message.New("accepted の反例の order と同じ字を premise にした問い formal-check-left に、proceed と答えた記録が無い。open にして問う",
+				"No one answered proceed to a question formal-check-left whose premise is exactly the order of an accepted counterexample. Mark it open and ask"))
+		}
+	}
+	// WHY: 反例を書かずに済むと、直すと答えた穴が、直しも調べ直しも無しで実装へ進む
+	for _, order := range f.asked {
+		if c.Verdict == "not_needed" || !listed[order] {
+			out = append(out, message.New("問うた反例 %q が formal_check.counterexamples に無いか、verdict が not_needed。同じ order で残し、直して調べ直すか問う",
+				"The counterexample %q that was asked about is missing from formal_check.counterexamples, or the verdict is not_needed. Keep it with the same order, then fix and recheck or ask", order))
+		}
+	}
+	return out
+}
+
 // WHY: エージェントの申告だけで受けると、流していない検査や残した穴が、調べて通ったことになる
 func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	if res == nil || res.Design == nil {
@@ -160,21 +180,8 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	has := func(state string) bool {
 		return slices.ContainsFunc(c.Counterexamples, func(x result.Counterexample) bool { return x.State == state })
 	}
-	listed := map[string]bool{}
-	for _, x := range c.Counterexamples {
-		order := strings.TrimSpace(x.Order)
-		listed[order] = true
-		if x.State == "accepted" && !f.proceed[order] {
-			say(message.New("accepted の反例の order と同じ字を premise にした問い formal-check-left に、proceed と答えた記録が無い。open にして問う",
-				"No one answered proceed to a question formal-check-left whose premise is exactly the order of an accepted counterexample. Mark it open and ask"))
-		}
-	}
-	// WHY: 反例を書かずに済むと、直すと答えた穴が、直しも調べ直しも無しで実装へ進む
-	for _, order := range f.asked {
-		if c.Verdict == "not_needed" || !listed[order] {
-			say(message.New("問うた反例 %q が formal_check.counterexamples に無いか、verdict が not_needed。同じ order で残し、直して調べ直すか問う",
-				"The counterexample %q that was asked about is missing from formal_check.counterexamples, or the verdict is not_needed. Keep it with the same order, then fix and recheck or ask", order))
-		}
+	for _, t := range f.mismatched(c) {
+		say(t)
 	}
 	if c.Verdict != "checked" {
 		return out

@@ -39,6 +39,7 @@ func NewNarrowAskReading() Reading { return Reading{unbound: true} }
 
 func (r Reading) MainHead() string { return r.mainHead }
 func (r Reading) State() string    { return r.state }
+func (r Reading) Unbound() bool    { return r.unbound }
 
 func (r Reading) Themes() []Adopted { return append([]Adopted(nil), r.themes...) }
 

@@ -197,7 +197,7 @@ func (p Progress) endLane(e domain.Entry, l *Lane, rd Reading) {
 		}
 	case domain.GateAsk:
 		l.asking, l.asked = true, step
-		if e.NotStarted() || rd.unbound {
+		if e.NotStarted() || rd.Unbound() {
 			l.asked = "" // WHY: ステップへの答えに数えると、DB の形を変える設計が人の承認なしで通る
 		}
 	}
