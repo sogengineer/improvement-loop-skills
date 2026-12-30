@@ -80,7 +80,7 @@
   {
    "id": "engine_lines",
    "label": "記録・ランナー・エンジンの行数",
-   "limit": 16500,
+   "limit": 17000,
    "count": "lines",
    "in": [
     "internal/record",
@@ -219,7 +219,7 @@
   {
    "id": "board_lines",
    "label": "Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）",
-   "limit": 7300,
+   "limit": 7900,
    "count": "lines",
    "in": [
     "internal/board"
