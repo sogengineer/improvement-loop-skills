@@ -46,12 +46,12 @@ func TestCheckFailuresSpeakBothLanguages(t *testing.T) {
 	configured := NewChecks(nil, nil, nil, now, Commands{Check: "exit 3", Baseline: true, MainRef: "none", Project: dir})
 	_, _, err = configured.Run(ctx, dir, CommandName)
 	speaks(t, err, "check-command が落ちた（終了コード 3）: ", "check-command failed (exit code 3): ")
-	var exit wrap.CheckExitError
-	if !errors.As(err, &exit) || exit != 3 {
+	if !errors.Is(err, wrap.CheckExitError(3)) {
 		t.Errorf("終了コードを取り出せない: %v", err)
 	}
 	_, _, err = configured.Run(ctx, filepath.Join(dir, "none"), CommandName)
 	speaks(t, err, "check-command を回せない: ", "Cannot run check-command: ")
+	var exit wrap.CheckExitError
 	if errors.As(err, &exit) {
 		t.Errorf("起こせない検査に終了コード %d がある", exit)
 	}

@@ -19,10 +19,6 @@ const (
 )
 
 // WHY: 変更失敗率の直しは後の周で採るので、周で区切ると直しを数え落とす
-func FiguresTable(entries []domain.Entry, round int, budget []string) string {
-	return FiguresTableIn(entries, round, budget, message.Japanese)
-}
-
 func FiguresTableIn(entries []domain.Entry, round int, budget []string, l message.Language) string {
 	rec, _ := domain.FoldRecord(entries)
 	f := metrics.Count(entries, progress.FoldWith(entries, Readings), round)

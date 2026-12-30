@@ -59,13 +59,14 @@ func TestTheQuestionsOfTheEngineAreAskedInTheLanguageOfTheLoop(t *testing.T) {
 }
 
 func TestTheEnglishBaselineQuestionSaysWhichCheckFailedAndHowWithoutItsOutput(t *testing.T) {
-	for want, err := range map[string]error{
-		"base failed with exit code 3. ": message.Errorf("%s が落ちた（終了コード %w）: /tmp/x", "%s failed (exit code %w): /tmp/x", "base", CheckExitError(3)),
-		"base could not be run. ":        errors.New("/tmp/x: not found"),
-		"base failed. ":                  nil,
+	exited := message.Errorf("%s が落ちた（終了コード %w）: /tmp/x", "%s failed (exit code %w): /tmp/x", "base", CheckExitError(3))
+	for want, q := range map[string]result.Question{
+		"base failed with exit code 3. ": baselineQuestion(message.English, "base", exited),
+		"base could not be run. ":        baselineQuestion(message.English, "base", errors.New("/tmp/x: not found")),
+		"base failed. ":                  baselineQuestion(message.English, "base", nil),
 	} {
-		if got := baselineQuestion(message.English, "base", err).Premise; !strings.Contains(got, want) || strings.Contains(got, "/tmp/x") {
-			t.Errorf("問いの前提 %q（期待 %q、出力は載せない）", got, want)
+		if !strings.Contains(q.Premise, want) || strings.Contains(q.Premise, "/tmp/x") {
+			t.Errorf("問いの前提 %q（期待 %q、出力は載せない）", q.Premise, want)
 		}
 	}
 }
