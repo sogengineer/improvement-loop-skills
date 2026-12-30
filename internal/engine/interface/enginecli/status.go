@@ -77,7 +77,7 @@ func showStatus(s settings.Settings, store recordStore, config string, asJSON bo
 		say(stdout, string(raw))
 		return exitOK
 	}
-	term.Say(message.New("止めた: %v・ループ全体のエスカレーション: %s", "Halted: %v; whole-loop escalation: %s", view.Halted, orDash(view.Stall)))
+	term.Say(message.New("止めた: %v・ループ全体のエスカレーション: %s", "Halted: %v; loop-wide escalation: %s", view.Halted, orDash(view.Stall)))
 	if engine.Finished(entries) {
 		term.Say(message.New("このループは終わった", "This loop has finished"))
 	} else if !view.Running {

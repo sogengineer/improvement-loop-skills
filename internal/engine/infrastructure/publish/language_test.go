@@ -82,12 +82,12 @@ func TestPublishErrorsSpeakBothLanguages(t *testing.T) {
 	}
 
 	_, _, _, err := publisherOf("echo down >&2; exit 1", "").Pull(ctx, "feature/x")
-	speaks(t, err, "PR の一覧を聞けない: gh pr list ", "Cannot list the pull requests: gh pr list ")
+	speaks(t, err, "PR の一覧を聞けない: gh pr list ", "Cannot list the PRs: gh pr list ")
 	if got := message.FromError(err); !strings.Contains(got.In(message.Japanese), " が落ちた: ") || !strings.Contains(got.In(message.English), " failed: ") {
 		t.Errorf("gh の失敗: %v", got)
 	}
 	_, _, _, err = publisherOf("echo nonsense", "").Pull(ctx, "feature/x")
-	speaks(t, err, "PR の一覧を読めない: ", "Cannot read the list of pull requests: ")
+	speaks(t, err, "PR の一覧を読めない: ", "Cannot read the list of PRs: ")
 	_, err = publisherOf("echo nonsense", "").CI(ctx, "abc")
 	speaks(t, err, "gh の返り repos/", "Cannot read the gh output of repos/")
 
@@ -101,10 +101,10 @@ func TestPublishErrorsSpeakBothLanguages(t *testing.T) {
 	_, err = publisherOf("echo '[]'", failing).Publish(ctx, "feature/x", "題", "本文", false)
 	speaks(t, err, "出し口が失敗した: ", "The publish command failed: ")
 	_, err = publisherOf("echo '[]'", quiet).Publish(ctx, "feature/x", "題", "本文", false)
-	speaks(t, err, "公開の後も PR が見つからない", "No pull request was found after publishing")
+	speaks(t, err, "公開の後も PR が見つからない", "No PR was found after publishing")
 
 	pub := publisherOf("echo '[]'", quiet)
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "none"))
 	_, err = pub.Publish(ctx, "feature/x", "題", "本文", false)
-	speaks(t, err, "本文の置き場を作れない: ", "Cannot create a folder for the body: ")
+	speaks(t, err, "本文の置き場を作れない: ", "Cannot create a folder for the PR description: ")
 }

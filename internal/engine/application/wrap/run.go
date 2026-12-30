@@ -220,7 +220,7 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 func (w *work) agentWork(ctx context.Context) error {
 	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused()})
 	if err != nil {
-		return message.Errorf("依頼文を組めない: %w", "Cannot build the brief: %w", err)
+		return message.Errorf("依頼文を組めない: %w", "Cannot build the prompt: %w", err)
 	}
 	reply, usage, err := w.d.Agent.Run(ctx, w.o.Model, w.o.Seat, w.o.Cwd, brief)
 	w.out.Usage = usage

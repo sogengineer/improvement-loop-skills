@@ -83,7 +83,7 @@ func EncodeLine(e domain.Entry) ([]byte, error) {
 	}
 	out, err := json.Marshal(l)
 	if err != nil {
-		return nil, message.Errorf("記録の行を作れない: %w", "cannot build a record line: %w", err)
+		return nil, message.Errorf("記録の行を作れない: %w", "cannot build a log entry: %w", err)
 	}
 	return out, nil
 }
@@ -91,7 +91,7 @@ func EncodeLine(e domain.Entry) ([]byte, error) {
 func DecodeLine(raw []byte) (*domain.Entry, error) {
 	var l line
 	if err := json.Unmarshal(raw, &l); err != nil {
-		return nil, message.Errorf("記録の行を読めない: %w", "cannot read a record line: %w", err)
+		return nil, message.Errorf("記録の行を読めない: %w", "cannot read a log entry: %w", err)
 	}
 	if l.Format != LineFormat {
 		return nil, message.Errorf("知らない形の版 %d", "unknown format version %d", l.Format)
@@ -126,7 +126,7 @@ func DecodeLine(raw []byte) (*domain.Entry, error) {
 	case domain.Steered:
 		return lineEntry(domain.NewSteeredEntry(stamp, l.Note)), nil
 	}
-	return nil, message.Errorf("知らない記録の行の種類 %q", "unknown record line kind %q", l.Kind)
+	return nil, message.Errorf("知らない記録の行の種類 %q", "unknown log entry kind %q", l.Kind)
 }
 
 func lineEntry(e domain.Entry) *domain.Entry {

@@ -168,7 +168,7 @@ func (e *Engine) Order(t Ticket, token int64, leaseUntil domain.Instant) (string
 		Theme: t.Run.Target().Theme(), Slice: t.Run.Target().Slice(), Attempt: t.Run.Attempt(), Model: t.Model, Seat: t.Seat,
 		Cwd: t.Cwd, Dirs: t.Dirs, Branch: t.Branch, ResultPath: resultPath}
 	if err := e.orders.Write(path, o, leaseUntil); err != nil {
-		return "", "", e.spokenError(message.Errorf("包みの入力を書けない: %w", "Cannot write the input of the step: %w", err))
+		return "", "", e.spokenError(message.Errorf("包みの入力を書けない: %w", "Cannot write the step input: %w", err))
 	}
 	return path, resultPath, nil
 }

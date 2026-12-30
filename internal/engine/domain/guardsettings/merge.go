@@ -131,7 +131,7 @@ func (m *Merged) put(sec map[string]any, label, key string, value any) {
 	case same(now, value):
 		m.same = append(m.same, label)
 	default:
-		m.conflicts = append(m.conflicts, message.New("%s（今は %s、設定からは %s。上書きしない）", "%s (now %s, the config gives %s; not overwritten)",
+		m.conflicts = append(m.conflicts, message.New("%s（今は %s、設定からは %s。上書きしない）", "%s (now %s, the settings give %s; not overwritten)",
 			label, Shown(now), Shown(value)).In(m.language))
 	}
 }

@@ -49,11 +49,11 @@ type pullRow struct {
 func (p *publisher) Pull(ctx context.Context, branch string) (int, string, string, error) {
 	out, err := p.ask(ctx, "pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isDraft,headRefOid")
 	if err != nil {
-		return 0, "", "", message.Errorf("PR の一覧を聞けない: %w", "Cannot list the pull requests: %w", err)
+		return 0, "", "", message.Errorf("PR の一覧を聞けない: %w", "Cannot list the PRs: %w", err)
 	}
 	var rows []pullRow
 	if err := json.Unmarshal(out, &rows); err != nil {
-		return 0, "", "", message.Errorf("PR の一覧を読めない: %w", "Cannot read the list of pull requests: %w", err)
+		return 0, "", "", message.Errorf("PR の一覧を読めない: %w", "Cannot read the list of PRs: %w", err)
 	}
 	var pick *pullRow
 	for i := range rows {
@@ -222,14 +222,14 @@ func (p *publisher) FailedLog(ctx context.Context, job int64) (string, error) {
 func (p *publisher) Publish(ctx context.Context, branch, title, body string, existingOnly bool) (int, error) {
 	dir, err := os.MkdirTemp("", "loopctl-pr-")
 	if err != nil {
-		return 0, message.Errorf("本文の置き場を作れない: %w", "Cannot create a folder for the body: %w", err)
+		return 0, message.Errorf("本文の置き場を作れない: %w", "Cannot create a folder for the PR description: %w", err)
 	}
 	defer func() {
 		_ = os.RemoveAll(dir) // WHY: 一時の置き場の掃除。消せなくても公開の結果は変わらない
 	}()
 	file := filepath.Join(dir, "body.md")
 	if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
-		return 0, message.Errorf("本文を書けない: %w", "Cannot write the body: %w", err)
+		return 0, message.Errorf("本文を書けない: %w", "Cannot write the PR description: %w", err)
 	}
 	args := []string{p.script, p.worktree, p.base, title, file}
 	if p.script == "" {
@@ -254,7 +254,7 @@ func (p *publisher) Publish(ctx context.Context, branch, title, body string, exi
 		return 0, err
 	}
 	if number == 0 {
-		return 0, message.Errorf("公開の後も PR が見つからない", "No pull request was found after publishing")
+		return 0, message.Errorf("公開の後も PR が見つからない", "No PR was found after publishing")
 	}
 	return number, nil
 }

@@ -216,7 +216,7 @@ func TestAnEnglishLoopIsRefusedInEnglish(t *testing.T) {
 	}
 	englishStarts(t, message.FromError(err), "Cannot install the guards (fix this, then resume)\n")
 	missing := NewGuard(filepath.Join(filepath.Dir(e.config), "none.yaml")).Install(context.Background())
-	englishStarts(t, message.FromError(missing), "Cannot read the config: ")
+	englishStarts(t, message.FromError(missing), "Cannot read the settings: ")
 }
 
 func englishStarts(t *testing.T, text message.Text, want string) {

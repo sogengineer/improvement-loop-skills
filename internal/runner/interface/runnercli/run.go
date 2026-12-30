@@ -189,7 +189,7 @@ func runAssemble(o options, l loop, stderr io.Writer) (*application.Runner, erro
 	log.Line(message.New("上限: 再スケジュールの合計 %s・実行中の時間の合計 %s・トークン %d・起こし直し %d 回/%s・同じ終了理由 %d 回/%s（0 は数えない）・"+
 		"テーマの試行の合計 %d 回・リース 実装 %s・受け入れ %s・ほか %s（--lease %s があればそちら）",
 		"Limits: total reschedule %s, total theme running time %s, tokens %d, restarts %d per %s, same termination reason %d per %s "+
-			"(0 means not counted), total theme tries %d, lease: implement %s, accept %s, others %s (--lease %s overrides them)",
+			"(0 means not counted), total theme attempts %d, lease: implement %s, accept %s, others %s (--lease %s overrides them)",
 		o.limits.rescheduleTime, o.limits.themeRunTime, o.limits.themeTokens, o.limits.restartLimit, o.limits.restartWindow,
 		o.limits.escalationLimit, o.limits.escalationWindow, o.limits.themeTries, o.limits.leaseImplement,
 		o.limits.leaseDrive, o.limits.leaseOther, o.lease).In(l.engine.Language))

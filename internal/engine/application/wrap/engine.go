@@ -182,7 +182,7 @@ func (w *work) push(ctx context.Context, pub *result.Publish) error {
 	}
 	body, err := w.d.RenderBrief(domain.StepPublish, in)
 	if err != nil {
-		return message.Errorf("PR の本文を組めない: %w", "Cannot build the body of the PR: %w", err)
+		return message.Errorf("PR の本文を組めない: %w", "Cannot build the PR description: %w", err)
 	}
 	if _, err := w.d.Publisher.Publish(ctx, w.branch, fmt.Sprintf("%.256s", w.o.Theme), body, pub.Number != 0); err != nil {
 		var refused *RefusedError

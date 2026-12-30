@@ -75,7 +75,7 @@ func (s *Source) Read() (boardview.Snapshot, error) {
 func (s *Source) pinned() (settings.Settings, error) {
 	pinned, err := settings.Read(settings.Pinned(s.Loop))
 	if err != nil {
-		err = message.Errorf("ループを始めたときの設定の写しを読めない: %w", "Cannot read the config copy made when the loop started: %w", err)
+		err = message.Errorf("ループを始めたときの設定の写しを読めない: %w", "Cannot read the settings copy made when the loop started: %w", err)
 	}
 	return pinned, err
 }

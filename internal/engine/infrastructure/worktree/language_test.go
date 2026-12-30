@@ -31,8 +31,8 @@ func TestWorktreeErrorsSpeakBothLanguages(t *testing.T) {
 	_, err := w.Head(t.TempDir())
 	speaks(t, err, "git rev-parse HEAD: ", "git rev-parse HEAD: ")
 	_, err = w.Where(project, "feature/none")
-	speaks(t, err, "ブランチ feature/none の作業の場所が無い", "There is no work folder for branch feature/none")
+	speaks(t, err, "ブランチ feature/none の作業の場所が無い", "There is no workspace for branch feature/none")
 	speaks(t, w.Prepare(context.Background(), project, "feature/other"),
 		"作業の場所 "+project+" はブランチ main にある（feature/other ではない）",
-		"The work folder "+project+" is on branch main (not feature/other)")
+		"The workspace "+project+" is on branch main (not feature/other)")
 }

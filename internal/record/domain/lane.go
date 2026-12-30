@@ -150,7 +150,7 @@ func (l Lane) Apply(e Entry) (Lane, error) {
 		l.steered = true
 		return l, nil
 	}
-	return l, refused(e, message.New("レーンに当たらない記録の行の種類", "this kind of record line does not apply to a lane"))
+	return l, refused(e, message.New("レーンに当たらない記録の行の種類", "this kind of log entry does not apply to a lane"))
 }
 
 func (l Lane) issue(e Entry) (Lane, error) {

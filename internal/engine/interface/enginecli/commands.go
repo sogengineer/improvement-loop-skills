@@ -105,7 +105,7 @@ func begin(s settings.Settings, store recordStore, config string) error {
 		err = os.WriteFile(settings.Pinned(s.Loop), raw, 0o600)
 	}
 	if err != nil {
-		return message.Errorf("設定の写しを置けない: %w", "Cannot write the config copy: %w", err)
+		return message.Errorf("設定の写しを置けない: %w", "Cannot write the settings copy: %w", err)
 	}
 	_, err = store.port.Append(domain.NewLoopStartedEntry(clock.Now(), "go-"+strconv.Itoa(recordfile.LineFormat), s.Digest, s.Rounds))
 	return err

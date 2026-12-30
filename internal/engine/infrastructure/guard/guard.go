@@ -42,11 +42,11 @@ func text(raw map[string]any, key string) guardsettings.Text {
 func readConfig(path string) (map[string]any, error) {
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return nil, message.Errorf("設定を読めない: %w", "Cannot read the config: %w", err)
+		return nil, message.Errorf("設定を読めない: %w", "Cannot read the settings: %w", err)
 	}
 	var raw map[string]any
 	if err := yaml.Unmarshal(body, &raw); err != nil {
-		return nil, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the config as YAML (%s): %w", path, err)
+		return nil, message.Errorf("設定を YAML として読めない（%s）: %w", "Cannot read the settings as YAML (%s): %w", path, err)
 	}
 	return raw, nil
 }

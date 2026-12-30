@@ -55,7 +55,7 @@ func (g *git) Prepare(ctx context.Context, cwd, branch string, from ...string) e
 			return err
 		}
 		if current != branch {
-			return message.Errorf("作業の場所 %s はブランチ %s にある（%s ではない）", "The work folder %s is on branch %s (not %s)", cwd, current, branch)
+			return message.Errorf("作業の場所 %s はブランチ %s にある（%s ではない）", "The workspace %s is on branch %s (not %s)", cwd, current, branch)
 		}
 		return g.settled(ctx, cwd, func() error { return nil })
 	}
@@ -84,7 +84,7 @@ func (g *git) Where(cwd, branch string) (string, error) {
 			return path, nil
 		}
 	}
-	return "", message.Errorf("ブランチ %s の作業の場所が無い", "There is no work folder for branch %s", branch)
+	return "", message.Errorf("ブランチ %s の作業の場所が無い", "There is no workspace for branch %s", branch)
 }
 
 func (g *git) Head(cwd string) (string, error) {

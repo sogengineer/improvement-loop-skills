@@ -25,6 +25,6 @@ func (e *RefusedError) Error() string {
 
 //declscope:shared
 func refused(e Entry, why message.Text) error {
-	return message.Errorf("記録の行（%w・レーン %q）を受け付けない: %s", "The record line (%w, lane %q) was refused: %s",
+	return message.Errorf("記録の行（%w・レーン %q）を受け付けない: %s", "The log entry (%w, lane %q) was refused: %s",
 		&RefusedError{kind: e.Kind()}, e.Lane(), why)
 }

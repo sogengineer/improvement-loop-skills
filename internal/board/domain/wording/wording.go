@@ -51,7 +51,7 @@ var escalations = map[domain.EscalationCause]text{
 	domain.ReviewLimit: {message.New("レビューの指摘が残っています", "Review findings remain"),
 		message.New("直しても重い指摘が残り、直しの回数の上限に達しました。", "Severe findings remain after fixing, and the fix limit was reached.")},
 	domain.Occupied: {message.New("前の実行が残っています", "A previous run is still alive"),
-		message.New("前の実行のプログラムが、作業の場所で動いたままです。", "A program from the previous run is still running in the work folder.")},
+		message.New("前の実行のプログラムが、作業の場所で動いたままです。", "A program from the previous run is still running in the workspace.")},
 	domain.RepeatedDenial: {message.New("同じ操作が断られ続けています", "The same operation keeps being refused"),
 		message.New("許可されていない操作で、続けて止まりました。", "It stopped repeatedly on an operation that isn't permitted.")},
 }
