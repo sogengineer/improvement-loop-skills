@@ -13,11 +13,14 @@
 - 反例が見つかった後で調べ直せないときだけは、残る反例を示して、残して進むかを人に問う。
 - `auto` のループは、設計のステップのリースが20分から60分になる。固まった設計のエージェントに気づくまでの時間が、その分だけ延びる。
 - `loopctl init` が新しく作る設定には `formal-check: auto` が入る。
+- Loop Board を、Tailscale でつないだスマホやほかのパソコンから開いて、答えと指示を送れるようになった。`loopctl board` に `--tailscale-name <.ts.net で終わる名前>` を付け、同じ機械で `tailscale serve` を流す。付けなければ、これまでどおり起こした機械の中からしか開けない。
+- Mac アプリの Loop Board の「マージと完了」から、手元の MP4 を解説動画として PR の本文の一番上に付ける・差し替える・外すことができるようになった。マージした後の PR にも付けられる。だれでも見られる PR では、最後まで再生してから付ける。動画を作る機能は無い。
 
 ### 上げるときにすること
 
 - 動いているランナーを止めてから、`npm install -g improvement-loop@latest && loopctl setup` を流す。
 - 前の設定を引き継ぐ `loopctl init` は、この欄を足さない。引き継いだループで使うには、`loopctl runner` を初めて流す前に、`config.yaml` の `harness` の下へ `formal-check: auto` を書く。
+- 解説動画を付けるには、GitHub のコマンド `gh` の 2.99.0 以上が要る。
 
 ### 互換（古い記録・設定）
 
@@ -26,6 +29,7 @@
 ### 詳しく（手順書へのリンク）
 
 - proofsniff の入れ方と、前もってしておくこと（`skills/improvement-loop/references/setup.md` の「形式検証（任意）」）
+- 別の端末から開く手順と、開ける人の絞り方（`skills/improvement-loop/board/README.md` の「スマホやほかのパソコンから開く（Tailscale）」）
 
 ## 1.31.0
 
