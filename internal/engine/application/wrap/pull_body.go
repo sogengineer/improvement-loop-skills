@@ -65,6 +65,9 @@ var (
 	bodyMarks  = regexp.MustCompile(`^(?:(?:[-*+>]|#+|\d+[.)])\s+)*`)
 )
 
+// WHY: 形式検証の文も PR の本文に載るので、本文と同じ見分け方にする
+func LocalPatterns() (paths, hashes *regexp.Regexp) { return bodyPaths, bodyHex }
+
 // WHY: PR は人が読むので記録の写しを出さない。直す所は1回の差し戻しで直せるように全部返す
 func PullBodyProblems(text string, left int, ids []string, hasDoc func(string) bool) []string {
 	return japaneseBody.problems(text, left, ids, hasDoc)

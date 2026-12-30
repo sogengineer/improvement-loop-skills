@@ -11,6 +11,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
 
 const (
@@ -39,6 +40,20 @@ func StepFile(dir, lane string, token int64, suffix string) string {
 const ResultSuffix = ".result.json"
 
 const checkOutputSuffix = ".check.log"
+
+// WHY: 直前の終わりだけを見ると、断った後に上限の待ちや時間切れが挟まったとき、断られた返答が消える
+func (w *work) refused() (out shape.Outcome) {
+	for _, e := range w.entries {
+		switch {
+		case e.Lane() != w.o.Lane || e.Kind() != domain.RunEnded || e.NotStarted():
+		case e.Decision() != "" || e.Run().Step() != w.o.Step:
+			out = shape.Outcome{}
+		case e.Reason() == domain.ReplyRefused:
+			out, _, _ = w.d.ReadOutcome(StepFile(filepath.Dir(w.o.ResultPath), e.Lane(), e.Token(), ResultSuffix)) // WHY: 読めなければ空のまま。1つ前の返答を渡すと、断った理由と食い違う
+		}
+	}
+	return out
+}
 
 // WHY: 残す側と次の依頼文で名の作りが違うと、直すエージェントが無いファイルを指される
 func CheckOutput(o shape.Order, token int64) string {

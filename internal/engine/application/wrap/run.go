@@ -7,8 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
-	"regexp"
 	"slices"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
@@ -27,9 +25,6 @@ type BriefInputs struct {
 	Refused   shape.Outcome
 	FormalDir string
 }
-
-// WHY: 形式検証の文も PR の本文に載るので、本文と同じ見分け方にする
-func LocalPatterns() (paths, hashes *regexp.Regexp) { return bodyPaths, bodyHex }
 
 type Deps struct {
 	Worktree    WorktreePort
@@ -274,20 +269,6 @@ func (w *work) agentWork(ctx context.Context) error {
 	}
 	w.out.Result = res
 	return w.verify(ctx, res)
-}
-
-// WHY: 直前の終わりだけを見ると、断った後に上限の待ちや時間切れが挟まったとき、断られた返答が消える
-func (w *work) refused() (out shape.Outcome) {
-	for _, e := range w.entries {
-		switch {
-		case e.Lane() != w.o.Lane || e.Kind() != domain.RunEnded || e.NotStarted():
-		case e.Decision() != "" || e.Run().Step() != w.o.Step:
-			out = shape.Outcome{}
-		case e.Reason() == domain.ReplyRefused:
-			out, _, _ = w.d.ReadOutcome(StepFile(filepath.Dir(w.o.ResultPath), e.Lane(), e.Token(), ResultSuffix)) // WHY: 読めなければ空のまま。1つ前の返答を渡すと、断った理由と食い違う
-		}
-	}
-	return out
 }
 
 // WHY: 前に使った名は、古いブランチに積み、マージ済みの PR を自分の物と読む。聞けなければ通さない
