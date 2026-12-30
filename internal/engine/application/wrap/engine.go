@@ -63,7 +63,7 @@ func (w *work) runChecks(ctx context.Context) error {
 	var failed []string
 	for _, name := range planned {
 		if passed, failure := w.runNamed(ctx, w.o.Cwd, shape.CheckResult{Check: name, Tree: tree, FullRunReason: fullRunReason}); !passed {
-			failed = append(failed, failure)
+			failed = append(failed, failureLine(w.d.Language, name, failure))
 		}
 	}
 	w.out.Result = &result.Step{Check: &result.Check{Tree: tree, Passed: len(failed) == 0, Failures: strings.Join(failed, "\n")}}

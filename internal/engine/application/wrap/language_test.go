@@ -47,7 +47,7 @@ func TestTheQuestionsOfTheEngineAreAskedInTheLanguageOfTheLoop(t *testing.T) {
 			return askSpace(l, 0, 2e9, errors.New("x"))
 		},
 		"main の検査が落ちている（基本の検証）|壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。base: x|main が落ちたまま積むと、テーマの検査が main の落ちで止まる|main を直したので、もう一度回す|同じステップで基本の検証から回し直す|検査を飛ばして進める|このレーンでは、このステップが通るまで基本の検証を回さない": func(l message.Language) result.Question {
-			return baselineQuestion(l, "base: x")
+			return baselineQuestion(l, "base", errors.New("x"))
 		},
 	}
 	for ja, q := range ask {
@@ -55,6 +55,18 @@ func TestTheQuestionsOfTheEngineAreAskedInTheLanguageOfTheLoop(t *testing.T) {
 			t.Errorf("日本語の問いが変わった: %q（期待 %q）", got, ja)
 		}
 		languageInEnglish(t, ja, questionText(q(message.English)))
+	}
+}
+
+func TestTheEnglishBaselineQuestionSaysWhichCheckFailedAndHowWithoutItsOutput(t *testing.T) {
+	for want, err := range map[string]error{
+		"base failed with exit code 3. ": message.Errorf("%s が落ちた（終了コード %w）: /tmp/x", "%s failed (exit code %w): /tmp/x", "base", CheckExitError(3)),
+		"base could not be run. ":        errors.New("/tmp/x: not found"),
+		"base failed. ":                  nil,
+	} {
+		if got := baselineQuestion(message.English, "base", err).Premise; !strings.Contains(got, want) || strings.Contains(got, "/tmp/x") {
+			t.Errorf("問いの前提 %q（期待 %q、出力は載せない）", got, want)
+		}
 	}
 }
 

@@ -22,7 +22,7 @@ func (b Briefs) documents(id domain.StepID, in wrap.BriefInputs) string {
 	case domain.StepDesign:
 		return adoptedRequest(in.Entries, o.Round, o.Theme) + b.originals(in.Entries, o.Round, o.Theme)
 	case domain.StepRetro:
-		return FiguresTable(in.Entries, o.Round, nil)
+		return FiguresTableIn(in.Entries, o.Round, nil, b.language)
 	}
 	return adoptedRequest(in.Entries, o.Round, o.Theme) + "\n" + designSummary(in.Entries, progress.ThemeLane(o.Round, o.Theme))
 }

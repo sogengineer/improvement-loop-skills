@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
@@ -83,7 +84,7 @@ func (c *checks) Run(ctx context.Context, cwd, check string) (bool, domain.Span,
 	}
 	cmd, out, errOut := c.command(ctx, cwd, c.run)
 	return c.timed(cmd, message.New("検査を回せない", "Cannot run the checks"), func(code int) error {
-		return message.Errorf("終了コード %d: %s", "exit code %d: %s", code, failedText(out.String(), errOut.String()))
+		return message.Errorf("終了コード %w: %s", "exit code %w: %s", wrap.CheckExitError(code), failedText(out.String(), errOut.String()))
 	})
 }
 

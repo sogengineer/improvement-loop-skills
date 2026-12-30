@@ -14,6 +14,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/orderfile"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/signal"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/infrastructure/locale"
 )
 
 const (
@@ -32,34 +33,39 @@ func Main(args []string, stdout, stderr io.Writer) int {
 
 func run(args []string, stdout, stderr io.Writer, build builder, wait func() (func(), error)) int {
 	if len(args) != 2 || args[0] != orderFlag {
-		say(stderr, "使い方: loopctl step --order <入力のファイル>")
+		say(stderr, message.New("使い方: loopctl step --order <入力のファイル>", "Usage: loopctl step --order <input file>").In(locale.Detect()))
 		return exitUsage
 	}
 	freeSlot, err := wait()
 	if err != nil {
-		say(stderr, "loopctl step: "+err.Error())
+		sayError(stderr, err, locale.Detect())
 		return exitOK
 	}
 	order, err := orderfile.Read(args[1])
 	if errors.Is(err, orderfile.ErrFormat) {
-		say(stdout, "loopctl step: 入力の形の版がこの実行ファイルと違うので、何もせずに終わる")
+		say(stdout, "loopctl step: "+message.New("入力の形の版がこの実行ファイルと違うので、何もせずに終わる",
+			"The input format version differs from this executable. Exiting without doing anything").In(locale.Detect()))
 		return exitOK
 	}
 	if err != nil {
-		say(stderr, "loopctl step: "+err.Error())
+		sayError(stderr, err, locale.Detect())
 		return exitError
 	}
 	deps, err := build(order)
 	if err != nil {
-		say(stderr, "loopctl step: "+err.Error())
+		sayError(stderr, err, locale.Detect())
 		return exitError
 	}
 	deps.FreeSlot = freeSlot
 	if err := wrap.Run(context.Background(), deps, order); err != nil {
-		say(stderr, "loopctl step: "+message.FromError(err).In(deps.Language))
+		sayError(stderr, err, deps.Language)
 		return exitError
 	}
 	return exitOK
+}
+
+func sayError(w io.Writer, err error, l message.Language) {
+	say(w, "loopctl step: "+message.FromError(err).In(l))
 }
 
 func say(w io.Writer, text string) {

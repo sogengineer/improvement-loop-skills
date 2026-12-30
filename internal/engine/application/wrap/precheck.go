@@ -5,6 +5,8 @@ package wrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
@@ -32,24 +34,21 @@ func (w *work) prePublish(ctx context.Context, pub *result.Publish) (bool, error
 	}
 	passed, failure := w.runNamed(ctx, w.o.Cwd, shape.CheckResult{Check: w.d.PrePublish, Tree: tree})
 	if !passed {
-		pub.Refused = PrePublishRefusal + failure
+		pub.Refused = PrePublishRefusal + failureLine(w.d.Language, w.d.PrePublish, failure)
 	}
 	return passed, nil
 }
 
-func (w *work) runNamed(ctx context.Context, cwd string, cr shape.CheckResult) (bool, string) {
+func (w *work) runNamed(ctx context.Context, cwd string, cr shape.CheckResult) (bool, error) {
 	if passedChecks(w.entries, cr.Tree)[cr.Check] {
 		cr.Passed, cr.Reused = true, true
 		w.out.Checks = append(w.out.Checks, cr)
-		return true, ""
+		return true, nil
 	}
 	passed, took, err := w.d.Checks.Run(ctx, cwd, cr.Check)
 	cr.Passed, cr.Took = passed && err == nil, took
 	w.out.Checks = append(w.out.Checks, cr)
-	if cr.Passed {
-		return true, ""
-	}
-	return false, failureLine(w.d.Language, cr.Check, err)
+	return cr.Passed, err
 }
 
 // WHY: 壊れた main の上に積まないよう、エージェントを起こす前に main の中身で検査する
@@ -63,7 +62,7 @@ func (w *work) baseline(ctx context.Context) (bool, error) {
 	}
 	passed, failure := w.runNamed(ctx, w.o.Project, shape.CheckResult{Check: w.d.Baseline, Tree: tree})
 	if !passed {
-		w.out.Result = &result.Step{Questions: []result.Question{baselineQuestion(w.d.Language, failure)}}
+		w.out.Result = &result.Step{Questions: []result.Question{baselineQuestion(w.d.Language, w.d.Baseline, failure)}}
 		w.out.Usage = domain.NewMissingUsage(engineStepUsage)
 	}
 	return passed, nil
@@ -86,7 +85,18 @@ func (w *work) skipped() bool {
 	return skip
 }
 
-func baselineQuestion(l message.Language, failure string) result.Question {
+func shortFailure(name string, err error) string {
+	var exit CheckExitError
+	switch {
+	case errors.As(err, &exit):
+		return fmt.Sprintf("%s failed with exit code %d.", name, exit)
+	case err != nil:
+		return name + " could not be run."
+	}
+	return name + " failed."
+}
+
+func baselineQuestion(l message.Language, name string, err error) result.Question {
 	say := func(t message.Text) string { return t.In(l) }
 	return result.Question{
 		ID: BaselineQuestion, Kind: "decision",
@@ -94,7 +104,7 @@ func baselineQuestion(l message.Language, failure string) result.Question {
 		// WHY: 検査の出力はパスやハッシュを含むので、英語の問いには載せない
 		Premise: say(message.New("壊れた main の上に積まないよう、main の中身で検査を回したら落ちた。%s",
 			"To avoid building on a broken main, the checks ran on the contents of main and failed. %s",
-			message.Rendered(failure, "Run the checks on main to see the output."))),
+			message.Rendered(failureLine(message.Japanese, name, err), shortFailure(name, err)+" Run the checks on main to see the output."))),
 		Choices: []result.Choice{
 			{ID: baselineRetry, Label: say(message.New("main を直したので、もう一度回す", "main is fixed, run again")),
 				Effect: say(message.New("同じステップで基本の検証から回し直す", "Runs the same step again from the baseline check"))},

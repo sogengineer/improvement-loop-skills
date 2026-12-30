@@ -4,6 +4,7 @@ package check
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
@@ -44,8 +46,15 @@ func TestCheckFailuresSpeakBothLanguages(t *testing.T) {
 	configured := NewChecks(nil, nil, nil, now, Commands{Check: "exit 3", Baseline: true, MainRef: "none", Project: dir})
 	_, _, err = configured.Run(ctx, dir, CommandName)
 	speaks(t, err, "check-command が落ちた（終了コード 3）: ", "check-command failed (exit code 3): ")
+	var exit wrap.CheckExitError
+	if !errors.As(err, &exit) || exit != 3 {
+		t.Errorf("終了コードを取り出せない: %v", err)
+	}
 	_, _, err = configured.Run(ctx, filepath.Join(dir, "none"), CommandName)
 	speaks(t, err, "check-command を回せない: ", "Cannot run check-command: ")
+	if errors.As(err, &exit) {
+		t.Errorf("起こせない検査に終了コード %d がある", exit)
+	}
 	_, _, err = configured.Run(ctx, dir, BaselineName)
 	speaks(t, err, `none [] を展開できない: `, `Cannot unpack none []: `)
 

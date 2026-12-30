@@ -34,13 +34,14 @@ type bodyRules struct {
 	judged    *regexp.Regexp
 	nothing   string
 	markdown  bool
+	id        *regexp.Regexp
 }
 
-var japaneseBody = bodyRules{pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし", false}
+var japaneseBody = bodyRules{pullBodySections, pullBodyRemaining, bodyRuneMax, bodyJudged, "なし", false, regexp.MustCompile(`[^0-9]`)}
 
 const englishRemaining = "## Findings left open"
 
-// WHY: met は英語の普通の語なので、英語の本文では判定の語から外す
+// WHY: met と英字だけの id（export など）は英語の普通の語なので、照らすと正しい本文を断る
 var englishBody = bodyRules{
 	sections: []string{"## What this PR is about", "<summary>Background and approach</summary>", "<summary>What changes and what stays the same</summary>",
 		"## What to look at in review", "## How it was checked", englishRemaining},
@@ -49,6 +50,7 @@ var englishBody = bodyRules{
 	judged:    regexp.MustCompile(`(?i)\b(unmet|unverifiable)\b`),
 	nothing:   "None",
 	markdown:  true,
+	id:        regexp.MustCompile(`[A-Za-z].*[0-9]|[0-9].*[A-Za-z]`),
 }
 
 var (
@@ -188,7 +190,8 @@ func (r bodyRules) sectionProblems(lines []string, left int) []string {
 		bullets := 0
 		for j := at[n] + 1; j < at[n+1]; j++ {
 			line := lines[j]
-			if t := strings.TrimSpace(line); t != "" && kinds[j] != bodyComment && !strings.HasPrefix(t, "<details") && t != "</details>" {
+			t := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), "</details>"))
+			if t != "" && kinds[j] != bodyComment && !strings.HasPrefix(t, "<details") {
 				said = append(said, t)
 			}
 			if kinds[j] == bodySeen && bodyBullet.MatchString(line) {
@@ -233,7 +236,7 @@ func (r bodyRules) bannedProblems(text string, ids []string) []string {
 	found = append(found, r.judged.FindAllString(judged, -1)...)
 	for _, id := range ids {
 		// WHY: 数字だけの id は本文のふつうの数と、見出しの字に含まれる id は必ず書く見出しと見分けられない
-		if strings.Trim(id, "0123456789") == "" || strings.Contains(strings.Join(r.sections, "\n"), id) {
+		if !r.id.MatchString(id) || strings.Contains(strings.Join(r.sections, "\n"), id) {
 			continue
 		}
 		if regexp.MustCompile(`(^|[^0-9A-Za-z_-])` + regexp.QuoteMeta(id) + `($|[^0-9A-Za-z_-])`).MatchString(text) {

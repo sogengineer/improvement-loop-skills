@@ -142,6 +142,34 @@ func TestAnEnglishPullBodyRefusesNoneAndVerdictWordsDressedInMarkdown(t *testing
 	}
 }
 
+func TestAnEnglishPullBodyMayUseIdsThatAreOrdinaryWords(t *testing.T) {
+	body := englishGood + " We met request-1a in dark-mode."
+	check := func(body string, ids ...string) string {
+		return strings.Join(EnglishPullBodyProblems(body, 1, ids, func(string) bool { return true }), "\n")
+	}
+	if got := check(body, "export", "header", "dark-mode", "42"); got != "" {
+		t.Errorf("普通の語になりうる id を断った: %q", got)
+	}
+	for _, id := range []string{"request-1a", "r1", "2b"} {
+		if got := check(englishGood+" See "+id+".", "export", id); !strings.Contains(got, id) || strings.Contains(got, "export") {
+			t.Errorf("数字の混ざる id %q の断り: %q", id, got)
+		}
+	}
+}
+
+func TestASectionThatSaysNothingIsFoundEvenWhenTheFoldClosesOnTheSameLine(t *testing.T) {
+	for _, nothing := range []string{"None</details>", "None.  </details>", "</details>"} {
+		body := strings.Replace(englishGood, "- The header is always written.\n\n</details>", nothing, 1)
+		if got := englishProblems(body); !strings.Contains(got, "節 <summary>What changes and what stays the same</summary> が空か") {
+			t.Errorf("%q だけの節: %q", nothing, got)
+		}
+	}
+	body := strings.Replace(englishGood, "- The header is always written.\n\n</details>", "- The header is always written.</details>", 1)
+	if got := englishProblems(body); got != "" {
+		t.Errorf("同じ行で閉じた節を断った: %q", got)
+	}
+}
+
 func TestTheLanguageOfTheLoopChoosesThePullBodyCheck(t *testing.T) {
 	japanese := strings.Join(goodPullBody(t), "\n")
 	for language, body := range map[message.Language]string{message.English: englishGood, message.Japanese: japanese, "": japanese} {
