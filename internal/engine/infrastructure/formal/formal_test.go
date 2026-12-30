@@ -348,9 +348,13 @@ func TestTheOrderReadFromAnOutputCanBeAskedAgainInPlainWords(t *testing.T) {
 		if _, problems := reply.CheckFormalAt("d", "", l)(domain.StepDesign, answer); len(problems) != 0 {
 			t.Errorf("問い直せない: %q", problems)
 		}
-		marked := strings.ReplaceAll(answer, string(quoted), `"NoDoubleOwner の順番 in a/b/c"`)
-		if _, problems := reply.CheckFormalAt("d", "", l)(domain.StepDesign, marked); len(problems) == 0 {
-			t.Error("記号やパスのある順番が、後で問い直せないまま記録に残る")
+		// WHY: 問わない反例の順番も、後でエンジンが問う時の字になる
+		fixed := strings.Replace(answer[:strings.Index(answer, `,"questions"`)]+"}\n```", `"state":"open"`, `"state":"fixed"`, 1)
+		if _, problems := reply.CheckFormalAt("d", "", l)(domain.StepDesign, strings.Replace(fixed, string(quoted), `"see a/b/c.go"`, 1)); len(problems) == 0 {
+			t.Error("パスのある順番が、後で問い直せないまま記録に残る")
+		}
+		if _, problems := reply.CheckFormalAt("d", "", l)(domain.StepDesign, fixed); len(problems) != 0 {
+			t.Errorf("普通の言葉の順番が断られる: %q", problems)
 		}
 	}
 }

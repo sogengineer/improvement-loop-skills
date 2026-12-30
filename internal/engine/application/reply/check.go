@@ -23,6 +23,9 @@ func CheckEnglish(id domain.StepID, reply string) (*result.Step, []string) {
 
 func checkWith(id domain.StepID, reply string, l message.Language, rules func([]map[string]any) []message.Text, formal shapeFormalMode) (*result.Step, []string) {
 	step, problems := checkReply(id, reply, rules, formal)
+	if len(problems) == 0 && formal == shapeFormalAsked {
+		problems = shapeFormalOrderProblems(step, l)
+	}
 	if len(problems) == 0 {
 		return step, nil
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
@@ -96,6 +97,23 @@ func shapeFormalRules(body map[string]any, asking bool) []message.Text {
 		}
 	}
 	return append(problems, shapeFormalTextProblems(check)...)
+}
+
+// WHY: order はそのまま問いの premise になる。記号が残ると、残すと問い直す返答が断られ続ける
+//
+//declscope:shared
+func shapeFormalOrderProblems(step *result.Step, l message.Language) (problems []message.Text) {
+	if step == nil || step.Design == nil || step.Design.FormalCheck == nil {
+		return nil
+	}
+	plain := plainProblems
+	if l == message.English {
+		plain = plainEnglishProblems
+	}
+	for i, row := range step.Design.FormalCheck.Counterexamples {
+		problems = append(problems, plain(fmt.Sprintf("design.formal_check.counterexamples[%d].order", i), row.Order)...)
+	}
+	return problems
 }
 
 // WHY: 問いがあるだけで受けると、反例と関わりの無い問いで通り、残った順番が人に届かない
