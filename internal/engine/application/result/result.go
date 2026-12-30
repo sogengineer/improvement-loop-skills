@@ -71,6 +71,7 @@ type FormalCheck struct {
 	Reason          string           `json:"reason"`
 	Target          string           `json:"target,omitempty"`
 	Skip            string           `json:"skip,omitempty"`
+	Method          string           `json:"method,omitempty"`
 	Range           string           `json:"range,omitempty"`
 	Properties      []FormalProperty `json:"properties,omitempty"`
 	Counterexamples []Counterexample `json:"counterexamples,omitempty"`

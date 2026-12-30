@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
@@ -22,14 +23,47 @@ const (
 	SkipDenied    = "denied"
 	SkipTimeLimit = "time_limit"
 
+	// WHY: 返答の形の確かめと答えの照らしが同じ問いを指すので、字を1か所に置く
+	FormalQuestion = "formal-check-left"
+	FormalProceed  = "proceed"
+
 	// WHY: 止めた後に設計を直して返す時間が要る。無いとリースが切れて試行ごと失う
 	formalMargin = 10 * domain.Minute
 )
 
 type formalTurn struct {
-	run               shape.Formal
-	skip              string
-	accepted, expired bool
+	run     shape.Formal
+	skip    string
+	answers []formalAnswer
+	expired bool
+}
+
+// WHY: 答えは問いの id しか持たないので、どの反例への答えかは、問うた前提の文で照らす
+type formalAnswer struct {
+	premise string
+	proceed bool
+}
+
+func (f formalTurn) allows(order string) (ok bool) {
+	for _, a := range f.answers {
+		if strings.Contains(a.premise, order) {
+			ok = a.proceed
+		}
+	}
+	return ok
+}
+
+func formalPremise(e domain.Entry) string {
+	r, ok := result.Decode(e.StepResult())
+	if !ok {
+		return ""
+	}
+	for _, q := range r.Questions {
+		if q.ID == FormalQuestion {
+			return q.Premise
+		}
+	}
+	return ""
 }
 
 // WHY: 通ったか戻された所で設計の回が替わる。問いと差し戻しでは、前の出力と答えを引き継ぐ
@@ -49,14 +83,20 @@ func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 	}
 	turn, after := turnOf(w.entries, w.o.Lane)
 	ended := map[domain.Reason]bool{}
+	premise := ""
 	for _, e := range w.entries[after:] {
 		var a result.Answer
 		switch {
 		case e.Lane() != w.o.Lane:
 		case e.Kind() == domain.RunEnded:
 			ended[e.Reason()] = true
+			if e.Decision() == domain.GateAsk {
+				premise = formalPremise(e)
+			}
 		case e.Kind() == domain.Answered && json.Unmarshal([]byte(e.Answer()), &a) == nil:
-			f.accepted = f.accepted || a.Question == "formal-check-left" && a.Choice == "proceed"
+			if a.Question == FormalQuestion && premise != "" {
+				f.answers = append(f.answers, formalAnswer{premise: premise, proceed: a.Choice == FormalProceed})
+			}
 		}
 	}
 	until := w.o.LeaseUntil.Add(-formalMargin)
@@ -111,9 +151,11 @@ func (w *work) judgeFormal(f formalTurn, res *result.Step) (out []string) {
 	has := func(state string) bool {
 		return slices.ContainsFunc(c.Counterexamples, func(x result.Counterexample) bool { return x.State == state })
 	}
-	if has("accepted") && !f.accepted {
-		say(message.New("accepted の反例があるのに、問い formal-check-left に proceed と答えた記録が無い。open にして問う",
-			"A counterexample is accepted, but no one answered proceed to the question formal-check-left. Mark it open and ask"))
+	for _, x := range c.Counterexamples {
+		if x.State == "accepted" && !f.allows(x.Order) {
+			say(message.New("accepted の反例の order を premise に書いた問い formal-check-left に、proceed と答えた記録が無い。open にして問う",
+				"No one answered proceed to a question formal-check-left whose premise has the order of an accepted counterexample. Mark it open and ask"))
+		}
 	}
 	if c.Verdict != "checked" {
 		return out

@@ -42,12 +42,24 @@ func formalNote(l message.Language, entries []domain.Entry, lane string) string 
 }
 
 func formalNoteCheckedLines(l message.Language, check *result.FormalCheck) []string {
+	found := formalNoteFound(check.Counterexamples)
+	did := message.New("設計を写した仕様の上で、起きうる順番を機械に調べさせました。%s",
+		"A machine explored the possible orderings on a specification copied from the design. %s", found)
+	switch check.Method {
+	case "lean":
+		did = message.New("設計の判定を写した定義の上で、判定の性質を機械に確かめさせました。起きうる順番は調べていません。%s",
+			"A machine checked properties of the decisions on definitions copied from the design. Possible orderings were not explored. %s", found)
+	case "both":
+		did = message.New("設計を写した仕様の上で、起きうる順番と判定の性質を機械に調べさせました。%s",
+			"A machine explored the possible orderings and checked properties of the decisions on a specification copied from the design. %s", found)
+	}
 	lines := []string{
-		message.New("設計を写した仕様の上で、起きうる順番を機械に調べさせました。%s",
-			"A machine explored the possible orderings on a specification copied from the design. %s", formalNoteFound(check.Counterexamples)).In(l),
+		did.In(l),
 		message.New("調べたのは設計で、実際のコードではありません。実際のコードは、性質ごとの試験で確かめています。",
 			"What was checked is the design, not the actual code. The actual code is verified by a test for each property.").In(l),
 		"",
+		message.New("- 形式検証をした理由: %s", "- Why it was verified: %s", formalNoteOneLine(check.Reason)).In(l),
+		message.New("- 調べた対象: %s", "- What was checked: %s", formalNoteOneLine(check.Target)).In(l),
 		message.New("- 調べた範囲: %s", "- Range checked: %s", formalNoteOneLine(check.Range)).In(l),
 		"",
 		message.New("<details><summary>調べた性質・反例・調べていない物</summary>",

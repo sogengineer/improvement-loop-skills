@@ -56,6 +56,9 @@ func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []m
 		problems = append(problems, message.New("返答に %s の欄が無い（人に問うときは questions だけでもよい）",
 			"The reply has no %s field (when asking a person, questions alone is enough)", id))
 	}
+	if len(problems) == 0 && formal == shapeFormalAsked && id == domain.StepDesign && asking {
+		problems = shapeFormalAskProblems(top, rowsOf(top, checkQuestionsKey))
+	}
 	if len(problems) > 0 {
 		return nil, problems
 	}

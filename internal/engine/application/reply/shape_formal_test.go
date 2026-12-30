@@ -14,7 +14,7 @@ type shapeFormalFields = map[string]any
 
 func shapeFormalWhole() shapeFormalFields {
 	return shapeFormalFields{
-		"verdict": "checked", "reason": "ロックを扱うので表の順番の行に当たる", "target": "ロックの取り合い", "range": "書き手は2つまで",
+		"verdict": "checked", "reason": "ロックを扱うので表の順番の行に当たる", "target": "ロックの取り合い", "method": "tla", "range": "書き手は2つまで",
 		"properties":      []any{shapeFormalFields{"text": "書き手は同時に1つ", "criterion": "c1", "test": "lock/a_test.go"}},
 		"counterexamples": []any{shapeFormalFields{"order": "取る前に切れて、2つが取る", "state": "fixed", "criterion": "c1", "test": "lock/a_test.go"}},
 		"not_checked":     []any{"時計のずれ"},
@@ -40,7 +40,7 @@ func shapeFormalReply(check any, extra string) string {
 	return fenced(`{"design":` + string(raw) + extra + `}`)
 }
 
-const shapeFormalQuestion = `,"questions":[{"id":"formal-check-left","kind":"decision","title":"穴を残しますか","premise":"取る前に切れると2つが取ります","choices":[` +
+const shapeFormalQuestion = `,"questions":[{"id":"formal-check-left","kind":"decision","title":"穴を残しますか","premise":"取る前に切れると、2つが取る順番が残ります","choices":[` +
 	`{"id":"proceed","label":"残して進める","effect":"穴が残ります"},{"id":"stop","label":"やめる","effect":"テーマを止めます"}],"recommended":"stop","why":"穴が残るためです"}]`
 
 func shapeFormalSaid(t *testing.T, reply string) string {
@@ -77,6 +77,7 @@ func TestTheAutoDesignReplyNeedsTheVerdictReasonAndTarget(t *testing.T) {
 		"formal_check.verdict が無い":     shapeFormalEdited("verdict", nil),
 		"formal_check.reason が無い":      shapeFormalEdited("reason", nil),
 		"formal_check.target が要る":      shapeFormalEdited("target", nil),
+		"formal_check.method が要る":      shapeFormalEdited("method", nil),
 		"formal_check.range が要る":       shapeFormalEdited("range", nil),
 		"formal_check.properties が要る":  shapeFormalEdited("properties", []any{}),
 		"formal_check.not_checked が要る": shapeFormalEdited("not_checked", nil),
@@ -95,6 +96,26 @@ func TestAnOpenCounterexampleNeedsAQuestion(t *testing.T) {
 	}
 	if said := shapeFormalSaid(t, shapeFormalReply(open, shapeFormalQuestion)); said != "" {
 		t.Errorf("問いのある返答が通らない: %s", said)
+	}
+}
+
+func TestAnUnrelatedQuestionDoesNotCoverAnOpenCounterexample(t *testing.T) {
+	open := shapeFormalEdited("counterexamples", []any{shapeFormalFields{"order": "2つが取る", "state": "open", "criterion": "c1", "test": "lock/a_test.go"}})
+	for name, question := range map[string]string{
+		"別の id":       strings.Replace(shapeFormalQuestion, "formal-check-left", "other-question", 1),
+		"順番が書いていない":   strings.Replace(shapeFormalQuestion, "2つが取る順番", "穴", 1),
+		"proceed が無い": strings.Replace(shapeFormalQuestion, `"id":"proceed"`, `"id":"go-on"`, 1),
+	} {
+		if said := shapeFormalSaid(t, shapeFormalReply(open, question)); !strings.Contains(said, "order をそのまま書く") {
+			t.Errorf("%s の問いで通る: %s", name, said)
+		}
+	}
+}
+
+func TestATestPathThatClimbsOutOfTheSliceIsRefused(t *testing.T) {
+	row := shapeFormalFields{"text": "x", "criterion": "c1", "test": "lock/../other/b_test.go"}
+	if said := shapeFormalSaid(t, shapeFormalReply(shapeFormalEdited("properties", []any{row}), "")); !strings.Contains(said, "スライスの files に無い") {
+		t.Errorf("スライスの外を指す試験が通る: %s", said)
 	}
 }
 

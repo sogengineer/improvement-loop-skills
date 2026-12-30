@@ -21,7 +21,7 @@ func formalNoteBody(t *testing.T, l message.Language, check *result.FormalCheck)
 }
 
 func TestThePullBodyTellsWhetherTheDesignWasFormallyVerified(t *testing.T) {
-	checked := &result.FormalCheck{Verdict: "checked", Reason: "ロックがある", Range: "担当2つ\nまで",
+	checked := &result.FormalCheck{Verdict: "checked", Reason: "ロックがある", Target: "ロックの取り合い", Method: "tla", Range: "担当2つ\nまで",
 		Properties:      []result.FormalProperty{{Text: "同時に持つのは1つ"}},
 		Counterexamples: []result.Counterexample{{Order: "取る→切れる→取る", State: "fixed"}, {Order: "再開が重なる", State: "fixed"}},
 		NotChecked:      []string{"時計のずれ"}}
@@ -37,6 +37,8 @@ func TestThePullBodyTellsWhetherTheDesignWasFormallyVerified(t *testing.T) {
 設計を写した仕様の上で、起きうる順番を機械に調べさせました。反例は 2 件で、2 件とも実装の前に設計を直しました。
 調べたのは設計で、実際のコードではありません。実際のコードは、性質ごとの試験で確かめています。
 
+- 形式検証をした理由: ロックがある
+- 調べた対象: ロックの取り合い
 - 調べた範囲: 担当2つ まで
 
 <details><summary>調べた性質・反例・調べていない物</summary>
@@ -51,6 +53,8 @@ func TestThePullBodyTellsWhetherTheDesignWasFormallyVerified(t *testing.T) {
 A machine explored the possible orderings on a specification copied from the design. There were 2 counterexamples, and the design was fixed for all 2 before implementation.
 What was checked is the design, not the actual code. The actual code is verified by a test for each property.
 
+- Why it was verified: ロックがある
+- What was checked: ロックの取り合い
 - Range checked: 担当2つ まで
 
 <details><summary>Properties checked, counterexamples, and what was not checked</summary>
@@ -88,6 +92,8 @@ func TestThePullBodyTellsWhatBecameOfEachCounterexample(t *testing.T) {
 		want  []string
 	}{
 		{&result.FormalCheck{Verdict: "checked"}, []string{"反例は見つかりませんでした。"}},
+		{&result.FormalCheck{Verdict: "checked", Method: "lean"}, []string{"起きうる順番は調べていません。"}},
+		{&result.FormalCheck{Verdict: "checked", Method: "both"}, []string{"起きうる順番と判定の性質を"}},
 		{&result.FormalCheck{Verdict: "checked", Counterexamples: examples("fixed")}, []string{"反例は 1 件で、実装の前に設計を直しました。"}},
 		{&result.FormalCheck{Verdict: "checked", Counterexamples: examples("fixed", "accepted")},
 			[]string{"反例は 2 件で、実装の前に設計を直したのは 1 件、人が残すと決めたのは 1 件です。", "- 反例: b（人が残すと決めた）"}},

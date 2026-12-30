@@ -3,6 +3,7 @@ package reply
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -64,13 +65,14 @@ func shapeFormalNode() node {
 		required("reason", shapeFormalHinted(longMax, "。手順0の表のどの行に当たるかと、その訳")),
 		optional("target", shapeFormalHinted(longMax, "。調べる対象。checked と skipped で要る")),
 		optional("skip", oneOf("no_plugin", "no_docker", "collision", "denied", "time_limit")),
+		optional("method", oneOf("tla", "lean", "both")),
 		optional("range", shapeFormalHinted(longMax, "。置いた前提と大きさ。checked で要る")),
 		optional("properties", listOf(object(
 			required("text", prose(longMax)),
 			required("criterion", prose(shortMax)),
 			required("test", prose(shortMax))))),
 		optional("counterexamples", listOf(object(
-			required("order", shapeFormalHinted(longMax, "。起きる順番")),
+			required("order", shapeFormalHinted(longMax, "。起きる順番。open は問いの premise に収まる長さ")),
 			required("state", oneOf(shapeFormalStateFixed, shapeFormalStateOpen, shapeFormalStateAccept)),
 			required("criterion", prose(shortMax)),
 			required("test", prose(shortMax))))),
@@ -93,8 +95,34 @@ func shapeFormalRules(body map[string]any, asking bool) []message.Text {
 	return append(problems, shapeFormalTextProblems(check)...)
 }
 
+// WHY: 問いがあるだけで受けると、反例と関わりの無い問いで通り、残った順番が人に届かない
+//
+//declscope:shared
+func shapeFormalAskProblems(top map[string]any, questions []map[string]any) []message.Text {
+	body, _ := top[string(domain.StepDesign)].(map[string]any)
+	check, _ := body[shapeFormalKey].(map[string]any)
+	var open []string
+	for _, row := range rowsOf(check, "counterexamples") {
+		if order, _ := row["order"].(string); row["state"] == shapeFormalStateOpen {
+			open = append(open, order)
+		}
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	for _, q := range questions {
+		premise, _ := q["premise"].(string)
+		proceeds := slices.ContainsFunc(rowsOf(q, "choices"), func(c map[string]any) bool { return c["id"] == wrap.FormalProceed })
+		if q["id"] == wrap.FormalQuestion && proceeds && slices.ContainsFunc(open, func(order string) bool { return strings.Contains(premise, order) }) {
+			return nil
+		}
+	}
+	return []message.Text{message.New("直っていない（open）反例を問うときは、id を %s にし、id が %s の選択肢を入れ、premise に open の反例の order をそのまま書く",
+		"To ask about an open counterexample, set the id to %s, include a choice with the id %s, and copy the order of an open counterexample into the premise", wrap.FormalQuestion, wrap.FormalProceed)}
+}
+
 func shapeFormalMissing(check map[string]any) []message.Text {
-	need := map[any][]string{shapeFormalChecked: {"target", "range", "properties", "not_checked"}, shapeFormalSkipped: {"target", "skip"}}
+	need := map[any][]string{shapeFormalChecked: {"target", "method", "range", "properties", "not_checked"}, shapeFormalSkipped: {"target", "skip"}}
 	var problems []message.Text
 	for _, key := range need[check["verdict"]] {
 		list, isList := check[key].([]any)
@@ -112,20 +140,21 @@ func shapeFormalTestProblems(body, check map[string]any) []message.Text {
 	criteria := idsOf(body, "criteria")
 	for _, list := range []string{"properties", "counterexamples"} {
 		for i, row := range rowsOf(check, list) {
-			path := fmt.Sprintf("design.formal_check.%s[%d]", list, i)
+			at := fmt.Sprintf("design.formal_check.%s[%d]", list, i)
 			criterion, _ := row["criterion"].(string)
 			test, _ := row["test"].(string)
 			if !criteria[criterion] {
 				problems = append(problems, message.New("%s.criterion の %s が design.criteria に無い",
-					"%s.criterion has %s, which is not in design.criteria", path, criterion))
+					"%s.criterion has %s, which is not in design.criteria", at, criterion))
 				continue
 			}
-			declared := slices.ContainsFunc(rowsOf(body, "slices"), func(s map[string]any) bool {
+			// WHY: `..` が残ると前方一致は通るのに、指すファイルはスライスの外になる
+			declared := test == path.Clean(test) && slices.ContainsFunc(rowsOf(body, "slices"), func(s map[string]any) bool {
 				return slices.Contains(stringsOf(s["criteria"]), criterion) && step.Covers(stringsOf(s["files"]), test)
 			})
 			if !declared {
 				problems = append(problems, message.New("%s.test の %s が、条件 %s を持つスライスの files に無い",
-					"%s.test is %s, which is not in the files of a slice that has criterion %s", path, test, criterion))
+					"%s.test is %s, which is not in the files of a slice that has criterion %s", at, test, criterion))
 			}
 		}
 	}

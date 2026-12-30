@@ -75,7 +75,7 @@ var bilingualFixed = map[string][]string{
 	"internal/engine/application/reply/shape_intake.go": {"。採る要求で必須。何をする PR かが分かる英語（例 tell-user-save-failed）",
 		"。採る要求で必須。誰が・どの場面で・何に困り、どうなればよいか。根拠の場所"},
 	"internal/engine/application/reply/shape_formal.go": {"。手順0の表のどの行に当たるかと、その訳", "。調べる対象。checked と skipped で要る",
-		"。置いた前提と大きさ。checked で要る", "。起きる順番", "。仕様に書かなかった動き",
+		"。置いた前提と大きさ。checked で要る", "。起きる順番。open は問いの premise に収まる長さ", "。仕様に書かなかった動き",
 		// WHY: 画面に出す文でなく、返答の中の証明されたという言い方を日英の両方で探す型
 		`(?i)証明(され|した|済)|正しいと保証|正しさを保証|\bprove[dn]\b`},
 

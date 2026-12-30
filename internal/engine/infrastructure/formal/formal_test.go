@@ -26,6 +26,8 @@ type fake struct {
 	now        domain.Instant
 	ran        []string
 	signals    []string
+	killFails  bool
+	slow       domain.Instant
 }
 
 func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
@@ -38,6 +40,7 @@ func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
 	case m.dockerDown:
 		return "", errors.New("docker が無い")
 	case argv[1] == "ps":
+		m.now += m.slow
 		var ids []string
 		for id := range m.mounts {
 			ids = append(ids, id)
@@ -50,6 +53,9 @@ func (m *fake) Output(_ context.Context, argv ...string) (string, error) {
 		}
 		return strings.Join(rows, "\n"), nil
 	case argv[1] == "kill":
+		if m.killFails {
+			return "", errors.New("止められない")
+		}
 		for _, id := range argv[2:] {
 			delete(m.mounts, id)
 		}
@@ -109,8 +115,8 @@ func TestTheDeadlineIsNeverLaterThanTheLeaseAndOnlyOwnThingsStop(t *testing.T) {
 		dir := filepath.Join(g.tmp, "r1-t-1")
 		put(t, filepath.Join(dir, "report.md"), "")
 		m.mounts = map[string]string{"mine": dir + "/lean", "other": dir + "2", "theirs": "/elsewhere"}
-		m.ps = row(10, 1, uid, "bash tlc.sh "+dir+" Spec.tla") + row(11, 10, uid, "docker run") +
-			row(20, 1, uid, "bash tlc.sh "+dir+"2 Spec.tla") + row(30, 1, uid+1, "cat "+dir+"/out/a.txt")
+		m.ps = row(10, os.Getpid(), uid, "bash tlc.sh "+dir+" Spec.tla") + row(11, 10, uid, "docker run") +
+			row(20, os.Getpid(), uid, "bash tlc.sh "+dir+"2 Spec.tla") + row(30, 1, uid+1, "cat "+dir+"/out/a.txt")
 		w := &watch{gate: g, dir: dir, until: until}
 		deadline := min(until, start.Add(checkLimit))
 		w.tick(context.Background())
@@ -194,6 +200,79 @@ func TestTheWorkFolderIsOutsideEveryRepositoryAndLeftToTheTool(t *testing.T) {
 		t.Fatalf("%q %q", dir, skip)
 	}
 	watched(func() {})
+}
+
+func TestAnEarlierPassDoesNotCoverALaterCounterexample(t *testing.T) {
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "out", "a.txt"), "12 distinct states found\nNo error has been found\n")
+	put(t, filepath.Join(dir, "out", "b.txt"), "Invariant Safe is violated.\n30 distinct states found\n")
+	if _, passed := outputs(dir); passed {
+		t.Fatal("前の成功が、反例の出た検査を隠す")
+	}
+}
+
+func TestOnlyProcessesTheEngineStartedAreStopped(t *testing.T) {
+	m := &fake{}
+	g := newGate(t, m)
+	dir, uid := filepath.Join(g.tmp, "r1-t-1"), os.Getuid()
+	m.ps = row(10, os.Getpid(), uid, "bash tlc.sh "+dir+" Spec.tla") + row(40, 1, uid, "tail -f "+dir+"/out/a.txt") + row(41, 40, uid, "less")
+	g.sweep(context.Background(), dir)
+	slices.Sort(m.signals)
+	if want := []string{"10:killed", "10:terminated"}; !slices.Equal(m.signals, want) {
+		t.Fatalf("人が起こしたプロセスまで止めた: %v", m.signals)
+	}
+}
+
+func TestTheLockTakenBeforeAContainerStartsIsReleasedAfterACrash(t *testing.T) {
+	m := &fake{}
+	g := newGate(t, m)
+	root, uid := filepath.Join(g.tmp, "loopctl-formal"), os.Getuid()
+	dir, lock := filepath.Join(root, "r1-t-1"), filepath.Join(g.tmp, "proofsniff-heavy.lock")
+	put(t, dir+ownerSuffix, "")
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	script := "bash /p/tools/tlc.sh " + dir + " Spec.tla"
+	m.ps = row(10, os.Getpid(), uid, script) + row(11, 10, uid, script) + row(12, 11, uid, "docker build -q -t x .")
+	w := &watch{gate: g, dir: dir, until: domain.Instant(domain.Minute)}
+	w.tick(context.Background())
+	m.ps = ""
+	g.sweepOrphans(context.Background(), root)
+	if exists(lock) {
+		t.Fatal("組み立ての間に落ちた回のロックが残る")
+	}
+}
+
+func TestAFailedSweepIsTriedAgain(t *testing.T) {
+	m := &fake{killFails: true}
+	g := newGate(t, m)
+	root := filepath.Join(g.tmp, "loopctl-formal")
+	dir, lock := filepath.Join(root, "r1-t-1"), filepath.Join(g.tmp, "proofsniff-heavy.lock")
+	put(t, dir+ownerSuffix, "")
+	m.mounts = map[string]string{"left": dir}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	g.sweepOrphans(context.Background(), root)
+	if !exists(lock) || !exists(dir+ownerSuffix) {
+		t.Fatal("コンテナが残るのに、控えかロックを外した")
+	}
+	m.killFails = false
+	g.sweepOrphans(context.Background(), root)
+	if len(m.mounts) != 0 || exists(lock) || exists(dir+ownerSuffix) {
+		t.Fatalf("次の回が片付けていない: %v", m.mounts)
+	}
+}
+
+func TestASlowDockerDoesNotPushTheDeadlineBack(t *testing.T) {
+	const until = domain.Instant(domain.Minute)
+	m := &fake{now: until - 1000, slow: 19000}
+	g := newGate(t, m)
+	w := &watch{gate: g, dir: filepath.Join(g.tmp, "r1-t-1"), until: until}
+	w.tick(context.Background())
+	if !w.expired {
+		t.Fatal("聞いている間に期限を過ぎたのに止めない")
+	}
 }
 
 func TestOnlyAFinishedOutputCountsAsChecked(t *testing.T) {

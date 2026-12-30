@@ -32,6 +32,7 @@ const (
 	commandTimeout = 20 * time.Second
 	ownerSuffix    = ".owner"
 	heavySuffix    = ".heavy"
+	procsSuffix    = ".procs"
 	psColumns      = 4
 )
 
@@ -94,8 +95,7 @@ func (g gate) Open(ctx context.Context, cwd, name string, until domain.Instant) 
 	w := &watch{gate: g, dir: dir, until: until}
 	watched := func(agent func()) bool {
 		w.around(ctx, agent)
-		g.sweep(context.WithoutCancel(ctx), dir)
-		forget(dir, owner)
+		g.release(context.WithoutCancel(ctx), dir, owner)
 		return w.expired
 	}
 	return shape.Formal{Dir: dir, Watch: watched, Outputs: func() (bool, bool) { return outputs(dir) }}, ""
@@ -107,8 +107,8 @@ func (w *watch) around(ctx context.Context, agent func()) {
 	var loop errgroup.Group
 	loop.Go(func() error {
 		for {
-			w.tick(running)
-			if err := w.wait(running, pollSpan); err != nil {
+			pause := w.tick(running)
+			if err := w.wait(running, pause); err != nil {
 				return err
 			}
 		}
@@ -138,17 +138,19 @@ func (g gate) sweepOrphans(ctx context.Context, root string) {
 	owners, _ := filepath.Glob(filepath.Join(root, "*"+ownerSuffix)) // WHY: 誤りは型の書き損じだけ
 	for _, path := range owners {
 		if f, err := oslock.TryLock(path); err == nil {
-			dir := strings.TrimSuffix(path, ownerSuffix)
-			g.sweep(ctx, dir)
-			forget(dir, f)
+			g.release(ctx, strings.TrimSuffix(path, ownerSuffix), f)
 		}
 	}
 }
 
-func forget(dir string, owner *os.File) {
-	_ = os.Remove(dir + heavySuffix) // WHY: 控えが無ければ消す物も無い
-	_ = os.Remove(dir + ownerSuffix) // WHY: 残っても次の回が片付け直すだけ
-	_ = owner.Close()                // WHY: 閉じられなくても、プロセスの終わりで OS が外す
+// WHY: 片付けられなかった回の控えを消すと、残ったコンテナを次の試行が見つけられない
+func (g gate) release(ctx context.Context, dir string, owner *os.File) {
+	if g.sweep(ctx, dir) {
+		_ = os.Remove(dir + heavySuffix) // WHY: 控えが無ければ消す物も無い
+		_ = os.Remove(dir + procsSuffix) // WHY: 控えが無ければ消す物も無い
+		_ = os.Remove(dir + ownerSuffix) // WHY: 残っても次の回が片付け直すだけ
+	}
+	_ = owner.Close() // WHY: 閉じられなくても、プロセスの終わりで OS が外す
 }
 
 type watch struct {
@@ -158,7 +160,8 @@ type watch struct {
 	expired     bool
 }
 
-func (w *watch) tick(ctx context.Context) {
+// WHY: docker の応答は遅くなるので、聞く時間は期限で打ち切り、聞いた後の時刻でもう1度比べる
+func (w *watch) tick(ctx context.Context) (pause domain.Span) {
 	now, deadline := w.now(), w.until
 	if _, err := os.Stat(w.dir); err == nil && w.from == 0 {
 		w.from = now
@@ -166,13 +169,21 @@ func (w *watch) tick(ctx context.Context) {
 	if w.from != 0 {
 		deadline = min(deadline, w.from.Add(checkLimit))
 	}
-	if len(w.containers(ctx, w.dir)) > 0 {
-		w.keepHeavy(w.dir)
+	if now < deadline {
+		looking, cancel := context.WithTimeout(ctx, time.Duration(deadline-now)*time.Millisecond)
+		defer cancel()
+		if ids, _ := w.containers(looking, w.dir); len(ids) > 0 { // WHY: 聞けない回は、次の回がもう1度聞く
+			w.keepHeavy(w.dir)
+		}
+		_, _ = w.observe(looking, w.dir) // WHY: 控えるだけで、止めるのは期限の後
+		now = w.now()
 	}
 	if now >= deadline {
 		w.expired = true
 		w.sweep(ctx, w.dir)
+		return pollSpan
 	}
+	return min(pollSpan, domain.Span(deadline-now))
 }
 
 func (g gate) heavyLock() (path, made string) {
@@ -190,20 +201,24 @@ func (g gate) keepHeavy(dir string) {
 	}
 }
 
-func (g gate) containers(ctx context.Context, dir string) (mine []string) {
+func (g gate) containers(ctx context.Context, dir string) (mine []string, err error) {
 	ids, err := g.host.Output(ctx, "docker", "ps", "-q")
 	if err != nil || strings.TrimSpace(ids) == "" {
-		return nil
+		return nil, err
 	}
 	argv := []string{"docker", "inspect", "--format", `{{.Id}}{{range .Mounts}}{{"\t"}}{{.Source}}{{end}}`}
-	rows, _ := g.host.Output(ctx, append(argv, strings.Fields(ids)...)...) // WHY: 消えた物があると誤りだが残りの行は出る
+	rows, err := g.host.Output(ctx, append(argv, strings.Fields(ids)...)...)
+	if strings.TrimSpace(rows) == "" {
+		return nil, err
+	}
+	// WHY: 消えた物があると誤りだが、残りの行は出る
 	for _, row := range strings.Split(rows, "\n") {
 		cells := strings.Split(row, "\t")
 		if slices.ContainsFunc(cells[1:], func(s string) bool { return s == dir || strings.HasPrefix(s, dir+"/") }) {
 			mine = append(mine, cells[0])
 		}
 	}
-	return mine
+	return mine, nil
 }
 
 // WHY: 後ろの区切りを見ないと、番号が1で始まる別の回（-1 と -12）まで止める
@@ -216,74 +231,137 @@ func mentions(command, dir string) bool {
 	return false
 }
 
-// WHY: 返すのは、同じ利用者の、場所を引数に持つプロセスとその子孫の、番号と起動の文
-func (g gate) processes(ctx context.Context, dir string) (mine, all map[int]string) {
-	mine, all = map[int]string{}, map[int]string{}
-	listed, _ := g.host.Output(ctx, "ps", "-A", "-ww", "-o", "pid=,ppid=,uid=,command=") // WHY: 読めなければ止める物が無い
-	children := map[int][]int{}
-	var queue []int
+type table struct {
+	command  map[int]string
+	children map[int][]int
+}
+
+// WHY: 返すのは、同じ利用者のプロセスの、番号と起動の文と親子
+func (g gate) processes(ctx context.Context) (t table, err error) {
+	t = table{command: map[int]string{}, children: map[int][]int{}}
+	listed, err := g.host.Output(ctx, "ps", "-A", "-ww", "-o", "pid=,ppid=,uid=,command=")
 	for _, row := range strings.Split(listed, "\n") {
 		cells := strings.Fields(row)
 		if len(cells) < psColumns || cells[2] != strconv.Itoa(os.Getuid()) {
 			continue
 		}
 		pid, perr := strconv.Atoi(cells[0])
-		parent, err := strconv.Atoi(cells[1])
-		if perr != nil || err != nil || pid == os.Getpid() {
+		parent, aerr := strconv.Atoi(cells[1])
+		if perr != nil || aerr != nil || pid == os.Getpid() {
 			continue
 		}
-		all[pid] = strings.Join(cells[psColumns-1:], " ")
-		children[parent] = append(children[parent], pid)
-		if mentions(all[pid], dir) {
-			queue = append(queue, pid)
-		}
+		t.command[pid] = strings.Join(cells[psColumns-1:], " ")
+		t.children[parent] = append(t.children[parent], pid)
 	}
-	for ; len(queue) > 0; queue = queue[1:] {
-		if pid := queue[0]; mine[pid] == "" {
-			mine[pid] = all[pid]
-			queue = append(queue, children[pid]...)
-		}
-	}
-	return mine, all
+	return t, err
 }
 
-func (g gate) sweep(ctx context.Context, dir string) {
-	if ids := g.containers(ctx, dir); len(ids) > 0 {
-		g.keepHeavy(dir)
-		_, _ = g.host.Output(ctx, append([]string{"docker", "kill"}, ids...)...) // WHY: 先に終わった物は止める必要が無い
+func (t table) under(roots ...int) (out []int) {
+	seen := map[int]bool{}
+	for queue := slices.Clone(roots); len(queue) > 0; queue = queue[1:] {
+		if pid := queue[0]; !seen[pid] {
+			seen[pid] = true
+			out = append(out, pid)
+			queue = append(queue, t.children[pid]...)
+		}
 	}
-	if mine, _ := g.processes(ctx, dir); len(mine) > 0 {
+	return out
+}
+
+// WHY: 場所を引数に持つだけでは人の tail も当たる。エンジンの子孫だった物を控え、その控えだけを止める
+func (g gate) observe(ctx context.Context, dir string) (mine map[int]string, err error) {
+	t, err := g.processes(ctx)
+	var roots []int
+	kept, _ := os.ReadFile(dir + procsSuffix) // WHY: 控えが無ければ、まだ何も見ていない
+	for _, row := range strings.Split(string(kept), "\n") {
+		number, command, _ := strings.Cut(row, "\t")
+		if pid, perr := strconv.Atoi(number); perr == nil && t.command[pid] == command {
+			roots = append(roots, pid)
+		}
+	}
+	for _, pid := range t.under(t.children[os.Getpid()]...) {
+		if mentions(t.command[pid], dir) {
+			roots = append(roots, pid)
+		}
+	}
+	mine = map[int]string{}
+	owned := t.under(roots...)
+	rows := make([]string, 0, len(owned))
+	for _, pid := range owned {
+		mine[pid] = t.command[pid]
+		rows = append(rows, strconv.Itoa(pid)+"\t"+mine[pid])
+	}
+	if err == nil {
+		_ = os.WriteFile(dir+procsSuffix, []byte(strings.Join(rows, "\n")), 0o600) // WHY: 控えられなければ、落ちた回の残りを止めないだけ
+	}
+	if t.building(mine) {
+		g.keepHeavy(dir)
+	}
+	return mine, err
+}
+
+// WHY: 道具はロックを取ってから docker を呼び、組み立ての間はコンテナが無い
+func (t table) building(mine map[int]string) bool {
+	runs := func(command string, at int, names ...string) bool {
+		words := strings.Fields(command)
+		return len(words) > at && slices.Contains(names, filepath.Base(words[at]))
+	}
+	for pid, command := range mine {
+		if runs(command, 1, "tlc.sh", "lean.sh") &&
+			slices.ContainsFunc(t.under(pid), func(child int) bool { return runs(t.command[child], 0, "docker") }) {
+			return true
+		}
+	}
+	return false
+}
+
+// WHY: 返すのは、止め切れたと確かめられたか
+func (g gate) sweep(ctx context.Context, dir string) (clean bool) {
+	if ids, _ := g.containers(ctx, dir); len(ids) > 0 { // WHY: 聞けたかは、止めた後の問い合わせで見る
+		g.keepHeavy(dir)
+		_, _ = g.host.Output(ctx, append([]string{"docker", "kill"}, ids...)...) // WHY: 止まったかは、この後で聞き直す
+	}
+	mine, listed := g.observe(ctx, dir)
+	if len(mine) > 0 {
 		for pid := range mine {
 			g.signal(pid, syscall.SIGTERM)
 		}
 		_ = g.wait(ctx, graceSpan) // WHY: 打ち切られた回は、終わりの片付けがもう1度ここを通る
 		// WHY: 親が先に終わると子は場所を持たず見つからないので、覚えた番号を起動の文で照らして止める
-		_, alive := g.processes(ctx, dir)
+		alive, err := g.processes(ctx)
+		listed = errors.Join(listed, err)
 		for pid, command := range mine {
-			if alive[pid] == command {
+			if alive.command[pid] == command {
 				g.signal(pid, syscall.SIGKILL)
 			}
 		}
+	}
+	left, err := g.containers(ctx, dir)
+	if len(left) > 0 || err != nil || listed != nil {
+		return false
 	}
 	if path, made := g.heavyLock(); made != "" {
 		if kept, err := os.ReadFile(dir + heavySuffix); err == nil && string(kept) == made {
 			_ = os.Remove(path) // WHY: 道具が先に消していれば、消す物が無い
 		}
 	}
+	return true
 }
 
-// WHY: 終わったかは状態の数の行、通ったかは誤りなしの行で見る。Lean は組み立ての成功が両方を表す
+// WHY: 1つでも通れば良いとすると、前の成功が、直した後に調べ直していない反例を隠す
 func outputs(dir string) (finished, passed bool) {
 	paths, _ := filepath.Glob(filepath.Join(dir, "out", "*.txt")) // WHY: 誤りは型の書き損じだけ
+	passed = len(paths) > 0
 	for _, path := range paths {
 		raw, err := os.ReadFile(path)
 		if err != nil {
+			passed = false
 			continue
 		}
 		text := string(raw)
 		built := strings.Contains(text, "Build completed successfully")
 		finished = finished || built || strings.Contains(text, "distinct states found")
-		passed = passed || built || strings.Contains(text, "No error has been found")
+		passed = passed && (built || strings.Contains(text, "No error has been found"))
 	}
 	return finished, passed
 }

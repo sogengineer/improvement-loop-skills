@@ -56,6 +56,16 @@ func formalAnswered(question, choice string) domain.Entry {
 	return domain.NewAnsweredEntry(domain.NewStamp(1, 1, "r1/t", 1), `{"question":"`+question+`","choice":"`+choice+`"}`)
 }
 
+func formalAsked(t *testing.T, order string) domain.Entry {
+	t.Helper()
+	e, err := domain.NewJudgedEntry(domain.NewStamp(1, 1, "r1/t", 1), domain.NewRun(domain.StepDesign, domain.NewTarget("t", ""), 1), domain.GateAsk, false,
+		`{"questions":[{"id":"formal-check-left","premise":"`+order+`、という順番が残ります"}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
 func formalJudged(t *testing.T, token int64, decision domain.GateDecision) domain.Entry {
 	t.Helper()
 	e, err := domain.NewJudgedEntry(domain.NewStamp(1, 1, "r1/t", token), domain.NewRun(domain.StepDesign, domain.NewTarget("t", ""), 1), decision, false, "{}")
@@ -112,10 +122,11 @@ func TestTheFormalCheckDoesNotPassOnTheReplyAlone(t *testing.T) {
 	of := func(verdict, state string) result.FormalCheck {
 		c := result.FormalCheck{Verdict: verdict}
 		if state != "" {
-			c.Counterexamples = []result.Counterexample{{State: state}}
+			c.Counterexamples = []result.Counterexample{{Order: "取る前に切れる", State: state}}
 		}
 		return c
 	}
+	asked := formalAsked(t, "取る前に切れる")
 	proceed := formalAnswered("formal-check-left", "proceed")
 	cases := map[string]struct {
 		finished, passed bool
@@ -127,9 +138,9 @@ func TestTheFormalCheckDoesNotPassOnTheReplyAlone(t *testing.T) {
 		"通った出力が無い":      {finished: true, check: of("checked", "fixed")},
 		"通った出力がある":      {finished: true, passed: true, check: of("checked", "fixed"), ok: true},
 		"答えが無いのに残す":     {finished: true, check: of("checked", "accepted")},
-		"別の問いへの答え":      {finished: true, entries: []domain.Entry{formalAnswered("other", "proceed")}, check: of("checked", "accepted")},
-		"前の回の答え":        {finished: true, entries: []domain.Entry{proceed, formalJudged(t, 2, domain.GatePass)}, check: of("checked", "accepted")},
-		"残すと答えた":        {finished: true, entries: []domain.Entry{proceed}, check: of("checked", "accepted"), ok: true},
+		"別の問いへの答え":      {finished: true, entries: []domain.Entry{asked, formalAnswered("other", "proceed")}, check: of("checked", "accepted")},
+		"前の回の答え":        {finished: true, entries: []domain.Entry{asked, proceed, formalJudged(t, 2, domain.GatePass)}, check: of("checked", "accepted")},
+		"残すと答えた":        {finished: true, entries: []domain.Entry{asked, proceed}, check: of("checked", "accepted"), ok: true},
 		"飛ばしたのに答え無しで残す": {check: of("skipped", "accepted")},
 		"要らない":          {check: of("not_needed", ""), ok: true},
 	}
@@ -137,6 +148,27 @@ func TestTheFormalCheckDoesNotPassOnTheReplyAlone(t *testing.T) {
 		r, _ := formalRig(&fakeFormal{finished: c.finished, passed: c.passed}, c.entries, &c.check)
 		got := mustRun(t, r, formalOrder())
 		if (got.Reason == domain.ReplyRecorded) != c.ok || c.ok == (len(got.Refusal) > 0) {
+			t.Fatalf("%s: %s %v", name, got.Reason, got.Refusal)
+		}
+	}
+}
+
+func TestAnAnswerCoversOnlyTheCounterexampleThatWasAsked(t *testing.T) {
+	a, b := formalAsked(t, "取る前に切れる"), formalAsked(t, "再開が重なる")
+	proceed, fix := formalAnswered("formal-check-left", "proceed"), formalAnswered("formal-check-left", "fix")
+	for name, c := range map[string]struct {
+		entries []domain.Entry
+		ok      bool
+	}{
+		"直すと答えた反例": {entries: []domain.Entry{a, proceed, b, fix}},
+		"問うていない反例": {entries: []domain.Entry{a, proceed}},
+		"両方残すと答えた": {entries: []domain.Entry{a, proceed, b, proceed}, ok: true},
+	} {
+		check := result.FormalCheck{Verdict: "checked", Counterexamples: []result.Counterexample{
+			{Order: "取る前に切れる", State: "accepted"}, {Order: "再開が重なる", State: "accepted"}}}
+		r, _ := formalRig(&fakeFormal{finished: true}, c.entries, &check)
+		got := mustRun(t, r, formalOrder())
+		if (got.Reason == domain.ReplyRecorded) != c.ok {
 			t.Fatalf("%s: %s %v", name, got.Reason, got.Refusal)
 		}
 	}
