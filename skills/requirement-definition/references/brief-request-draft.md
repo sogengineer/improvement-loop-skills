@@ -15,6 +15,7 @@
 - `<reports-dir>/loop-state.md` の「利用者の観察」「持ち越し候補」「済み」「要求の台帳」
 - 利用者の観察: `<user-observations>`
 - リポジトリ: `<project-dir>`（`<main-branch>` の最新。読むだけ）。先に `<agents-file>`、`<decisions-file>`、`<requirements-dir>` の要件を読む。
+- 事業の核: `<core-value>`
 - インパクトを見る軸（軸の名前と問い）:
   - `<impact-axes>`
 - 要求票の数の上限: `<max-ai-requests>` 件

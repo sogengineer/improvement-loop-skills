@@ -11,7 +11,7 @@
 
 - 点検の指摘: `<reports-dir>/r<N>-ui-review-check-*.md`（書き換えない）。
 - 審査の出力: `r<N>-ui-review.md` とモック（表・節の並び・項目を保つ）。
-- 基準と決まり: `<ux-criteria-file>`（全章）、`<ux-examples-file>`（案の型の id の区画と `parts` だけ: `awk '/<section.*id="home"/,/<\/section>/' ファイル` の `home` を id に替える）、`<design-system-file>`、`<ui-principles-file>`（全章と「プロジェクトの例外」の節）、`<decisions-file>`、`<requirements-dir>` の要件、`<agents-file>`。自分が審査で読んだものは、開き直さなくてよい（指摘が指す箇所は開いて確かめる）。
+- 基準と決まり: `<ux-criteria-file>`（全章）、`<ux-examples-file>`（案の型の id の区画と `parts`・`grouping` だけ: `awk '/<section.*id="home"/,/<\/section>/' ファイル` の `home` を id に替える）、`<design-system-file>`、`<ui-principles-file>`（全章と「プロジェクトの例外」の節）、`<decisions-file>`、`<requirements-dir>` の要件、`<agents-file>`。自分が審査で読み、中身がこの会話に残っているものは、開き直さなくてよい（指摘が指す箇所は開いて確かめる）。
 - 一次情報: `<project-dir>`（`<main-branch>` の最新。読むだけ）。
 
 指定が「なし」で始まる、またはファイルが無いものは、無いものとする。

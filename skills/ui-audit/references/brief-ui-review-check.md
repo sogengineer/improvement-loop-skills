@@ -26,7 +26,7 @@
 | 読むもの | 場所 | 使い方 |
 |---|---|---|
 | 良い画面の基準 | `<ux-criteria-file>` | 担当の基準の章と審査の章だけ（下のコマンドで開く） |
-| 実例 | `<ux-examples-file>` | `placement` と `behavior` のときだけ。案の「当てた場面の型」の id の区画と、`parts`（部品の表の見本）だけ |
+| 実例 | `<ux-examples-file>` | `placement` と `behavior` のときだけ。案の「当てた場面の型」の id の区画と、`parts`（部品の表の見本）・`grouping`（まとまり）だけ |
 | デザインシステム | `<design-system-file>` | 案が使う値と部品 |
 | 設計原則 | `<ui-principles-file>` | `rules` のときだけ。全章と「プロジェクトの例外」の節 |
 | プロジェクトの決まり | `<decisions-file>`、`<requirements-dir>` の要件、`<agents-file>` | `rules` のときだけ |
