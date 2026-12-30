@@ -1,8 +1,7 @@
 # 組み直し案の直しの依頼文
 
-- いつ・誰に: 案の点検（`references/brief-ui-review-check.md`）の出力が揃った後に、審査をした担当へ（続けて使えなければ同じ水準の新しい担当）。2回目を起こす条件は SKILL.md の手順。
-- `references/_common.md` は展開しない（審査の依頼文と同じ理由）。
-- 設計書の改訂（design-revise スキルの `brief-revise.md`）を流用しない理由: あちらは設計書をレビューで直す。ここは審査の案とモックを点検の指摘で直す。
+だれに: 審査をしたエージェント。続けて使えなければ同じ水準の新しいエージェント。
+設計書の改訂（design-revise スキルの `brief-revise.md`）を流用しない理由: あちらは設計書をレビューで直す。ここは審査の案とモックを点検の指摘で直す。
 
 ---
 
@@ -12,7 +11,7 @@
 
 - 点検の指摘: `<reports-dir>/r<N>-ui-review-check-*.md`（書き換えない）。
 - 審査の出力: `r<N>-ui-review.md` とモック（表・節の並び・項目を保つ）。
-- 基準と決まり: `<ux-criteria-file>`、`<ux-examples-file>`、`<design-system-file>`、`<ui-principles-file>`（全章と「プロジェクトの例外」の節）、`<decisions-file>`、`<requirements-dir>` の要件、`<agents-file>`。
+- 基準と決まり: `<ux-criteria-file>`（全章）、`<ux-examples-file>`（案の型の id の区画と `parts` だけ: `awk '/<section.*id="home"/,/<\/section>/' ファイル` の `home` を id に替える）、`<design-system-file>`、`<ui-principles-file>`（全章と「プロジェクトの例外」の節）、`<decisions-file>`、`<requirements-dir>` の要件、`<agents-file>`。自分が審査で読んだものは、開き直さなくてよい（指摘が指す箇所は開いて確かめる）。
 - 一次情報: `<project-dir>`（`<main-branch>` の最新。読むだけ）。
 
 指定が「なし」で始まる、またはファイルが無いものは、無いものとする。
