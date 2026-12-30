@@ -194,6 +194,16 @@ func startName(entries []domain.Entry, lane string) string {
 	return fmt.Sprintf("%s-%d", LaneName(lane), turn)
 }
 
+// WHY: 通ったか戻された所で設計の回が替わる。問いと差し戻しでは、前の出力と答えを引き継ぐ
+func turnOf(entries []domain.Entry, lane string) (token int64, after int) {
+	for i, e := range entries {
+		if e.Lane() == lane && e.Kind() == domain.RunEnded && (e.Decision() == domain.GatePass || e.Decision() == domain.GateBack) {
+			token, after = e.Token(), i+1
+		}
+	}
+	return token, after
+}
+
 // WHY: 用意と実装の後の確かめが同じ取り込みをする。後では、エージェントが衝突を解いて取り込んでいれば済んでいて何もせず、解いていなければ同じ衝突が返る（用意の時の衝突を写すと、解いた直しまで断る）
 func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 	for _, from := range w.from {

@@ -83,16 +83,6 @@ func formalPremise(e domain.Entry) string {
 	return ""
 }
 
-// WHY: 通ったか戻された所で設計の回が替わる。問いと差し戻しでは、前の出力と答えを引き継ぐ
-func turnOf(entries []domain.Entry, lane string) (token int64, after int) {
-	for i, e := range entries {
-		if e.Lane() == lane && e.Kind() == domain.RunEnded && (e.Decision() == domain.GatePass || e.Decision() == domain.GateBack) {
-			token, after = e.Token(), i+1
-		}
-	}
-	return token, after
-}
-
 // WHY: 断られた後や切れた後に同じ調べを繰り返すと、同じ終わりが2回になりテーマがエスカレーションになる
 func (w *work) openFormal(ctx context.Context) (f formalTurn) {
 	if w.d.Formal == nil || w.o.Step != domain.StepDesign {
