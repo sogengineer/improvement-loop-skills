@@ -166,6 +166,12 @@
    "ban": []
   },
   {
+   "term": "解説動画",
+   "english": "ExplainerVideo",
+   "old": "—",
+   "ban": []
+  },
+  {
    "term": "途中の保存",
    "english": "SaveCommit",
    "old": "新しい言葉",
@@ -270,6 +276,18 @@
   {
    "term": "楽観的並行制御",
    "english": "optimistic concurrency control",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "ロストアップデート",
+   "english": "lost update",
+   "old": "—",
+   "ban": []
+  },
+  {
+   "term": "形式検証",
+   "english": "formal verification",
    "old": "—",
    "ban": []
   },
