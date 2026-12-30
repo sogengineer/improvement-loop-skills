@@ -89,7 +89,7 @@ func (n pullNode) body() (pulls.VideoBody, bool) {
 			// WHY: 作ったときの行は最初の直しで増える。数えると、直した人がいないのに知らせる
 			if edit.CreatedAt == nil || n.CreatedAt == nil || !edit.CreatedAt.Equal(*n.CreatedAt) {
 				mine := edit.Editor != nil && edit.Editor.IsViewer
-				history = append(history, pulls.VideoEdit{ID: edit.ID, Mine: mine})
+				history = append(history, pulls.NewVideoEdit(edit.ID, mine))
 			}
 		}
 	}

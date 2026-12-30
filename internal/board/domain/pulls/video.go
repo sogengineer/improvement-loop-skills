@@ -20,9 +20,11 @@ const (
 
 // WHY: 行の数だけでは、自分の行が出ないときに他人の行を自分の行と取り違える
 type VideoEdit struct {
-	ID   string
-	Mine bool
+	id   string
+	mine bool
 }
+
+func NewVideoEdit(id string, mine bool) VideoEdit { return VideoEdit{id: id, mine: mine} }
 
 // WHY: boardview.PullDetail は画面へ返す控えで、足すと編集の履歴まで画面に出る
 type VideoBody struct {
@@ -143,7 +145,7 @@ func WithVideo(body, head, heading, file string) (string, bool) {
 	if strings.Contains(body, "\r\n") {
 		eol = "\r\n"
 	}
-	made := strings.Join([]string{videoPrefix + "start head=" + head + " -->", "## " + heading, "", "![](" + file + ")", "", videoEnd}, eol)
+	made := strings.Join([]string{videoPrefix + "start" + " head=" + head + " -->", "## " + heading, "", "![](" + file + ")", "", videoEnd}, eol)
 	if state == VideoNone {
 		return made + eol + body, true
 	}
@@ -249,8 +251,8 @@ func OtherEdits(before, after VideoBody, wrote bool) VideoOthers {
 	mine, theirs := 0, 0
 	for _, edit := range after.edits {
 		switch {
-		case slices.ContainsFunc(before.edits, func(old VideoEdit) bool { return old.ID == edit.ID }):
-		case edit.Mine:
+		case slices.ContainsFunc(before.edits, func(old VideoEdit) bool { return old.id == edit.id }):
+		case edit.mine:
 			mine++
 		default:
 			theirs++

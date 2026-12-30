@@ -30,7 +30,7 @@ func TestTheBodyIsReadWithItsHistoryEveryTime(t *testing.T) {
 	gh.say(bodyNode(`,"repository":{"isPrivate":true}` + edits(false)))
 	g := &GitHub{}
 	got, ok := g.PullBody("owner/name", 1)
-	want := pulls.NewVideoBody("a\r\nb", "abc", pulls.StateMerged, true, []pulls.VideoEdit{{ID: "E2", Mine: true}, {ID: "E3"}, {ID: "E4"}})
+	want := pulls.NewVideoBody("a\r\nb", "abc", pulls.StateMerged, true, []pulls.VideoEdit{pulls.NewVideoEdit("E2", true), pulls.NewVideoEdit("E3", false), pulls.NewVideoEdit("E4", false)})
 	if !ok || !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v %+v", ok, got)
 	}

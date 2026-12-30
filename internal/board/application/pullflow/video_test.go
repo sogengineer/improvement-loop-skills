@@ -39,7 +39,7 @@ func (h *fakeVideoHub) edit(body string) { h.record(body, false) }
 
 func (h *fakeVideoHub) record(body string, mine bool) {
 	h.body = body
-	h.edits = append(h.edits, pulls.VideoEdit{ID: fmt.Sprint("e", len(h.edits)), Mine: mine})
+	h.edits = append(h.edits, pulls.NewVideoEdit(fmt.Sprint("e", len(h.edits)), mine))
 }
 
 func (h *fakeVideoHub) Fresh(string, int) (boardview.Pull, bool) { return boardview.Pull{}, true }
