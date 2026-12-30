@@ -76,15 +76,19 @@ func Main(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 			"With neither, loops in the user settings file (~/.config/improvement-loop/board.json) are used"))
 		return exitUsage
 	}
-	if f.Parse(args) != nil || f.NArg() > 0 {
+	if f.Parse(args) != nil {
 		return usage()
+	}
+	// WHY: 空白で並べた2つ目の名前は位置引数になるので、数に入れないと例の無い断り方になる
+	if len(tailnet) > 0 {
+		tailnet = append(tailnet, f.Args()...)
 	}
 	names, err := tailnetNames(tailnet, *printOnce || *screenOnly)
 	if err != nil {
 		term.Fail(err)
 		return exitUsage
 	}
-	if *screenOnly && f.NFlag() > 1 {
+	if f.NArg() > 0 || *screenOnly && f.NFlag() > 1 {
 		return usage()
 	}
 	if *screenOnly {

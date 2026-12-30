@@ -7,9 +7,12 @@ package boardcli
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -26,7 +29,7 @@ func TestAWrongTailnetNameIsRefusedBeforeStarting(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cases := map[string][]string{
 		"2つ目": {"--tailscale-name", tailHost, "--tailscale-name", tailHost}, "--print": {"--tailscale-name", tailHost, "--print"},
-		"--screen": {"--screen", "--tailscale-name", tailHost},
+		"--screen": {"--screen", "--tailscale-name", tailHost}, "空白で2つ": {"--tailscale-name", tailHost, "other.example.ts.net"},
 	}
 	for _, given := range []string{"https://" + tailHost, tailHost + "/a", "*", "100.64.0.1", "mac", "MAC.example.ts.net", tailHost + ".", tailHost + ":443", tailHost + ":65536", ""} {
 		cases["名前 "+given] = []string{"--loops", t.TempDir(), "--tailscale-name=" + given}
@@ -110,6 +113,20 @@ func started(t *testing.T, lines int, args ...string) []string {
 	return out
 }
 
+// WHY: 空いている番号に任せると、出る URL の番号が正しいかを比べる相手が無い
+func freePort(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, port, err := net.SplitHostPort(ln.Addr().String())
+	if err := errors.Join(err, ln.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return port
+}
+
 func TestTheStartupLinesSayWhoCanSendOrders(t *testing.T) {
 	root := builtScreen(t)
 	// WHY: tailscale が入っていない機械でも起きることを、何も見つからない PATH で確かめる
@@ -120,12 +137,14 @@ func TestTheStartupLinesSayWhoCanSendOrders(t *testing.T) {
 	} {
 		t.Setenv("LC_ALL", locale)
 		for _, name := range []string{tailHost, tailHost + ":8443"} {
-			out := started(t, 2, "--loops", root, "--port", "0", "--tailscale-name", name)
-			if len(out) != 2 || !strings.HasPrefix(out[0], "http://127.0.0.1:") || out[1] != "https://"+name+"/ "+said {
+			port := freePort(t)
+			want := []string{"http://127.0.0.1:" + port + "/", "https://" + name + "/ " + said}
+			if out := started(t, 2, "--loops", root, "--port", port, "--tailscale-name", name); !slices.Equal(out, want) {
 				t.Errorf("%s: %q", locale, out)
 			}
 		}
-		if out := started(t, 1, "--loops", root, "--port", "0"); len(out) != 1 || !strings.HasPrefix(out[0], "http://127.0.0.1:") {
+		port := freePort(t)
+		if out := started(t, 1, "--loops", root, "--port", port); !slices.Equal(out, []string{"http://127.0.0.1:" + port + "/"}) {
 			t.Errorf("%s 名前なし: %q", locale, out)
 		}
 	}
