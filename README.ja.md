@@ -11,7 +11,7 @@
 
 **困りごとを置いておけば、AI が「選ぶ、確かめる、作る、PR を出す」まで無人で進めるスキル集です。**
 
-![版 1.30.0](https://img.shields.io/badge/版-1.30.0-3e481d?style=flat-square)
+![版 1.31.0](https://img.shields.io/badge/版-1.31.0-3e481d?style=flat-square)
 ![Claude Code のプラグイン](https://img.shields.io/badge/Claude_Code-プラグイン-74834a?style=flat-square)
 ![ライセンス MIT](https://img.shields.io/badge/ライセンス-MIT-74834a?style=flat-square)
 ![無人で回す](https://img.shields.io/badge/動かし方-無人で定時実行-f0ad0a?style=flat-square)
@@ -26,6 +26,8 @@
 </picture>
 
 人は要求を置き、できあがった PR と証拠を見てマージするかどうかを決めます。
+
+日本語と英語で使えます。ループが出す言葉は設定で決まり（`loopctl init --lang ja`）、AI が PR と問いを書くのは、その1つの言語だけです。Loop Board の表示の言語は、これとは別に選べます。詳しい文書は日本語だけです。
 
 | 読み手 | 最初に読むところ |
 |---|---|
@@ -69,7 +71,7 @@
 | 進行中の要求に追加の指定を送る。次の周への要求を出す | 「追加で指定する」 |
 | PR の概要・検査・本文を見る。Approve とマージは Mac のアプリから行う | 「マージと完了」 |
 
-見方は [Loop Board の README](skills/improvement-loop/board/README.md) にあります。
+表示の言語は、画面の「表示する言語」で切り替えます。見方は [Loop Board の README](skills/improvement-loop/board/README.md) にあります。
 
 ## 導入手順
 

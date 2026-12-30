@@ -1,6 +1,6 @@
 {
   "name": "improvement-loop-skills",
-  "version": "1.30.0",
+  "version": "1.31.0",
   "description": "A skill collection covering the whole improvement loop: turning human requests and improvement candidates into request sheets, scoring priority and deciding intake, checking the premises of adopted themes, requirement definition, design docs, implementation, independent review and PRs with evidence, as one skill per phase plus an orchestrator skill (improvement-loop) that calls them in order. A request that does not hold up is not patched to pass; AI proposals are deferred only when their priority is low (human requests are adopted even at low priority, and deferred only when they conflict with existing requirements or decisions, or are human refactorings that change behavior); of the adopted ones, only those whose premises hold up against the code move on to implementation. Each skill assumes subagents with separate roles running in parallel, and also works on its own.",
   "author": {
     "name": "sogengineer",
