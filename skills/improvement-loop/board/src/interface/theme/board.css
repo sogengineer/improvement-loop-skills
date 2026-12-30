@@ -490,7 +490,12 @@
 
   .lb-drawer-head:has(.lb-outline) > .lb-drawer-acts {
     flex: 1;
+    flex-wrap: wrap;
     justify-content: space-between;
+  }
+
+  .lb-drawer-head:has(.lb-outline) > .lb-drawer-acts > :last-child {
+    margin-inline-start: auto;
   }
 
   .lb-drawer-foot .lb-primary {

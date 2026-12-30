@@ -40,10 +40,23 @@ const boardSchema = z.object({
 /** 新設: 測る画面1つ。nav は狭い幅で左の一覧を、window は開く窓か、答えを替えて配る形（流用しない） */
 type Shot = { readonly route: string; readonly nav: boolean; readonly window?: z.infer<typeof windowKind> };
 
-const windowKind = z.enum(["ask", "modes", "solve", "foot", "pick", "talk", "mute", "lost", "ended", "broken"]);
+const windowKind = z.enum([
+  "ask",
+  "modes",
+  "solve",
+  "foot",
+  "pick",
+  "talk",
+  "mute",
+  "lost",
+  "ended",
+  "broken",
+  "reply",
+]);
 const windowSchema = windowKind.optional();
 const WINDOW_WIDTHS = [1440, 390];
 const EN_WINDOW_WIDTHS = [...WINDOW_WIDTHS, 1280, 1100];
+const REPLY_WIDTH = 390;
 const LOST_WIDTHS: ReadonlySet<number> = new Set([1440, 1264]);
 const LINKS = 40;
 const LANGUAGES = ["ja", "en"] as const;
@@ -148,7 +161,13 @@ function shotsOf(width: number, routes: readonly string[], windowWidths: readonl
     : [];
   const opened = width < NAV_OPEN_MAX ? [...closed, ...plain.map((route) => ({ route, nav: true }))] : closed;
   const lost: readonly Shot[] = LOST_WIDTHS.has(width) ? [{ route: "", nav: false, window: "lost" }] : [];
-  return [...opened, ...windows, ...lost];
+  const replies: readonly Shot[] =
+    width === REPLY_WIDTH
+      ? routes
+          .filter((route) => route.includes("item=") && !route.includes("view="))
+          .map((route) => ({ route, nav: false, window: "reply" as const }))
+      : [];
+  return [...opened, ...windows, ...lost, ...replies];
 }
 
 const MIME: Readonly<Record<string, string>> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
@@ -201,6 +220,14 @@ setTimeout(() => {
   for (const column of columns) {
     if (column.scrollWidth > column.clientWidth) out.push({ text: column.className, box: column.clientWidth, content: column.scrollWidth });
   }
+  if (asked.has("reply")) {
+    for (const e of document.querySelectorAll(".lb-drawer-head button, .lb-drawer-head a")) {
+      const rect = e.getBoundingClientRect();
+      if (rect.width > 0 && (rect.left < drawer.left - 1 || rect.right > drawer.right + 1)) {
+        out.push({ text: "引き出しの外: " + e.textContent.trim(), box: Math.round(drawer.right), content: Math.round(rect.right) });
+      }
+    }
+  }
   const page = document.documentElement;
   if (page.lang === "en") {
     for (const e of document.querySelectorAll(".lb-nav-name, .lb-station-name, .lb-rail-label, .lb-chip, .lb-col-head h2")) {
@@ -235,6 +262,7 @@ setTimeout(() => {
     && seen(".lb-nav-link") === (!narrow || asked.has("nav"))
     && (asked.has("ended") ? closed : steer ? steered : done ? ended : kanban)
     && (!asked.has("lost") || [...document.querySelectorAll(".lb-card .lb-chip")].some((e) => e.textContent.trim() === (document.documentElement.lang === "en" ? ${JSON.stringify(UNHEARD.en)} : ${JSON.stringify(UNHEARD.ja)})))
+    && (!asked.has("reply") || seen(".lb-drawer-acts .lb-outline"))
     && (!asked.has("ask") || seen(".lb-ask .lb-numbered > li"))
     && (!asked.has("modes") || seen(".lb-mode-list > li"))
     && (!asked.has("solve") || seen(".lb-solve .lb-spot"))
@@ -367,10 +395,10 @@ function feedBody(feed: string, path: string, window: Shot["window"], language: 
   return window === undefined ? body : (EDITS[window]?.(body, language) ?? body);
 }
 
-/** 測る言語は、Chrome の言語によらず保存で決める。追加の指定の画面だけ、送る欄の出る頭にする */
+/** 測る言語は、Chrome の言語によらず保存で決める。追加の指定と送れる引き出しだけ、送る欄の出る頭にする */
 function headOf({ route, window }: Shot, language: Language): string {
   const kept = `<script>localStorage.setItem("loop-board-language", "${language}")</script>`;
-  if (!route.includes("view=steer")) {
+  if (!route.includes("view=steer") && window !== "reply") {
     return `<head>${kept}`;
   }
   return (window === "talk" ? ANSWER_META + keptTalk(route, language) : ANSWER_META) + kept;
