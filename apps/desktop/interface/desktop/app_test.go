@@ -50,7 +50,7 @@ func TestGateHoldsOnlyReadsAndWritesUntilTheEnvironmentIsReady(t *testing.T) {
 	if served != 3 {
 		t.Fatalf("画面のファイルは待たせない: %d", served)
 	}
-	for _, path := range []string{"/board.json", "/theme.json?loop=k", "/pulls.json", "/pull.json"} {
+	for _, path := range []string{"/board.json", "/theme.json?loop=k", "/pulls.json", "/pull.json", "/video.json?loop=k"} {
 		send(http.MethodGet, path)
 	}
 	send(http.MethodPost, "/answer")
