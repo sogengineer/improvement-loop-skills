@@ -294,6 +294,7 @@ export type FlowFrame = { readonly width: number; readonly height: number };
 | PY8 | 送る口は Host・Origin（Host と同じ `http://` の組だけ）・Sec-Fetch-Site（あれば same-origin）・起動ごとの合言葉（配る index.html にだけ埋める）・`application/json`・64KiB までを全部確かめ、欠ければ何も記録しない。アプリの窓の中は POST に Origin と Content-Length が付かないので、無い Origin は通し（有れば同じ決まり）、長さは読んだ本文で確かめる | Go のテスト（負のテスト） |
 | PY9 | GitHub に聞くのは、リポジトリの今の名（`gh repo view`）と PR の今の様子（`gh api graphql`）だけで、どちらも読むだけ。名は1時間使い回す。聞けなければ前に聞けた名（無ければ `origin` の名）を使い、10分は聞き直さない。名を待つのは読みを始めてから3秒までで、過ぎた後のまだ聞いていないリポジトリは次の読みで聞く。PR は5秒で諦め、リポジトリごとに1回の問い合わせに番号を並べて聞き、同じリポジトリへの問い合わせは同時に1本にする。一覧（`pulls.json`）は本文・題・検査の名を聞かない。merged と読めた PR は聞き直さず、ほかは10秒使い回す（前に見ていない番号が混じれば聞く）。聞けなければ前に読めた値を返し（開いている PR の「コンフリクトなし」は `unknown` に替える）、10秒は聞き直さない。値の無い番号があるリポジトリは聞けなかったとし、検査の欄だけを返せない PR の検査は `unknown` にする。画面の読みを、ネットワークの待ちで止めないため | Go のテスト |
 | PY7 | Go の層の決まりに従う（interface の層） | archrule・gorules（`go test ./internal/archrule`・`loopctl dev lintrun`） |
+| PY10 | 起動の引数で受ける名前は、`.ts.net` で終わる完全な名前1つ（443 でない番号は付けてよい）だけ。指定しても待ち受けは変えない。名前を指定した起動では、PY8 の Origin に `https://` の1組が加わり、`Tailscale-Funnel-Request` の付いた要求は読む口も含めて断る。`X-Forwarded-*` と `Tailscale-User-*` は判断に使わない（手元の番地へ直に来た要求では偽れる） | Go のテスト（負のテスト・プロパティテスト） |
 
 ## 15. 手本と違える所
 
