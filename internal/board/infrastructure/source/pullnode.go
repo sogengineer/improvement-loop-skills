@@ -56,7 +56,40 @@ type pullNode struct {
 			} `json:"commit"`
 		} `json:"nodes"`
 	} `json:"commits"`
+	Repository *struct {
+		IsPrivate bool `json:"isPrivate"`
+	} `json:"repository"`
+	Edits *struct {
+		PageInfo struct {
+			HasNextPage bool `json:"hasNextPage"`
+		} `json:"pageInfo"`
+		Nodes []struct {
+			ID        string     `json:"id"`
+			CreatedAt *time.Time `json:"createdAt"`
+		} `json:"nodes"`
+	} `json:"userContentEdits"`
 	partial bool
+}
+
+func (n pullNode) body() (pulls.VideoBody, bool) {
+	states := map[string]string{"OPEN": pullOpen, "MERGED": pullMerged, "CLOSED": pullClosed}
+	state, known := states[n.State]
+	if !known || n.Body == nil || n.HeadRefOid == nil {
+		return pulls.NewVideoBody("", "", "", false, nil), false
+	}
+	// WHY: 答えが無いときは公開とする。非公開と言い切ると、見ないまま上げられる
+	private := n.Repository != nil && n.Repository.IsPrivate
+	var history []string
+	if n.Edits != nil && !n.partial && !n.Edits.PageInfo.HasNextPage {
+		history = []string{}
+		for _, edit := range n.Edits.Nodes {
+			// WHY: 作ったときの行は最初の直しで増える。数えると、直した人がいないのに知らせる
+			if edit.CreatedAt == nil || n.CreatedAt == nil || !edit.CreatedAt.Equal(*n.CreatedAt) {
+				history = append(history, edit.ID)
+			}
+		}
+	}
+	return pulls.NewVideoBody(*n.Body, *n.HeadRefOid, pulls.State(state), private, history), true
 }
 
 type rollupNode struct {
