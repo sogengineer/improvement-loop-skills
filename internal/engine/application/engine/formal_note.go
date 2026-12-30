@@ -177,12 +177,9 @@ func formalNoteFigure(entries []domain.Entry, round int) (message.Text, bool) {
 			examples += len(r.Design.FormalCheck.Counterexamples)
 		}
 	}
-	part := func(verdict string) []any {
-		t := tallies[verdict]
-		return []any{t.designs, t.tokens, t.returned}
-	}
-	args := append(append(part(formalNoteChecked), part(formalNoteNotNeeded)...), part(formalNoteSkipped)...)
+	checked, notNeeded, skipped := tallies[formalNoteChecked], tallies[formalNoteNotNeeded], tallies[formalNoteSkipped]
 	return message.New("した %d 件（トークン %d・設計へ戻った %d 回）・しなかった %d 件（トークン %d・設計へ戻った %d 回）・飛ばした %d 件（トークン %d・設計へ戻った %d 回）・見つかった反例 %d 件",
 		"verified %d (tokens %d, returned to design %d), not needed %d (tokens %d, returned to design %d), skipped %d (tokens %d, returned to design %d), counterexamples found %d",
-		append(args, examples)...), found
+		checked.designs, checked.tokens, checked.returned, notNeeded.designs, notNeeded.tokens, notNeeded.returned,
+		skipped.designs, skipped.tokens, skipped.returned, examples), found
 }
