@@ -290,6 +290,15 @@ func OwnWrite(before, after VideoBody) (wrote, sure bool) {
 	return mine > 0, mine > 0 || theirs > 0
 }
 
+// WHY: 押し直しは何も起きていない時だけ書く。履歴が無いと、付けて外された後を見分けられない
+func Untouched(before, now VideoBody) bool {
+	if before.text != now.text || !before.historyKnown || !now.historyKnown {
+		return false
+	}
+	mine, theirs := newEdits(before, now)
+	return mine == 0 && theirs == 0
+}
+
 func newEdits(before, after VideoBody) (mine, theirs int) {
 	for _, edit := range after.edits {
 		switch {

@@ -31,6 +31,7 @@ export type VideoView =
       readonly body: VideoState;
       readonly attach: "attach" | "replace" | null;
       readonly remove: boolean;
+      readonly mark: string;
       readonly busy: boolean;
       readonly status: VideoStatus | null;
       readonly openPull: boolean;
@@ -75,7 +76,8 @@ function retryOf(video: VideoBoard, item: Item, number: number, status: VideoSta
     return null;
   }
   if (status.act === "remove") {
-    return { act: "remove", item, number };
+    const seen = video.marks[videoKey(item, number)];
+    return seen === undefined ? null : { act: "remove", item, number, seen };
   }
   const pick = video.picks[videoKey(item, number)];
   return pick === undefined ? null : { act: "attach", item, number, pick };
@@ -109,6 +111,7 @@ function panelOf({ item, pulls, video }: VideoLook): VideoView | null {
     body: pull.video,
     attach: ATTACH_OF[pull.video],
     remove: pull.video === "attached" || pull.video === "partial",
+    mark: pull.videoMark ?? "",
     busy: status?.kind === "choosing" || status?.kind === "working",
     status,
     openPull: pull.video === "broken" || needsPull(status),

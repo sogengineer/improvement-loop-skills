@@ -4,6 +4,7 @@ package boardhttp
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
@@ -30,10 +31,19 @@ import (
 const (
 	videoAssetURL = "https://github.com/user-attachments/assets/v1"
 	videoHuman    = "人の本文\n"
-	videoMP4      = "\x00\x00\x00\x18ftypisom0123456789ab\x00\x00\x00\x08moov"
 	mergedLane    = "r1/乙"
 	openLane      = "r1/丙"
 )
+
+func videoBox(kind string, body ...string) string {
+	inside := strings.Join(body, "")
+	return string(binary.BigEndian.AppendUint32(nil, uint32(len(inside)+8))) + kind + inside
+}
+
+// WHY: 映像のトラックと中身の無いファイルは断られるので、通る見本は一通りの箱を持つ
+var videoMP4 = videoBox("ftyp", "isom0123456789ab") + videoBox("mdat", "frame") + videoBox("moov", videoBox("mvhd", "0000"),
+	videoBox("trak", videoBox("mdia", videoBox("hdlr", "\x00\x00\x00\x00\x00\x00\x00\x00vide"),
+		videoBox("minf", videoBox("stbl", videoBox("stsd", "\x00\x00\x00\x00\x00\x00\x00\x01"))))))
 
 // WHY: 本物の gh が PATH に残ると試験が GitHub へ書くので、偽の gh を必ず先頭に置く
 const videoGH = `
@@ -332,7 +342,8 @@ func TestDetachingUploadsNothingAndMergeJudgementNeverChanges(t *testing.T) {
 	s.expect("付ける", s.send(openLane, string(pullflow.VideoAttach), 9, s.picked(openLane, 9)), 202, started)
 	s.done(openLane)
 	attached, shown := look()
-	s.expect("外す", s.send(openLane, string(pullflow.VideoRemove), 9, ""), 202, started)
+	removing, _ := json.Marshal(videoAsked{Lane: openLane, Act: string(pullflow.VideoRemove), Number: 9, Seen: pullflow.VideoSeen(s.read("body"))}) // WHY: 字と数だけなので失敗しない
+	s.expect("外す", s.ask(http.MethodPost, videoPath+"?loop=a", string(removing), nil), 202, started)
 	if job := s.done(openLane); job.Result != pulls.VideoDone || job.Act != pullflow.VideoRemove {
 		t.Fatalf("%+v", job)
 	}
@@ -352,6 +363,7 @@ func TestAFileThatIsNotAWholeMP4IsRefused(t *testing.T) {
 	for name, content := range map[string]string{
 		"形の名の後で切れた": "\x00\x00\x00\x18ftypisom",
 		"ftyp だけ":   videoMP4[:24],
+		"空の moov":   videoMP4[:24] + videoBox("moov"),
 		"中身の途中で切れた": videoMP4 + "\x00\x00\x10\x00mdat",
 		"画像の形":      "\x00\x00\x00\x18ftypavif0123456789ab\x00\x00\x00\x08moov",
 	} {

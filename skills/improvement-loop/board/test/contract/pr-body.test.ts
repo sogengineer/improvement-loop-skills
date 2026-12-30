@@ -201,33 +201,33 @@ describe("性質", () => {
 describe("解説動画の目印", () => {
   const url = "https://github.com/user-attachments/assets/0123";
   const block = (eol: string): string =>
-    [
-      "<!-- loop-board:video:start head=ab12 -->",
-      "## 解説動画",
-      "",
-      `![](${url})`,
-      "",
-      "<!-- loop-board:video:end -->",
-    ].join(eol);
+    ["<!-- loop-board:video:start head=ab12 -->", "## 解説動画", "", url, "", "<!-- loop-board:video:end -->"].join(
+      eol,
+    );
 
-  it("間を1つの動画にして、URL も目印も見出しも出さない", () => {
+  it("動画の URL の行を動画にして、URL も目印も出さない", () => {
     for (const eol of ["\n", "\r\n"]) {
       const parts = read(`${block(eol)}${eol}人の本文`);
-      expect(parts).toEqual([{ video: true }, "人の本文"]);
-      expect(JSON.stringify(parts)).not.toMatch(/loop-board|user-attachments|解説動画/);
+      expect(parts).toEqual(["## 解説動画", { video: true }, "人の本文"]);
+      expect(JSON.stringify(parts)).not.toMatch(/loop-board|user-attachments/);
     }
-    expect(read(`前\n${block("\n")}`)).toEqual(["前", { video: true }]);
-    expect(read(`<details>${block("\n")}`)).not.toContainEqual({ video: true });
   });
 
-  it("コードの囲みの中の目印は、字のまま残す", () => {
+  it("終わりの目印が無い壊れた本文でも、URL を字で出さない", () => {
+    const broken = block("\n").replace("\n<!-- loop-board:video:end -->", "");
+    expect(read(broken)).toEqual(["## 解説動画", { video: true }]);
+  });
+
+  it("URL の無い場所だけの本文は、動画にしない", () => {
+    expect(read(block("\n").replace(url, "![](foo.mp4)"))).toEqual(["## 解説動画\n\n![](foo.mp4)"]);
+  });
+
+  it("コードの囲みの中の目印と URL は、字のまま残す", () => {
     const fenced = `${fence}\n${block("\n")}\n${fence}`;
     expect(read(fenced)).toEqual([fenced]);
   });
 
-  it("行の頭に無い目印や、終わりの無い目印は、ただのコメントにする", () => {
-    expect(read("字 <!-- loop-board:video:start head=a --> 中 <!-- loop-board:video:end -->")).toEqual(["字  中"]);
-    expect(read("<!-- loop-board:video:start head=a -->\n中")).toEqual(["中"]);
+  it("コメントは字に出さない", () => {
     expect(read("<!-- ほかのコメント -->中")).toEqual(["中"]);
   });
 });

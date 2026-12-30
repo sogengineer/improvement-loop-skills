@@ -138,9 +138,16 @@ func perform(t *testing.T, f *VideoFlow, number int, work func(context.Context),
 	return job
 }
 
+// WHY: 今の本文を見て確かめの窓を開き、そのまま押す
 func remove(t *testing.T, f *VideoFlow) VideoJob {
 	t.Helper()
-	work, refused := f.Remove("o/r", 1)
+	hub, _ := f.GitHub.(*fakeVideoHub)
+	return removeSeen(t, f, VideoSeen(hub.body))
+}
+
+func removeSeen(t *testing.T, f *VideoFlow, seen string) VideoJob {
+	t.Helper()
+	work, refused := f.Remove("o/r", 1, seen)
 	return perform(t, f, 1, work, refused)
 }
 
@@ -265,14 +272,15 @@ func TestRemovingAgainAfterNoReplyStillReportsOtherEdits(t *testing.T) {
 	attachOnce(t, f, choose(t, f))
 	hub.beforeWrite = func() { hub.edit(hub.body + "\n足した") }
 	hub.downAfterWrite = true
-	if job := remove(t, f); job.Result != pulls.VideoUnknown {
+	seen := VideoSeen(hub.body)
+	if job := removeSeen(t, f, seen); job.Result != pulls.VideoUnknown {
 		t.Fatalf("%+v", job)
 	}
-	if job := remove(t, f); job.Result != pulls.VideoUnchanged || job.Refused != pulls.VideoUnreadable {
+	if job := removeSeen(t, f, seen); job.Result != pulls.VideoUnchanged || job.Refused != pulls.VideoUnreadable {
 		t.Fatalf("%+v", job)
 	}
 	hub.down = false
-	if job := remove(t, f); job.Result != pulls.VideoDone || job.Others != pulls.VideoEdited || hub.writes != 2 {
+	if job := removeSeen(t, f, seen); job.Result != pulls.VideoDone || job.Others != pulls.VideoEdited || hub.writes != 2 {
 		t.Fatalf("%+v %d", job, hub.writes)
 	}
 }
@@ -295,12 +303,12 @@ func TestOnlyOneWorkRunsForAPullAtATime(t *testing.T) {
 	pick := choose(t, f)
 	work, _ := f.Attach(pick, message.Japanese)
 	_, again := f.Attach(pick, message.Japanese)
-	_, removed := f.Remove("o/r", 1)
+	_, removed := f.Remove("o/r", 1, "")
 	_, chosen := f.Choose("o/r", 1, "/b.mp4")
 	if again != pulls.VideoBusy || removed != pulls.VideoBusy || chosen != pulls.VideoBusy {
 		t.Fatal("2つ目が通った", again, removed, chosen)
 	}
-	if _, other := f.Remove("o/r", 2); other != pulls.VideoAccepted {
+	if _, other := f.Remove("o/r", 2, ""); other != pulls.VideoAccepted {
 		t.Fatal("違う PR まで止めた")
 	}
 	f.Cancel(pick)
@@ -383,6 +391,54 @@ func TestChoosingAgainAndCancelingKeepsTheTriedCopyForRetry(t *testing.T) {
 	hub.down, hub.downAfterWrite = false, false
 	f.Cancel(choose(t, f))
 	if job := attachOnce(t, f, pick); job.Result != pulls.VideoDone || hub.uploads != 1 {
+		t.Fatalf("%+v %d", job, hub.uploads)
+	}
+}
+
+func TestRetryingARemoveNeverDeletesAnotherVideo(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	attachOnce(t, f, choose(t, f))
+	seen := VideoSeen(hub.body)
+	hub.downAfterWrite, hub.lose = true, context.DeadlineExceeded
+	removeSeen(t, f, seen)
+	hub.down, hub.downAfterWrite, hub.lose = false, false, nil
+	hub.edit(otherVideo("abc"))
+	job := removeSeen(t, f, seen)
+	if job.Result == pulls.VideoDone || job.Others != pulls.VideoEdited || hub.writes != 2 {
+		t.Fatalf("%+v %d", job, hub.writes)
+	}
+}
+
+func TestAVideoSwappedWhileConfirmingIsNotRemoved(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	attachOnce(t, f, choose(t, f))
+	seen := VideoSeen(hub.body)
+	hub.edit(otherVideo("abc"))
+	if job := removeSeen(t, f, seen); job.Refused != pulls.VideoChanged || hub.writes != 1 {
+		t.Fatalf("%+v %d", job, hub.writes)
+	}
+}
+
+func TestRetryingAfterAnotherRemovedTheVideoNeverUploadsAgain(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	pick := choose(t, f)
+	hub.downAfterWrite, hub.lose = true, context.DeadlineExceeded
+	attachOnce(t, f, pick)
+	hub.down, hub.downAfterWrite, hub.lose = false, false, nil
+	hub.edit("x")
+	job := attachOnce(t, f, pick)
+	if job.Result != pulls.VideoUnchanged || job.Others != pulls.VideoEdited || hub.uploads != 1 || hub.body != "x" {
+		t.Fatalf("%+v %d %q", job, hub.uploads, hub.body)
+	}
+}
+
+func TestRetryingAfterGitHubRefusedUploadsAgain(t *testing.T) {
+	f, hub, _ := newVideoFlow("x")
+	pick := choose(t, f)
+	hub.refuse = errNoReply
+	attachOnce(t, f, pick)
+	hub.refuse = nil
+	if job := attachOnce(t, f, pick); job.Result != pulls.VideoDone || hub.uploads != 2 {
 		t.Fatalf("%+v %d", job, hub.uploads)
 	}
 }

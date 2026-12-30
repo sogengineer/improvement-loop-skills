@@ -6,6 +6,7 @@ package pullflow
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
 	"sync"
@@ -64,6 +65,8 @@ type VideoJob struct {
 	Said    string             `json:"said"`
 	// WHY: 返事の無かった外すを押し直すと、前の読みと比べないと別の直しを見落とす
 	before *pulls.VideoBody
+	// WHY: 確かめ直して別の動画を外す押しに、前の動画の読みを持ち越さない
+	seen string
 }
 
 type videoKey struct {
@@ -218,15 +221,22 @@ func (f *VideoFlow) dropLocked(key videoKey, spare func(string, *videoPick) bool
 	}
 }
 
-func (f *VideoFlow) Remove(repo string, number int) (func(context.Context), pulls.VideoRefusal) {
+// WHY: 画面は見た動画をこの値で返す。本文を丸ごと送らせると、長い本文で送る口の上限を超える
+func VideoSeen(body string) string {
+	sum := sha256.Sum256([]byte(pulls.VideoMarked(body)))
+	return hex.EncodeToString(sum[:])
+}
+
+// WHY: seen は確かめの窓で見た動画。無いと、窓を開いた後に付いた別の動画を消す
+func (f *VideoFlow) Remove(repo string, number int, seen string) (func(context.Context), pulls.VideoRefusal) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	key := videoKey{repo, number}
-	started := VideoJob{Act: VideoRemove}
-	if last := f.jobs[key]; last.Act == VideoRemove && last.Result != pulls.VideoDone {
+	started := VideoJob{Act: VideoRemove, seen: seen}
+	if last := f.jobs[key]; last.Act == VideoRemove && last.Result != pulls.VideoDone && last.seen == seen {
 		started.before = last.before
 	}
-	return f.startLocked(key, started, func(ctx context.Context) VideoJob { return f.remove(ctx, key, started.before) })
+	return f.startLocked(key, started, func(ctx context.Context) VideoJob { return f.remove(ctx, key, seen, started.before) })
 }
 
 // WHY: 確かめと受け付けを同じ鍵の中で行う。離すと、同じ PR への2つが同時に走る
@@ -242,7 +252,7 @@ func (f *VideoFlow) startLocked(key videoKey, started VideoJob, do func(context.
 	f.jobs[key] = started
 	return func(ctx context.Context) {
 		job := do(ctx)
-		job.Act, job.Turn = started.Act, started.Turn
+		job.Act, job.Turn, job.seen = started.Act, started.Turn, started.seen
 		f.finish(key, job)
 	}, pulls.VideoAccepted
 }
@@ -310,6 +320,10 @@ func (f *VideoFlow) attach(ctx context.Context, pick *videoPick, heading string)
 			f.GitHub.Fresh(repo, number)
 			return VideoJob{Result: pulls.VideoUnknown}
 		}
+		if !pulls.Untouched(*tried, before) {
+			f.GitHub.Fresh(repo, number)
+			return stale(*tried, before)
+		}
 	}
 	if refused := f.refusalBeforeUpload(pick, before); refused != pulls.VideoAccepted {
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: refused}
@@ -343,7 +357,17 @@ func (f *VideoFlow) refusalBeforeUpload(pick *videoPick, before pulls.VideoBody)
 	return pulls.VideoAccepted
 }
 
-func (f *VideoFlow) remove(ctx context.Context, key videoKey, last *pulls.VideoBody) VideoJob {
+// WHY: 前の試行の後に何かが起きた押し直しは書かない。外された動画を付け直し、別の動画を消しうる
+func stale(tried, now pulls.VideoBody) VideoJob {
+	state, _ := pulls.VideoIn(now.Text())
+	return VideoJob{
+		Result:  pulls.VideoResultOf(false, now.Text() != tried.Text(), state),
+		Others:  pulls.OtherEdits(tried, now, false),
+		Refused: pulls.VideoChanged,
+	}
+}
+
+func (f *VideoFlow) remove(ctx context.Context, key videoKey, seen string, last *pulls.VideoBody) VideoJob {
 	before, ok := f.GitHub.PullBody(key.repo, key.number)
 	if !ok {
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: pulls.VideoUnreadable, before: last}
@@ -357,6 +381,14 @@ func (f *VideoFlow) remove(ctx context.Context, key videoKey, last *pulls.VideoB
 			return outcome(*last, before, true, nil)
 		}
 		return VideoJob{Result: pulls.VideoDone}
+	}
+	if last != nil && !pulls.Untouched(*last, before) {
+		f.GitHub.Fresh(key.repo, key.number)
+		return stale(*last, before)
+	}
+	if VideoSeen(before.Text()) != seen {
+		f.GitHub.Fresh(key.repo, key.number)
+		return VideoJob{Result: pulls.VideoUnchanged, Refused: pulls.VideoChanged}
 	}
 	body, _ := pulls.WithoutVideo(before.Text()) // WHY: 壊れた目印は上で断っている
 	sent := f.GitHub.WriteBody(key.repo, key.number, body)

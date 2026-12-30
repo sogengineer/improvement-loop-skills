@@ -77,6 +77,8 @@ type PullDetail struct {
 	Runs      []CheckRun `json:"runs"`
 	// WHY: 画面で本文から判定し直すと、Go の目印の読みとずれる
 	Video pulls.VideoState `json:"video"`
+	// WHY: 外すときに返させ、見た後に替わった動画を消さない
+	VideoMark string `json:"videoMark,omitempty"`
 }
 
 // WHY: 打ち切りに付けると、捨てた変更の PR を書き換える

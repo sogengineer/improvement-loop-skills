@@ -19,7 +19,7 @@ const item = { loop: "1", lane: "r1/a" };
 const key = videoKey(item, 4);
 const choose: VideoAsk = { act: "choose", item, number: 4, repo: "o/r", replacing: false };
 const attach: VideoAsk = { act: "attach", item, number: 4, pick: "ab" };
-const remove: VideoAsk = { act: "remove", item, number: 4 };
+const remove: VideoAsk = { act: "remove", item, number: 4, seen: "s" };
 const review = (open: boolean): VideoReply => ({
   kind: "review",
   review: { pick: "ab", name: new FreeText("a.mp4"), size: 3, public: open },
@@ -160,7 +160,8 @@ describe("見直し", () => {
 
   it("窓を閉じる", () => {
     expect(run(...opened(), { type: "videoClosed" }).dialog).toBeNull();
-    expect(run({ type: "videoRemoveAsked", item, number: 4 }).dialog).toEqual({ kind: "remove", item, number: 4 });
+    const asked = run({ type: "videoRemoveAsked", item, number: 4, seen: "s" });
+    expect(asked.dialog).toEqual({ kind: "remove", item, number: 4, seen: "s" });
   });
 
   it("選ぶ窓をやめたら覚えを消し、選び直しの断りは窓にも出す", () => {

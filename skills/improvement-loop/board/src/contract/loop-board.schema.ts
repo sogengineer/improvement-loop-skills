@@ -300,6 +300,7 @@ const pullDetail = z.object({
   deletions: int,
   runs: z.array(z.object({ name: free, state: z.enum(["passed", "failed", "running"]) })),
   video: z.enum(["none", "attached", "partial", "broken"]),
+  videoMark: z.string().optional(),
 });
 
 export const themePullsSchema = z.object({

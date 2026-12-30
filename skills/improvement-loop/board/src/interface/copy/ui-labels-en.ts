@@ -1124,7 +1124,7 @@ const VIDEO_REFUSALS: Copy["VIDEO_REFUSALS"] = {
   unreadable: "Couldn't read the file or the PR body.",
   noPick: "The chosen file is gone. Choose it again.",
   nowPublic: "Everyone can see it now, unlike when you reviewed it. Choose it again.",
-  changed: "The video in the PR body changed after you reviewed it. Choose it again.",
+  changed: "The PR body changed after you checked it, or that couldn't be confirmed. Nothing was written; start over.",
 };
 
 const VIDEO_OTHERS = {
@@ -1134,7 +1134,11 @@ const VIDEO_OTHERS = {
 } as const;
 
 const VIDEO_HEADS = {
-  attach: { done: "Attached.", unchanged: "Not attached.", unknown: "Couldn't check whether it was attached." },
+  attach: {
+    done: "Attached.",
+    unchanged: "The chosen video wasn't attached.",
+    unknown: "Couldn't check whether it was attached.",
+  },
   remove: { done: "Removed.", unchanged: "Not removed.", unknown: "Couldn't check whether it was removed." },
 } as const;
 

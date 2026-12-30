@@ -75,7 +75,7 @@ function Picker({ view, onVideoScreen }: { readonly view: Panel } & Pick<Moves, 
 
 function Buttons({ view, onVideo, onVideoScreen }: { readonly view: Panel } & Moves): ReactNode {
   const { VIDEO } = useCopy();
-  const { item, number, repo, attach, remove, busy } = view;
+  const { item, number, repo, attach, remove, mark, busy } = view;
   return (
     <div className="lb-video-acts">
       {attach !== null && (
@@ -97,7 +97,7 @@ function Buttons({ view, onVideo, onVideoScreen }: { readonly view: Panel } & Mo
           label={VIDEO.remove}
           isDisabled={busy}
           onClick={() => {
-            onVideoScreen({ type: "videoRemoveAsked", item, number });
+            onVideoScreen({ type: "videoRemoveAsked", item, number, seen: mark });
           }}
         />
       )}

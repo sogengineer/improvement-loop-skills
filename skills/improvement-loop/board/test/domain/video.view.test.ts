@@ -129,7 +129,9 @@ describe("今の様子", () => {
     for (const result of ["unknown", "unchanged"] as const) {
       expect(panel(withJob({ result }, picks)).retry).toEqual({ act: "attach", item, number: 1, pick: "ab" });
       expect(panel(withJob({ result })).retry).toBeNull();
-      expect(panel(withJob({ result, act: "remove" })).retry).toEqual({ act: "remove", item, number: 1 });
+      expect(panel(withJob({ result, act: "remove" })).retry).toBeNull();
+      const marked = { board: { jobs: { [key]: job({ result, act: "remove" }) }, marks: { [key]: "s" } } };
+      expect(panel(marked).retry).toEqual({ act: "remove", item, number: 1, seen: "s" });
     }
     expect(panel(withJob({ result: "unchanged", refused: "busy" }, picks))).toMatchObject({
       retry: null,

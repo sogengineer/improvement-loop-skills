@@ -7,7 +7,7 @@ import { itemKey } from "@/domain/sending";
 export type VideoAsk = { readonly item: Item; readonly number: number } & (
   | { readonly act: "choose"; readonly repo: string; readonly replacing: boolean }
   | { readonly act: "attach"; readonly pick: string }
-  | { readonly act: "remove" }
+  | { readonly act: "remove"; readonly seen: string }
   | { readonly act: "cancel"; readonly pick: string }
 );
 
@@ -34,7 +34,7 @@ export type VideoDialogState =
       readonly unplayable: boolean;
       readonly note: VideoNote | null;
     }
-  | { readonly kind: "remove"; readonly item: Item; readonly number: number };
+  | { readonly kind: "remove"; readonly item: Item; readonly number: number; readonly seen: string };
 
 /** 新設: 解説動画の画面の状態。鍵は要求と PR の番号（流用しない） */
 export type VideoBoard = {
@@ -42,11 +42,12 @@ export type VideoBoard = {
   readonly notes: Readonly<Record<string, VideoNote>>;
   readonly jobs: Readonly<Record<string, VideoJob>>;
   readonly picks: Readonly<Record<string, string>>;
+  readonly marks: Readonly<Record<string, string>>;
   readonly seen: Readonly<Record<string, number>>;
   readonly selected: Readonly<Record<string, number>>;
 };
 
-export const NO_VIDEO: VideoBoard = { dialog: null, notes: {}, jobs: {}, picks: {}, seen: {}, selected: {} };
+export const NO_VIDEO: VideoBoard = { dialog: null, notes: {}, jobs: {}, picks: {}, marks: {}, seen: {}, selected: {} };
 
 export type VideoAction =
   | { readonly type: "videoSelected"; readonly item: Item; readonly number: number }
@@ -55,7 +56,7 @@ export type VideoAction =
   | { readonly type: "videoHeard"; readonly item: Item; readonly fetched: VideoFetch }
   | { readonly type: "videoPlayed"; readonly ranges: readonly PlayedRange[]; readonly duration: number }
   | { readonly type: "videoUnplayable" }
-  | { readonly type: "videoRemoveAsked"; readonly item: Item; readonly number: number }
+  | { readonly type: "videoRemoveAsked"; readonly item: Item; readonly number: number; readonly seen: string }
   | { readonly type: "videoClosed" };
 
 export type PlayedRange = readonly [number, number];
@@ -124,8 +125,9 @@ function asked(video: VideoBoard, ask: VideoAsk): VideoBoard {
     case "remove": {
       const sent = noted(video, key, { kind: "sending", act: ask.act });
       const picks = ask.act === "attach" ? { ...sent.picks, [key]: ask.pick } : sent.picks;
+      const marks = ask.act === "remove" ? { ...sent.marks, [key]: ask.seen } : sent.marks;
       const seen = { ...sent.seen, [key]: video.jobs[key]?.turn ?? video.seen[key] ?? 0 };
-      return { ...sent, dialog: null, picks, seen, jobs: without(sent.jobs, key) };
+      return { ...sent, dialog: null, picks, marks, seen, jobs: without(sent.jobs, key) };
     }
   }
 }
@@ -211,7 +213,7 @@ export function videoReduced(video: VideoBoard, action: VideoAction): VideoBoard
     case "videoUnplayable":
       return video.dialog?.kind === "review" ? { ...video, dialog: { ...video.dialog, unplayable: true } } : video;
     case "videoRemoveAsked":
-      return { ...video, dialog: { kind: "remove", item: action.item, number: action.number } };
+      return { ...video, dialog: { kind: "remove", item: action.item, number: action.number, seen: action.seen } };
     case "videoClosed":
       return { ...video, dialog: null };
   }

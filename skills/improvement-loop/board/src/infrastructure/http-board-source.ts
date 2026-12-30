@@ -197,6 +197,7 @@ const videoBody = (ask: VideoAsk): object => ({
   act: ask.act,
   number: ask.number,
   pick: ask.act === "attach" || ask.act === "cancel" ? ask.pick : "",
+  ...(ask.act === "remove" ? { seen: ask.seen } : {}),
 });
 
 /** choose の返りは人がファイルを選び終えるまで来ないので、長く待つ */

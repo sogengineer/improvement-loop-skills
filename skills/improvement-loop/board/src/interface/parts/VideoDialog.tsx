@@ -186,7 +186,7 @@ export function VideoDialog({
         act={VIDEO.remove}
         onAct={() => {
           if (dialog?.kind === "remove") {
-            onVideo({ act: "remove", item: dialog.item, number: dialog.number });
+            onVideo({ act: "remove", item: dialog.item, number: dialog.number, seen: dialog.seen });
           }
         }}
       >

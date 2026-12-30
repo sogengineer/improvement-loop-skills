@@ -125,6 +125,20 @@ describe("様子を読む", () => {
     expect(types(t.actions).filter((type) => type === "detailed")).toHaveLength(1);
   });
 
+  it("遅れて届いた前の読みは捨てて、出た結果を残す", async () => {
+    const t = given();
+    const answers: ((fetched: VideoFetch) => void)[] = [];
+    const fetchVideoJobs = (): Promise<VideoFetch> => new Promise((resolve) => answers.push(resolve));
+    const deps = { ...t.deps, source: { ...t.source, fetchVideoJobs } };
+    const older = watchVideo(deps, t.flights, t.dispatch, item, false);
+    const newer = watchVideo(deps, t.flights, t.dispatch, item, false);
+    answers[1]?.(jobs(false));
+    await newer;
+    answers[0]?.(jobs(true));
+    await older;
+    expect(t.state().video.jobs[videoKey(item, 4)]).toMatchObject({ working: false, result: "done" });
+  });
+
   it("本文を聞かない開き方なら、本文は読まない", async () => {
     const t = given({ videos: [jobs(false)] });
     const deps = { ...t.deps, opened: () => openDetail(item, false) };
@@ -147,7 +161,7 @@ describe("送る", () => {
 
   it("返りを失っても様子は読み、断られたら読まない", async () => {
     const lost = given({ videos: [jobs(false)], reply: () => Promise.reject(new Error("x")) });
-    sendVideo(lost.deps, lost.flights, lost.dispatch, { act: "remove", item, number: 4 });
+    sendVideo(lost.deps, lost.flights, lost.dispatch, { act: "remove", item, number: 4, seen: "s" });
     await settle();
     expect(types(lost.actions)).toContain("videoHeard");
     const refused = given({ reply: () => Promise.resolve({ kind: "refused", why: "busy" }) });

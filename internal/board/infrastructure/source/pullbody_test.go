@@ -73,3 +73,14 @@ func TestWhatGitHubDoesNotAnswerIsNotTakenAsSafe(t *testing.T) {
 		}
 	}
 }
+
+func TestAnEditInTheSecondThePullWasMadeIsNotTakenForTheCreation(t *testing.T) {
+	gh := newFakeGitHub(t)
+	gh.say(bodyNode(`,"userContentEdits":{"pageInfo":{"hasNextPage":false},"nodes":[` +
+		`{"id":"E3","createdAt":"2026-01-03T00:00:00Z","editor":{"isViewer":true}},` +
+		`{"id":"E2","createdAt":"2026-01-02T03:04:05Z","editor":{}},{"id":"E1","createdAt":"2026-01-02T03:04:05Z"}]}`))
+	got, ok := (&GitHub{}).PullBody("owner/name", 1)
+	if !ok || pulls.OtherEdits(got, got, false) != pulls.VideoUnchecked {
+		t.Fatalf("%v %+v", ok, got)
+	}
+}

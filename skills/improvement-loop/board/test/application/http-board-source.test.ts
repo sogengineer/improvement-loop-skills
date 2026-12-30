@@ -387,7 +387,7 @@ describe("解説動画の口", () => {
     const asks = [
       { act: "choose", item, number: 4, repo: "o/r", replacing: true },
       { act: "attach", item, number: 4, pick: "ab" },
-      { act: "remove", item, number: 4 },
+      { act: "remove", item, number: 4, seen: "s" },
       { act: "cancel", item, number: 4, pick: "ab" },
     ] as const;
     for (const ask of asks) {
@@ -400,12 +400,12 @@ describe("解説動画の口", () => {
         ["attach", "ab"],
         ["remove", ""],
         ["cancel", "ab"],
-      ].map(([act, pick]) => ({ lane: "r1/a", act, number: 4, pick })),
+      ].map(([act, pick]) => ({ lane: "r1/a", act, number: 4, pick, ...(act === "remove" ? { seen: "s" } : {}) })),
     );
   });
 
   it("合言葉が無ければ断り、応答が無ければ届かないとする", async () => {
-    const ask = { act: "remove", item, number: 4 } as const;
+    const ask = { act: "remove", item, number: 4, seen: "s" } as const;
     stubToken(null);
     expect(await httpChangeSink.video(ask)).toEqual({ kind: "lost", result: "refused" });
     stubToken("t");

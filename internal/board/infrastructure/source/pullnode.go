@@ -85,12 +85,19 @@ func (n pullNode) body() (pulls.VideoBody, bool) {
 	var history []pulls.VideoEdit
 	if n.Edits != nil && !n.partial && !n.Edits.PageInfo.HasNextPage {
 		history = []pulls.VideoEdit{}
+		born := 0
 		for _, edit := range n.Edits.Nodes {
 			// WHY: 作ったときの行は最初の直しで増える。数えると、直した人がいないのに知らせる
-			if edit.CreatedAt == nil || n.CreatedAt == nil || !edit.CreatedAt.Equal(*n.CreatedAt) {
-				mine := edit.Editor != nil && edit.Editor.IsViewer
-				history = append(history, pulls.NewVideoEdit(edit.ID, mine))
+			if edit.CreatedAt != nil && n.CreatedAt != nil && edit.CreatedAt.Equal(*n.CreatedAt) {
+				born++
+				continue
 			}
+			mine := edit.Editor != nil && edit.Editor.IsViewer
+			history = append(history, pulls.NewVideoEdit(edit.ID, mine))
+		}
+		// WHY: 作成と同じ秒の行が2つあると作成の行を選べず、除くと別の人の直しを見落とす
+		if born > 1 {
+			history = nil
 		}
 	}
 	return pulls.NewVideoBody(*n.Body, *n.HeadRefOid, pulls.State(state), private, history), true

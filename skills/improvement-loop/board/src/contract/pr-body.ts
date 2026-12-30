@@ -14,8 +14,7 @@ const COMMENT = String.raw`<!--[\s\S]*?-->`;
 const CODE = String.raw`(?<!\x60)(?<ticks>\x60+)(?!\x60)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!\x60)\k<ticks>(?!\x60)`;
 const TAG = String.raw`<(?<close>\/?)(?<name>[A-Za-z][A-Za-z0-9]*)(?<attrs>(?:\s(?:"[^"]*"|'[^']*'|[^<>"'])*)?)\/?>`;
 
-const VIDEO_START = "<!-- loop-board:video:start ";
-const VIDEO_END = /^<!-- loop-board:video:end -->[ \t]*$/gm;
+const ASSET = String.raw`^[ \t]*(?<asset>https:\/\/github\.com\/user-attachments\/assets\/[^\s<>]+)[ \t]*$`;
 
 const STRIPPED = new Set(["p", "div", "span", "b", "strong", "i", "em", "sub", "sup", "kbd", "a"]);
 const TABLE = new Set(["table", "thead", "tbody", "tr", "th", "td"]);
@@ -212,18 +211,6 @@ function inlineCode(source: string, at: number, ticks: string): string {
   return found === undefined || found.includes("\n") ? ticks : found;
 }
 
-/** 目印の間は URL と目印の字を出さない。終わりの目印が無ければ、ただのコメントとして読む */
-function videoEndAt(source: string, found: RegExpExecArray): number | null {
-  const atLineStart = found.index === 0 || source[found.index - 1] === "\n";
-  if (!(atLineStart && found[0].startsWith(VIDEO_START))) {
-    return null;
-  }
-  const end = new RegExp(VIDEO_END);
-  end.lastIndex = found.index + found[0].length;
-  const closed = end.exec(source);
-  return closed === null ? null : closed.index + closed[0].length;
-}
-
 /** 次に読み始める所を返す。同じ行で閉じるバッククォートは、囲みにすると残りの本文を飲み込む */
 function consume(body: Body, source: string, found: RegExpExecArray, end: number): number {
   const fence = group(found, "fence");
@@ -242,28 +229,24 @@ function consume(body: Body, source: string, found: RegExpExecArray, end: number
     body.tag(raw, name.toLowerCase(), group(found, "close") === "/", group(found, "attrs"));
     return end;
   }
-  return other(body, source, found, end);
+  other(body, found);
+  return end;
 }
 
-/** タグでも囲みでもない、コメントと行内のコード */
-function other(body: Body, source: string, found: RegExpExecArray, end: number): number {
+/** 動画は目印でなく URL の行で見分ける。目印が壊れた本文でも URL を字で出さないため */
+function other(body: Body, found: RegExpExecArray): void {
   const raw = found[0];
-  if (!raw.startsWith("<!--")) {
+  if (group(found, "asset") !== "") {
+    body.video();
+  } else if (!raw.startsWith("<!--")) {
     body.write(raw);
-    return end;
   }
-  const video = videoEndAt(source, found);
-  if (video === null) {
-    return end;
-  }
-  body.video();
-  return video;
 }
 
 /** PR の本文を、字・図・動画・折りたたみの並びに分ける */
 export function bodyParts(body: string): readonly BodyPart[] {
   const source = body.replaceAll("\r\n", "\n");
-  const token = new RegExp(`${FENCE}|${COMMENT}|${CODE}|${TAG}`, "gm");
+  const token = new RegExp(`${FENCE}|${ASSET}|${COMMENT}|${CODE}|${TAG}`, "gm");
   const out = new Body();
   let at = 0;
   for (let found = token.exec(source); found !== null; found = token.exec(source)) {

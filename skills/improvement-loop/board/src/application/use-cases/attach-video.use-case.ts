@@ -44,6 +44,9 @@ async function poll(deps: VideoDeps, dispatch: Dispatch, watch: Watch, so: Watch
     return so.worked;
   }
   const result = await fetched(deps, watch.item);
+  if (!watch.current()) {
+    return so.worked;
+  }
   dispatch({ type: "videoHeard", item: watch.item, fetched: result });
   const next = watched(so, result);
   if (next.done) {

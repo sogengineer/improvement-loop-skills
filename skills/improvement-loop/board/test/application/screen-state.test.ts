@@ -239,12 +239,12 @@ describe("解説動画の状態", () => {
     const chosen = screenReducer(loaded, { type: "videoSelected", item, number: 2 });
     expect(chosen.video.selected).not.toEqual(loaded.video.selected);
     expect(screenReducer(chosen, { type: "videoPlayed", ranges: [], duration: 1 })).toBe(chosen);
-    const asked = screenReducer(chosen, { type: "videoRemoveAsked", item, number: 2 });
-    expect(asked.video.dialog).toEqual({ kind: "remove", item, number: 2 });
+    const asked = screenReducer(chosen, { type: "videoRemoveAsked", item, number: 2, seen: "s" });
+    expect(asked.video.dialog).toEqual({ kind: "remove", item, number: 2, seen: "s" });
     for (const type of ["videoClosed", "videoUnplayable"] as const) {
       expect(screenReducer(asked, { type }).video.selected).toEqual(chosen.video.selected);
     }
-    const ask = { act: "remove", item, number: 2 } as const;
+    const ask = { act: "remove", item, number: 2, seen: "s" } as const;
     const sent = screenReducer(chosen, { type: "videoAsked", ask });
     expect(screenReducer(sent, { type: "videoReplied", ask, reply: { kind: "started" } })).toBe(sent);
     expect(screenReducer(sent, { type: "videoHeard", item, fetched: { kind: "failed" } })).toBe(sent);

@@ -38,6 +38,7 @@ type videoAsked struct {
 	Act    string `json:"act"`
 	Number int    `json:"number"`
 	Pick   string `json:"pick"`
+	Seen   string `json:"seen"`
 }
 
 type videoTarget struct {
@@ -79,7 +80,7 @@ func (s *Server) video(loop boardview.LoopSource, body []byte, language message.
 		}
 		return s.startVideo(s.Video.Attach(asked.Pick, language))
 	case string(pullflow.VideoRemove):
-		return s.startVideo(s.Video.Remove(target.repo, target.number))
+		return s.startVideo(s.Video.Remove(target.repo, target.number, asked.Seen))
 	}
 	return http.StatusBadRequest, said(refused)
 }

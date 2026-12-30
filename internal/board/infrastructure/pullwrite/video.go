@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,10 @@ const (
 	boxTypeEnd    = 8
 	boxHead       = 8
 	boxLongHead   = 16
+	wordLen       = 4
+	handlerAt     = 8
+	entriesAt     = 4
+	noEntries     = "\x00\x00\x00\x00"
 )
 
 // WHY: New の口に足すと、動画を使わないマージの替え玉まで全部のメソッドが要る
@@ -140,29 +145,78 @@ func (videoFiles) Whole(path string) bool {
 	return err == nil && wholeMP4(info.Size(), f)
 }
 
-// WHY: 先頭の形だけでは途中で切れたファイルも通るので、箱が末尾まで揃い moov があるかを見る
-func wholeMP4(size int64, file io.ReaderAt) bool {
-	moov := false
+// WHY: from と to は箱の中身の範囲。頭まで入れると、入れ子の箱を読み違える
+type mp4Box struct {
+	kind     string
+	from, to int64
+}
+
+// WHY: 途中で切れたファイルを通さないよう、並びが末尾まで揃わなければ false を返す
+func boxesIn(file io.ReaderAt, in mp4Box) ([]mp4Box, bool) {
+	var boxes []mp4Box
 	head := make([]byte, boxLongHead)
-	for at := int64(0); at < size; {
+	for at := in.from; at < in.to; {
 		read, _ := file.ReadAt(head, at) // WHY: 末尾の短い読みは誤りになるので、読めた長さで決める
 		if read < boxHead {
-			return false
+			return nil, false
 		}
 		length, least := int64(binary.BigEndian.Uint32(head)), int64(boxHead)
 		switch {
 		case length == 0:
-			length = size - at
+			length = in.to - at
 		case length == 1 && read == boxLongHead:
 			length, least = int64(binary.BigEndian.Uint64(head[boxHead:])&math.MaxInt64), boxLongHead
 		}
-		if length < least || length > size-at {
-			return false
+		if length < least || length > in.to-at {
+			return nil, false
 		}
-		moov = moov || string(head[boxTypeAt:boxTypeEnd]) == "moov"
+		boxes = append(boxes, mp4Box{string(head[boxTypeAt:boxTypeEnd]), at + least, at + length})
 		at += length
 	}
-	return moov
+	return boxes, true
+}
+
+// WHY: 壊れた箱の中は無いものと数える。読めた所だけで通すと、再生できない物が上がる
+func boxesAt(file io.ReaderAt, in mp4Box, path ...string) []mp4Box {
+	boxes, _ := boxesIn(file, in)
+	var found []mp4Box
+	for _, box := range boxes {
+		switch {
+		case box.kind != path[0]:
+		case len(path) == 1:
+			found = append(found, box)
+		default:
+			found = append(found, boxesAt(file, box, path[1:]...)...)
+		}
+	}
+	return found
+}
+
+// WHY: 先頭の形や moov の名だけでは、途中で切れた物や映像の無い物も通る
+func wholeMP4(size int64, file io.ReaderAt) bool {
+	whole := mp4Box{to: size}
+	if _, ok := boxesIn(file, whole); !ok {
+		return false
+	}
+	media := slices.ContainsFunc(boxesAt(file, whole, "mdat"), func(b mp4Box) bool { return b.to > b.from })
+	pictured := slices.ContainsFunc(boxesAt(file, whole, "moov", "trak", "mdia"), func(mdia mp4Box) bool {
+		video := slices.ContainsFunc(boxesAt(file, mdia, "hdlr"), func(b mp4Box) bool { return wordAt(file, b, handlerAt) == "vide" })
+		// WHY: stsd の項目が0だと、映像の形式が分からず再生できない
+		return video && slices.ContainsFunc(boxesAt(file, mdia, "minf", "stbl", "stsd"), func(b mp4Box) bool { return wordAt(file, b, entriesAt) > noEntries })
+	})
+	return media && pictured && len(boxesAt(file, whole, "moov", "mvhd")) > 0
+}
+
+// WHY: 箱の外まで読むと、隣の箱の字を中身と取り違える
+func wordAt(file io.ReaderAt, in mp4Box, at int64) string {
+	word := make([]byte, wordLen)
+	if in.from+at+wordLen > in.to {
+		return ""
+	}
+	if _, err := file.ReadAt(word, in.from+at); err != nil && !errors.Is(err, io.EOF) {
+		return ""
+	}
+	return string(word)
 }
 
 // WHY: 元の名は使わない。上げた物の名から、手元のファイルの名が見える

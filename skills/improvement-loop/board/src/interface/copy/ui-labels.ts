@@ -1182,7 +1182,7 @@ export const VIDEO_REFUSALS: Readonly<Record<VideoRefusal, string>> = {
   unreadable: "ファイルか PR の本文を読めませんでした。",
   noPick: "選んだファイルはもうありません。選び直してください。",
   nowPublic: "見直した後に、だれでも見られるようになりました。選び直してください。",
-  changed: "見直した後に、本文の動画が替わりました。選び直してください。",
+  changed: "確かめた後に本文が変わったか、確かめられないので書いていません。やり直してください。",
 };
 
 const VIDEO_OTHERS = {
@@ -1192,7 +1192,7 @@ const VIDEO_OTHERS = {
 } as const;
 
 const VIDEO_HEADS = {
-  attach: { done: "付けました。", unchanged: "付いていません。", unknown: "付いたか確かめられません。" },
+  attach: { done: "付けました。", unchanged: "選んだ動画は付いていません。", unknown: "付いたか確かめられません。" },
   remove: { done: "外しました。", unchanged: "外せていません。", unknown: "外せたか確かめられません。" },
 } as const;
 
