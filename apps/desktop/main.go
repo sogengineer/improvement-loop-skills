@@ -88,6 +88,9 @@ func run(args []string) int {
 			return true
 		},
 	}
+	server.Video = &pullflow.VideoFlow{
+		GitHub: pullwrite.NewVideo(github, log, language), Files: pullwrite.NewVideoFiles(), Wait: clock.Wait,
+	}
 	err = desktop.Run(desktop.Config{
 		Server: server, Finder: finder, Log: log, Version: version, Icon: menubarIcon, Language: language,
 		Hidden:      slices.Contains(args, "--hidden"),

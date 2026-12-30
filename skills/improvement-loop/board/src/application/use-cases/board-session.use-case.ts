@@ -1,6 +1,6 @@
 import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
-import type { ChangeSink } from "@/application/ports/change-sink.port";
+import type { ChangeSink, VideoSink } from "@/application/ports/change-sink.port";
 import type { Clock } from "@/application/ports/clock.port";
 import type { LanguageChoice } from "@/application/ports/language.port";
 import type { Location } from "@/application/ports/location.port";
@@ -10,6 +10,7 @@ import type { SteerSink } from "@/application/ports/steer-sink.port";
 import type { TalkSink } from "@/application/ports/talk-sink.port";
 import { initialState, type ScreenAction, type ScreenState } from "@/application/screen-state";
 import { addSteering } from "@/application/use-cases/add-steering.use-case";
+import { sendVideo, type VideoFlights, watchVideo } from "@/application/use-cases/attach-video.use-case";
 import { changePulls } from "@/application/use-cases/change-pulls.use-case";
 import {
   boardAgain,
@@ -33,6 +34,7 @@ import { escapeTarget, formatRoute, type Item, keptView, parseRoute, type Route 
 import { flightKey, itemKey, type SendingState, type SendRequest } from "@/domain/sending";
 import type { Addition, SteeringState } from "@/domain/steering";
 import { NOTHING_SAID, type TalkAsk, type TalkState } from "@/domain/talk";
+import type { VideoAsk } from "@/domain/video";
 
 /** 新設: 外の世界との口の組。composition が実体を結んで渡す（流用しない） */
 export type BoardPorts = {
@@ -42,7 +44,7 @@ export type BoardPorts = {
   readonly notifier: Notifier;
   readonly urlHash: Location;
   readonly answers: AnswerSink;
-  readonly changes: ChangeSink;
+  readonly changes: ChangeSink & VideoSink;
   readonly steers: SteerSink;
   readonly talks: TalkSink;
   readonly language: LanguageChoice;
@@ -67,6 +69,8 @@ export type BoardSession = {
   readonly talk: (dispatch: (action: ScreenAction) => void, ask: TalkAsk) => void;
   readonly stopTalk: (dispatch: (action: ScreenAction) => void, key: string) => void;
   readonly readConflicts: (dispatch: (action: ScreenAction) => void, item: Item) => void;
+  readonly video: (dispatch: (action: ScreenAction) => void, ask: VideoAsk) => void;
+  readonly watchVideo: (dispatch: (action: ScreenAction) => void, item: Item) => void;
   readonly reload: () => void;
   readonly keepDrafts: (drafts: SendingState["drafts"]) => void;
   readonly keepClosed: (ids: readonly string[]) => void;
@@ -278,7 +282,12 @@ export function boardSession(ports: BoardPorts): BoardSession {
   const changing = new Set<string>();
   const adding = new Set<string>();
   const flying: Flights = new Map();
+  const videos: VideoFlights = { sending: new Set(), watching: new Map() };
   const running = idle(ports);
+  const videoDeps = () => {
+    const { changes: sink, source, clock } = ports;
+    return { sink, source, clock, reads: running.reads, opened: () => running.opened() };
+  };
   return {
     opening: () => {
       const state = initialState(
@@ -326,6 +335,14 @@ export function boardSession(ports: BoardPorts): BoardSession {
     },
     readConflicts: (dispatch, item) => {
       readConflicts(ports, dispatch, item);
+    },
+    video: (dispatch, ask) => {
+      sendVideo(videoDeps(), videos, dispatch, ask);
+    },
+    watchVideo: (dispatch, item) => {
+      watchVideo(videoDeps(), videos, dispatch, item, false).catch(() => {
+        running.halt();
+      });
     },
     reload: () => {
       ports.urlHash.reload();

@@ -1,6 +1,6 @@
 import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
-import type { ChangeSink } from "@/application/ports/change-sink.port";
+import type { ChangeSink, VideoSink } from "@/application/ports/change-sink.port";
 import type { Clock } from "@/application/ports/clock.port";
 import type { LanguageChoice } from "@/application/ports/language.port";
 import type { Location } from "@/application/ports/location.port";
@@ -8,15 +8,16 @@ import type { AlertNote, AlertText, Notifier } from "@/application/ports/notifie
 import type { Prefs } from "@/application/ports/prefs.port";
 import type { SteerSink } from "@/application/ports/steer-sink.port";
 import type { TalkSink } from "@/application/ports/talk-sink.port";
-import type { ChangeResult, SendResult, SteerResult, TalkReply } from "@/contract/loop-board.types";
+import type { ChangeResult, SendResult, SteerResult, TalkReply, VideoReply } from "@/contract/loop-board.types";
 import type { AlertPermission } from "@/domain/alert-permission";
 import type { Change } from "@/domain/changes";
 import type { Language } from "@/domain/language";
-import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch } from "@/domain/poll-plan";
+import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch, VideoFetch } from "@/domain/poll-plan";
 import type { Item } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
 import type { Addition } from "@/domain/steering";
 import type { TalkAsk } from "@/domain/talk";
+import type { VideoAsk } from "@/domain/video";
 import { detailOf } from "./boards";
 
 /** 待つと時刻が進む偽の時計。待ちの間合いを全部残す */
@@ -45,7 +46,9 @@ export function fakeSource(
   pulls: PullsFetch = { kind: "failed" },
   themePulls: PullFetch = { kind: "failed" },
   conflicts: ConflictsFetch = { kind: "failed" },
+  videos: readonly VideoFetch[] = [],
 ): BoardSource & {
+  readonly videosFor: Item[];
   readonly asked: () => number;
   readonly themed: Item[];
   readonly pulled: () => number;
@@ -57,7 +60,13 @@ export function fakeSource(
   const themed: Item[] = [];
   const pulledFor: Item[] = [];
   const conflictsFor: Item[] = [];
+  const videosFor: Item[] = [];
   return {
+    videosFor,
+    fetchVideoJobs: (item) => {
+      videosFor.push(item);
+      return Promise.resolve(videos[Math.min(videosFor.length - 1, videos.length - 1)] ?? { kind: "failed" });
+    },
     asked: () => i,
     themed,
     pulled: () => listed,
@@ -254,10 +263,17 @@ export function fakeAnswerSink(
 /** 決めた返りを返す偽の書く口。送った中身を全部残す */
 export function fakeChangeSink(
   reply: ChangeResult | Promise<ChangeResult> = "recorded",
-): ChangeSink & { readonly sent: Change[] } {
+  videoReply: (ask: VideoAsk) => Promise<VideoReply> = () => Promise.resolve({ kind: "recorded" }),
+): ChangeSink & VideoSink & { readonly sent: Change[]; readonly videoAsked: VideoAsk[] } {
   const sent: Change[] = [];
+  const videoAsked: VideoAsk[] = [];
   return {
     sent,
+    videoAsked,
+    video: (ask) => {
+      videoAsked.push(ask);
+      return videoReply(ask);
+    },
     send: (change) => {
       sent.push(change);
       return Promise.resolve(reply);

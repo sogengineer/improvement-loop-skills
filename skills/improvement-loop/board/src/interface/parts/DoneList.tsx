@@ -5,6 +5,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { type ReactNode, useRef } from "react";
 import type { Change } from "@/domain/changes";
 import type { Item } from "@/domain/route";
+import type { VideoAction, VideoAsk } from "@/domain/video";
 import type { DoneGroup, DoneLook, DoneSection, DoneView } from "@/domain/views/done.view";
 import type { MergeAskRow } from "@/domain/views/merge.view";
 import { useCopy } from "@/interface/app/CopyContext";
@@ -25,6 +26,8 @@ export type DoneMoves = {
   readonly onChange: (change: Change) => void;
   readonly onSolve: (item: Item) => void;
   readonly onNoteClosed: (id: number) => void;
+  readonly onVideo: (ask: VideoAsk) => void;
+  readonly onVideoScreen: (action: VideoAction) => void;
 };
 
 const FILTERS: readonly DoneLook["filter"][] = ["all", "awaiting", "merged", "abandoned"];

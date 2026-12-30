@@ -162,6 +162,14 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
     }
   }, [state.talk]);
 
+  const watched = state.pulls?.canMerge === true && state.detail?.pulls != null ? opened : null;
+  useEffect(() => {
+    const { detail } = current.current;
+    if (watched !== null && detail !== null) {
+      session.watchVideo(dispatch, detail.item);
+    }
+  }, [session, watched]);
+
   const solved = state.solving === null ? null : itemKey(state.solving.item);
   useEffect(() => {
     const { solving } = current.current;
@@ -287,6 +295,10 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
             onNoteClosed: (id) => {
               dispatch({ type: "noteClosed", id });
             },
+            onVideo: (ask) => {
+              session.video(dispatch, ask);
+            },
+            onVideoScreen: dispatch,
           }}
           solve={{
             onClose: () => {

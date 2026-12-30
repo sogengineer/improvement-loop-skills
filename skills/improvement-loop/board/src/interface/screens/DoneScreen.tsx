@@ -22,7 +22,7 @@ export function DoneScreen({
   readonly offset: number;
   readonly moves: DoneMoves;
 }): ReactNode {
-  const { route, detail, pulls, pullsLoad, query, filter, unfolded, picked, closedNote, changes } = state;
+  const { route, detail, pulls, pullsLoad, query, filter, unfolded, picked, closedNote, changes, video } = state;
   const { scope, item } = route;
   const look = { pulls, pullsLoad, query, filter, unfolded, picked, closedNote, open: detail, now, offset };
   const view = pullView(board, scope, detail, {
@@ -30,6 +30,7 @@ export function DoneScreen({
     pulls,
     pullsLoad,
     changes,
+    video,
     now,
     offset,
   });
@@ -45,6 +46,8 @@ export function DoneScreen({
           onChange={moves.onChange}
           onAsk={moves.onAsk}
           onSolve={moves.onSolve}
+          onVideo={moves.onVideo}
+          onVideoScreen={moves.onVideoScreen}
         />
       )}
     </div>

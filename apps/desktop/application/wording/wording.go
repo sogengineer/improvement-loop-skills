@@ -42,6 +42,7 @@ var (
 	QuitShort = message.New("終了", "Quit")
 
 	ChooseLoops = message.New("ループのフォルダが入っているフォルダを選んでください", "Choose the folder that contains your loop folders")
+	ChooseVideo = message.New("PR に付ける解説動画（MP4）を選んでください", "Choose the explainer video (MP4) to attach to the PR")
 	NoLoopctl   = message.New("loopctl が見つからないので、答えや指示を送れません。見ることはできます。アプリを入れ直してください。",
 		"loopctl wasn't found, so you can't send answers or instructions. You can still view the board. Reinstall the app.")
 	NeedsApproval = message.New("ログイン時に開くには許可が要ります。システム設定の「一般」の「ログイン項目」で Loop Board を許可してください。",

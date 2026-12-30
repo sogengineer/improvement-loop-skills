@@ -13,9 +13,11 @@ import { PullFactList } from "@/interface/parts/PullFactList";
 import { PullChip } from "@/interface/parts/StateChip";
 import { StatusMark } from "@/interface/parts/StatusMark";
 import { TextList } from "@/interface/parts/TextList";
+import { VideoActions, type VideoActionsProps } from "@/interface/parts/VideoActions";
 
 /** 新設: 中身のボタンから出る操作と、選択の欄が出ているか（流用しない） */
-type PaneMoves = Pick<PullActionsProps, "picking" | "onChange" | "onAsk" | "onSolve">;
+type PaneMoves = Pick<PullActionsProps, "picking" | "onChange" | "onAsk" | "onSolve"> &
+  Pick<VideoActionsProps, "onVideo" | "onVideoScreen">;
 
 const prKey = ({ repo, number }: { readonly repo: string | null; readonly number: number }): string =>
   `${String(repo)}#${String(number)}`;
@@ -161,12 +163,17 @@ function Pulls({ pulls, acts }: Pick<PullView, "pulls" | "acts">): ReactNode {
   );
 }
 
-function Contents({ view }: { readonly view: PullView }): ReactNode {
+function Contents({
+  view,
+  onVideo,
+  onVideoScreen,
+}: Pick<VideoActionsProps, "onVideo" | "onVideoScreen"> & { readonly view: PullView }): ReactNode {
   const { UI } = useCopy();
   return (
     <>
       <Why why={view.why} />
       <PullFactList view={view} />
+      {view.video !== null && <VideoActions view={view.video} onVideo={onVideo} onVideoScreen={onVideoScreen} />}
       {view.state === "going" && (
         <div>
           <p>{UI.going}</p>
@@ -207,8 +214,16 @@ export function PullPane({
       ) : (
         <>
           <Head view={view} why={why} onChange={moves.onChange} />
-          <Contents key={view.key} view={view} />
-          <PullFoot acts={view.acts} solve={view.solve} why={why} {...moves} />
+          <Contents key={view.key} view={view} onVideo={moves.onVideo} onVideoScreen={moves.onVideoScreen} />
+          <PullFoot
+            acts={view.acts}
+            solve={view.solve}
+            why={why}
+            picking={moves.picking}
+            onChange={moves.onChange}
+            onAsk={moves.onAsk}
+            onSolve={moves.onSolve}
+          />
         </>
       )}
     </div>

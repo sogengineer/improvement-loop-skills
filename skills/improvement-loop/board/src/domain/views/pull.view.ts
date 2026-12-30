@@ -10,8 +10,10 @@ import { formatRoute, type Item, type Scope } from "@/domain/route";
 import { themeAt } from "@/domain/scope";
 import { itemKey } from "@/domain/sending";
 import { solvePlan } from "@/domain/solve";
+import { NO_VIDEO, type VideoBoard } from "@/domain/video";
 import { type LoopTitle, loopTitle } from "@/domain/views/loop-title.view";
 import { type PullActing, pullActing } from "@/domain/views/pull-acts.view";
+import { type VideoView, videoView } from "@/domain/views/video.view";
 
 /** 新設: まだ読めていない中身の様子（流用しない） */
 type Waiting = { readonly kind: "waiting"; readonly load: LoadKind };
@@ -50,6 +52,7 @@ export type PullView = {
   readonly ended: { readonly at: Moment | null; readonly why: FreeText | null } | null;
   readonly links: readonly PrRef[];
   readonly solve: { readonly item: Item; readonly soon: boolean } | null;
+  readonly video: VideoView | null;
   readonly pulls:
     | Waiting
     | {
@@ -66,6 +69,7 @@ export type PullLook = {
   readonly pulls: Pulls | null;
   readonly pullsLoad: LoadKind;
   readonly changes: Changes;
+  readonly video?: VideoBoard;
   readonly now: number;
   readonly offset: number;
 };
@@ -182,6 +186,13 @@ export function pullView(board: Board, scope: Scope, open: OpenDetail | null, lo
     ended: endedOf(theme, look),
     links: prRefs(loop, theme),
     solve: solveOf(board, open.item, state, shown, look.pulls),
+    video: videoView({
+      item: open.item,
+      theme,
+      app: look.pulls?.canMerge ?? null,
+      pulls: open.pulls?.data?.pulls ?? [],
+      video: look.video ?? NO_VIDEO,
+    }),
     pulls: pullsOf(open, theme, look, shown),
     ...pullActing(held, open, look, shown),
   };

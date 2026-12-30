@@ -15,6 +15,14 @@ type pullEntry[T any] struct {
 	value  *T
 	until  domain.Instant
 	failed bool
+	// WHY: 書いた後の値は、merged でも聞き直せるまで古いとみなす
+	dirty bool
+}
+
+func (c pullCache[T]) expire(number int) {
+	if e := c[number]; e != nil {
+		e.dirty, e.until = true, 0
+	}
 }
 
 // WHY: merged の PR はもう変わらないので、聞き直すと終わった物が増えるほど GitHub に聞く量が増える
@@ -23,7 +31,7 @@ func (c pullCache[T]) read(numbers []int, merged func(T) bool, stale func(T) T, 
 	due := false
 	for _, n := range numbers {
 		e := c[n]
-		if e != nil && e.value != nil && merged(*e.value) {
+		if e != nil && e.value != nil && merged(*e.value) && !e.dirty {
 			continue
 		}
 		open = append(open, n)
@@ -59,7 +67,7 @@ func (c pullCache[T]) fill(numbers []int, stale func(T) T, ask func([]int) (map[
 			next.value = &value
 		} else if old := c[n]; old != nil && old.value != nil && !answered {
 			kept := stale(*old.value)
-			next.value = &kept
+			next.value, next.dirty = &kept, old.dirty
 		}
 		c[n] = next
 	}

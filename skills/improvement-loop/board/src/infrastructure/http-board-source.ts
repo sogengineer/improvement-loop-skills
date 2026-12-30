@@ -1,6 +1,6 @@
 import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
-import type { ChangeSink } from "@/application/ports/change-sink.port";
+import type { ChangeSink, VideoSink } from "@/application/ports/change-sink.port";
 import type { SteerSink } from "@/application/ports/steer-sink.port";
 import type { TalkCall, TalkSink } from "@/application/ports/talk-sink.port";
 import {
@@ -13,14 +13,17 @@ import {
   parseTalkReply,
   parseThemeDetail,
   parseThemePulls,
+  parseVideoJobs,
+  parseVideoReply,
 } from "@/contract/loop-board.schema";
-import type { ChangeResult, SendResult, SteerResult, TalkReply } from "@/contract/loop-board.types";
+import type { ChangeResult, SendResult, SteerResult, TalkReply, VideoReply } from "@/contract/loop-board.types";
 import type { Change } from "@/domain/changes";
-import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch } from "@/domain/poll-plan";
+import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch, VideoFetch } from "@/domain/poll-plan";
 import { type Item, ROUND_LANE } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
 import { type Addition, conditionsOf } from "@/domain/steering";
 import type { TalkAsk } from "@/domain/talk";
+import type { VideoAsk } from "@/domain/video";
 import { spokenNow } from "./spoken-language";
 
 const TIMEOUT_MS = 12000;
@@ -28,6 +31,7 @@ const PULLS_TIMEOUT_MS = 30000;
 const SEND_TIMEOUT_MS = 30000;
 const CHANGE_TIMEOUT_MS = 90000;
 const TALK_TIMEOUT_MS = 190000;
+const CHOOSE_TIMEOUT_MS = 1800000;
 const TOKEN_META = 'meta[name="loop-board-answer"]';
 const TOKEN_HEADER = "X-Loop-Board-Token";
 
@@ -73,7 +77,16 @@ const fetchThemePulls = (item: Item): Promise<PullFetch> =>
 const fetchConflicts = (item: Item): Promise<ConflictsFetch> =>
   read(inLanguage(withItem("conflict.json", item)), parseConflicts, PULLS_TIMEOUT_MS);
 
-export const httpBoardSource: BoardSource = { fetchBoard, fetchTheme, fetchPulls, fetchThemePulls, fetchConflicts };
+const fetchVideoJobs = (item: Item): Promise<VideoFetch> => read(withItem("video.json", item), parseVideoJobs);
+
+export const httpBoardSource: BoardSource = {
+  fetchBoard,
+  fetchTheme,
+  fetchPulls,
+  fetchThemePulls,
+  fetchConflicts,
+  fetchVideoJobs,
+};
 
 /** 配った index.html にサーバーが埋めた起動ごとの合言葉。無ければ画面からは送らない */
 function answerToken(): string | null {
@@ -178,7 +191,25 @@ function changeOf(change: Change): { readonly url: string; readonly body: object
 const sendChange = (change: Change): Promise<ChangeResult> =>
   deliver({ ...changeOf(change), timeout: CHANGE_TIMEOUT_MS, parse: parseChangeReply });
 
-export const httpChangeSink: ChangeSink = { send: sendChange };
+/** 解説動画の送る口の本文。欄の名前は配る側が受ける中身と同じで、知らない欄は断られる。ファイルの場所は送らない */
+const videoBody = (ask: VideoAsk): object => ({
+  lane: ask.item.lane,
+  act: ask.act,
+  number: ask.number,
+  pick: ask.act === "attach" || ask.act === "cancel" ? ask.pick : "",
+  ...(ask.act === "remove" ? { seen: ask.seen } : {}),
+});
+
+/** choose の返りは人がファイルを選び終えるまで来ないので、長く待つ */
+const sendVideo = (ask: VideoAsk): Promise<VideoReply> =>
+  deliver<VideoReply>({
+    url: inLanguage(withLoop("video", ask.item.loop)),
+    body: videoBody(ask),
+    timeout: ask.act === "choose" ? CHOOSE_TIMEOUT_MS : SEND_TIMEOUT_MS,
+    parse: parseVideoReply,
+  }).then((got) => (typeof got === "string" ? { kind: "lost", result: got } : got));
+
+export const httpChangeSink: ChangeSink & VideoSink = { send: sendChange, video: sendVideo };
 
 /** 追加の指定と次の周への要求の宛先と本文。欄の名前は配る側が受ける中身と同じで、知らない欄は断られる */
 function additionPost(addition: Addition): { readonly url: string; readonly body: object } {

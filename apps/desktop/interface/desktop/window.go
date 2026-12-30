@@ -119,6 +119,16 @@ func (s *shell) chooseLoops() {
 	}
 }
 
+// WHY: 返す場所は Go の中だけで使う。画面へ渡すと、手元のどのファイルも上げる口になる
+func (s *shell) chooseVideo() (string, error) {
+	if !s.settled() {
+		return "", nil
+	}
+	title := wording.ChooseVideo.In(s.config.Language)
+	return s.app.Dialog.OpenFile().CanChooseFiles(true).AddFilter("MP4", "*.mp4").
+		SetTitle(title).SetMessage(title).AttachToWindow(s.window).PromptForSingleSelection()
+}
+
 func (s *shell) tell(text string) {
 	s.app.Dialog.Info().SetTitle(wording.AppName).SetMessage(text).AttachToWindow(s.window).Show()
 }

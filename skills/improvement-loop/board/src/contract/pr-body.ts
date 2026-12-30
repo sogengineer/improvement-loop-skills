@@ -4,6 +4,7 @@ import { FreeText } from "./free-text";
 export type BodyPart =
   | { readonly kind: "text"; readonly text: FreeText }
   | { readonly kind: "figure" }
+  | { readonly kind: "video" }
   | { readonly kind: "fold"; readonly title: FreeText; readonly parts: readonly BodyPart[] };
 
 const MAX_DEPTH = 8;
@@ -12,6 +13,8 @@ const FENCE = String.raw`^[ \t]*(?<fence>\x60{3,}|~{3,})(?<info>[^\n]*)`;
 const COMMENT = String.raw`<!--[\s\S]*?-->`;
 const CODE = String.raw`(?<!\x60)(?<ticks>\x60+)(?!\x60)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!\x60)\k<ticks>(?!\x60)`;
 const TAG = String.raw`<(?<close>\/?)(?<name>[A-Za-z][A-Za-z0-9]*)(?<attrs>(?:\s(?:"[^"]*"|'[^']*'|[^<>"'])*)?)\/?>`;
+
+const ASSET = String.raw`^[ \t]*(?<asset>https:\/\/github\.com\/user-attachments\/assets\/[^\s<>]+)[ \t]*$`;
 
 const STRIPPED = new Set(["p", "div", "span", "b", "strong", "i", "em", "sub", "sup", "kbd", "a"]);
 const TABLE = new Set(["table", "thead", "tbody", "tr", "th", "td"]);
@@ -76,6 +79,12 @@ class Body {
     if (this.#frame.parts.at(-1)?.kind !== "figure") {
       this.#frame.parts.push({ kind: "figure" });
     }
+  }
+
+  video(): void {
+    this.#summary = false;
+    this.#flush();
+    this.#frame.parts.push({ kind: "video" });
   }
 
   /** 知らないタグは字のまま残す。`<ブランチ名>` のような書き方を消さないため */
@@ -218,16 +227,26 @@ function consume(body: Body, source: string, found: RegExpExecArray, end: number
   }
   if (name !== "") {
     body.tag(raw, name.toLowerCase(), group(found, "close") === "/", group(found, "attrs"));
-  } else if (!raw.startsWith("<!--")) {
-    body.write(raw);
+    return end;
   }
+  other(body, found);
   return end;
 }
 
-/** PR の本文を、字・図・折りたたみの並びに分ける */
+/** 動画は目印でなく URL の行で見分ける。目印が壊れた本文でも URL を字で出さないため */
+function other(body: Body, found: RegExpExecArray): void {
+  const raw = found[0];
+  if (group(found, "asset") !== "") {
+    body.video();
+  } else if (!raw.startsWith("<!--")) {
+    body.write(raw);
+  }
+}
+
+/** PR の本文を、字・図・動画・折りたたみの並びに分ける */
 export function bodyParts(body: string): readonly BodyPart[] {
   const source = body.replaceAll("\r\n", "\n");
-  const token = new RegExp(`${FENCE}|${COMMENT}|${CODE}|${TAG}`, "gm");
+  const token = new RegExp(`${FENCE}|${ASSET}|${COMMENT}|${CODE}|${TAG}`, "gm");
   const out = new Body();
   let at = 0;
   for (let found = token.exec(source); found !== null; found = token.exec(source)) {

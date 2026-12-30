@@ -23,6 +23,7 @@ import {
   OctagonPause,
   Plus,
   RotateCcw,
+  Video,
   WifiOff,
   X,
 } from "lucide-react";
@@ -69,6 +70,7 @@ export const APPROVE_ICON = Check;
 export const MERGE_ICON = GitMerge;
 export const CLOSE_ICON = X;
 export const ADD_ICON = Plus;
+export const VIDEO_ICON = Video;
 export const STOP_ICON = OctagonPause;
 export const FAILED_ICON = OctagonAlert;
 export const OFFLINE_ICON = WifiOff;

@@ -36,6 +36,7 @@ import { SolveDialog } from "@/interface/parts/SolveDialog";
 import { SteerHead } from "@/interface/parts/SteerHead";
 import { StopLoop } from "@/interface/parts/StopLoop";
 import { type DrawerMoves, ThemeDrawer } from "@/interface/parts/ThemeDrawer";
+import { VideoDialog } from "@/interface/parts/VideoDialog";
 import { DoneScreen } from "@/interface/screens/DoneScreen";
 import { SteerScreen, type SteerScreenMoves } from "@/interface/screens/SteerScreen";
 
@@ -272,6 +273,7 @@ function Loaded({ board, ...props }: ScreenProps & { readonly board: Board }): R
           <Content {...frame} kind={scopeState(board, scope)} board={board} now={now} steering={steering} />
         </main>
         <MergeDialog rows={state.ask} changes={state.changes} onAsk={done.onAsk} onChange={done.onChange} />
+        <VideoDialog dialog={state.video.dialog} onVideo={done.onVideo} onVideoScreen={done.onVideoScreen} />
         <Solve {...props} board={board} />
         <CancelDialog
           queued={state.canceling}
