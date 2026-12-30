@@ -687,6 +687,40 @@ describe("画面の言語の切り替え", () => {
     await settle();
     expect(given.source.asked()).toBe(halted);
   });
+
+  it("切り替える前に始めた板と要求の読みは、後から届いても使わない", async () => {
+    const boards: ((fetched: BoardFetch) => void)[] = [];
+    const themes: ((fetched: DetailFetch) => void)[] = [];
+    const given = ports();
+    const lane = loopOf("scene2").themes[0]?.lane ?? "";
+    const run = started({
+      ...given,
+      clock: { ...fakeClock(NOW), wait: pending },
+      urlHash: fakeLocation(formatRoute({ scope: { kind: "all" }, item: { loop: KEY, lane } })),
+      source: {
+        ...given.source,
+        fetchBoard: () => new Promise((resolve) => boards.push(resolve)),
+        fetchTheme: () => new Promise((resolve) => themes.push(resolve)),
+      },
+    });
+    await settle();
+    run.session.read(run.dispatch, run.state().detail);
+    run.session.chooseLanguage(run.dispatch, "en");
+    await settle();
+    expect([boards.length, themes.length]).toEqual([2, 3]);
+    boards[0]?.({ kind: "ok", board: boardOf("scene1") });
+    for (const reply of themes.slice(0, 2)) {
+      reply({ kind: "ok", detail: detailOf("returned") });
+    }
+    await settle();
+    expect([run.state().board, run.state().detail?.theme.data]).toEqual([null, null]);
+    boards[1]?.({ kind: "ok", board: boardOf("scene2") });
+    themes[2]?.({ kind: "ok", detail: detailOf("asking") });
+    await settle();
+    run.stop();
+    expect(run.state().board).toEqual(boardOf("scene2"));
+    expect(run.state().detail?.theme.data).toEqual(detailOf("asking"));
+  });
 });
 
 describe("読みの順番", () => {

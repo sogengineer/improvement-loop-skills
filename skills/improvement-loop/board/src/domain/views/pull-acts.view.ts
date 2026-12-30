@@ -1,5 +1,13 @@
 import type { LoopBoard, Pull, Theme } from "@/contract/loop-board.types";
-import { actKey, type ChangeFailure, type Changing, type PullAct, type SeenPull, seenOf } from "@/domain/changes";
+import {
+  actKey,
+  type Change,
+  type ChangeFailure,
+  type Changing,
+  type PullAct,
+  type SeenPull,
+  seenOf,
+} from "@/domain/changes";
 import { type Moment, momentOf } from "@/domain/durations";
 import { isMerging } from "@/domain/merging";
 import type { OpenDetail } from "@/domain/open-detail";
@@ -40,6 +48,14 @@ export type PullActs = {
   readonly sending: PullAct | null;
   readonly failed: ChangeFailure | null;
 };
+
+export const approveChange = ({ item, pulls, approve }: PullActs): Change => ({
+  kind: "act",
+  item,
+  act: approve.act,
+  pulls,
+});
+export const draftChange = ({ item, pulls, draft }: PullActs): Change => ({ kind: "act", item, act: draft.act, pulls });
 
 /** 新設: 要求の PR を合わせた Approve の様子（流用しない: PR 1つの approve とは合わせ方がある） */
 export type ApproveFact = {

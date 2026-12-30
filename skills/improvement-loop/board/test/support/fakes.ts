@@ -36,12 +36,7 @@ export function fakeClock(start: number): Clock & { readonly waits: number[] } {
 }
 
 /** 開いた要求の中身を返す偽の口。既定は、3回目まで戻って PR ができた見本 */
-export const returnedDetail = (_item: Item): DetailFetch => ({ kind: "ok", detail: detailOf("returned") });
-
-/** 追加の指定を受けない要求の中身。refused は配る側の断りの語 */
-export const refusedDetail =
-  (refused: string) =>
-  (_item: Item): DetailFetch => ({ kind: "ok", detail: detailOf("returned", { steering: { items: [], refused } }) });
+const returnedDetail = (_item: Item): DetailFetch => ({ kind: "ok", detail: detailOf("returned") });
 
 /** 決めた順に答える偽の取りに行き口。答えが尽きたら最後の答えを繰り返す。中身を取った要求は残す */
 export function fakeSource(

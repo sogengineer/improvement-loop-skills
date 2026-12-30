@@ -1,9 +1,8 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import type { ReactNode } from "react";
-import type { Change, PullAct } from "@/domain/changes";
 import type { PullView } from "@/domain/views/pull.view";
-import type { PullActs } from "@/domain/views/pull-acts.view";
+import { approveChange, draftChange, type PullActs } from "@/domain/views/pull-acts.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import type { Copy } from "@/interface/copy/ui-copy";
 import { APPROVE_ICON, FAILED_ICON, MERGE_ICON } from "@/interface/copy/ui-icons";
@@ -51,12 +50,6 @@ const approveText = ({ act, undrafts }: PullActs["approve"], Ui: Copy["UI"]): st
 /** 新設: 押す部品が受ける、操作の値と理由の id（流用しない） */
 type Pressed = Pick<PullActionsProps, "onChange"> & { readonly acts: PullActs; readonly why: string | undefined };
 
-const sendOf =
-  ({ acts, onChange }: Pick<Pressed, "acts" | "onChange">) =>
-  (act: PullAct): void => {
-    onChange({ kind: "act", item: acts.item, act, pulls: acts.pulls } satisfies Change);
-  };
-
 /** 選択の欄が出ている間は、そこのマージだけを主にする */
 function Acts({
   acts,
@@ -67,7 +60,6 @@ function Acts({
 }: Pressed & Pick<PullActionsProps, "picking" | "onAsk">): ReactNode {
   const { mergeActText, UI } = useCopy();
   const { approve, merge, sending } = acts;
-  const send = sendOf({ acts, onChange });
   return (
     <div className="lb-pull-merge">
       <Button
@@ -80,7 +72,7 @@ function Acts({
         label={approveText(approve, UI)}
         icon={<Icon icon={APPROVE_ICON} size="sm" />}
         onClick={() => {
-          send(approve.act);
+          onChange(approveChange(acts));
         }}
       />
       <Button
@@ -98,13 +90,12 @@ function Acts({
 function Draft({ acts, why, onChange }: Pressed): ReactNode {
   const { UI } = useCopy();
   const { draft, sending } = acts;
-  const send = sendOf({ acts, onChange });
   return (
     <Button
       {...faceOf({ main: false, enabled: draft.enabled, loading: sending === "ready" || sending === "draft", why })}
       label={draft.act === "ready" ? UI.ready : UI.redraft}
       onClick={() => {
-        send(draft.act);
+        onChange(draftChange(acts));
       }}
     />
   );

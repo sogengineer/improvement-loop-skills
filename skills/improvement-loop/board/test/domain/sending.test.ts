@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  ANSWER_LIMIT,
   drafted,
   draftKey,
   flightKey,
@@ -182,5 +184,12 @@ describe("同じレーンの名を持つ2つのループ", () => {
     expect(haltKey(first.key)).not.toBe(haltKey("other"));
     expect(isHaltKey(haltKey("other"))).toBe(true);
     expect(isHaltKey(turnKey(first.key, lane, at))).toBe(false);
+  });
+});
+
+describe("ひとことの長さ", () => {
+  it("書ける字数は、受ける側の上限と同じ", () => {
+    const server = readFileSync("../../../internal/board/interface/boardhttp/send.go", "utf8");
+    expect(/^\ttextLimit\s*=\s*(\d+)$/m.exec(server)?.[1]).toBe(String(ANSWER_LIMIT));
   });
 });

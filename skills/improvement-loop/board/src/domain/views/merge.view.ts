@@ -8,7 +8,7 @@ import type {
   Pulls,
   Theme,
 } from "@/contract/loop-board.types";
-import { type MergeTarget, seenOf } from "@/domain/changes";
+import { type Change, type MergeTarget, seenOf } from "@/domain/changes";
 import { prRefs } from "@/domain/pr-ref";
 import { ownPulls } from "@/domain/pulls";
 import { formatRoute, type Scope } from "@/domain/route";
@@ -55,6 +55,11 @@ export function mergeAskRow(loop: LoopBoard, theme: Theme, pulls: readonly Pull[
     intoMain: own.every((pull) => pull.base === "main"),
   };
 }
+
+export const mergeOf = (rows: readonly MergeAskRow[]): Change => ({
+  kind: "merge",
+  targets: rows.map((row) => row.target),
+});
 
 /** 終わった組に結果の無い要求が残れば、送っていない扱いにして、数から落とさない */
 function leftOf(board: Board, scope: Scope, items: MergeBatch["items"]): readonly MergeLeft[] {

@@ -2,7 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { ReactNode } from "react";
-import type { ApproveProject } from "@/domain/views/approve-modes.view";
+import { type ApproveProject, modeChange } from "@/domain/views/approve-modes.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { CLOSE_ICON, FAILED_ICON } from "@/interface/copy/ui-icons";
 import { BoardDialog } from "@/interface/parts/BoardDialog";
@@ -29,7 +29,7 @@ function Repo({
           value={repo.mode}
           isDisabled={repo.sending}
           onChange={(value) => {
-            onChange({ kind: "mode", repo: repo.id, approve: value === "required" ? "required" : "optional" });
+            onChange(modeChange(repo, value));
           }}
         >
           <SegmentedControlItem value="required" label={APPROVE_MODE_NAMES.required} />

@@ -4,7 +4,7 @@ import { type PrRef, prRefs, repoName } from "@/domain/pr-ref";
 import { ownPulls, type PullTable, pullState } from "@/domain/pulls";
 import { formatRoute, type Item, type Scope } from "@/domain/route";
 import { themeAt } from "@/domain/scope";
-import { itemKey, type SendingState } from "@/domain/sending";
+import { itemKey, RESTART, type SendingState, type SendRequest } from "@/domain/sending";
 import { type SolvePlan, type Solving, solvePlan } from "@/domain/solve";
 import { type FailedResult, statusOf } from "@/domain/views/drawer.view";
 
@@ -26,6 +26,7 @@ export type SpotGroup = { readonly repo: string | null; readonly number: number;
 export type SolveView = {
   readonly item: Item;
   readonly plan: SolvePlan["kind"];
+  readonly restart: SendRequest | null;
   readonly handed: boolean;
   readonly until: Moment | null;
   readonly late: number | null;
@@ -180,13 +181,14 @@ export function solveView(board: Board, solving: Solving | null, look: SolveLook
   const pulls = look.table.get(itemKey(item)) ?? [];
   const plan = solvePlan(board, item, pulls);
   const { own, after, github } = recordedOf(themeAt(board, item), plan.kind, pulls);
-  const restart = statusOf(look.sending, item.loop, [{ kind: "restart" }], null);
+  const restart = statusOf(look.sending, item.loop, [RESTART], null);
   const sending = solving.trust === "resumed" && restart.busy !== null;
   const handed = handedOf(solving, plan.kind, sending);
   const conflicted = own.find((pull) => pull.conflict === "found") ?? own[0];
   return {
     item,
     plan: plan.kind,
+    restart: plan.kind === "resume" ? RESTART : null,
     handed,
     until: plan.kind === "limited" && plan.until !== null ? momentOf(plan.until, look.now, look.offset) : null,
     late: lateOf(solving, plan.kind, look.now),

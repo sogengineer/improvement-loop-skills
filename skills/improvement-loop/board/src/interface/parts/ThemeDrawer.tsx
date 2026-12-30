@@ -6,7 +6,15 @@ import type { ReactNode } from "react";
 import type { Item } from "@/domain/route";
 import { DRAWER_WIDTH, THEME_DRAWER_WIDTH } from "@/domain/screen-size";
 import type { Draft, SendRequest } from "@/domain/sending";
-import type { DrawerView, EscalationAsk, Panel, QuestionAsk, ThemeBody } from "@/domain/views/drawer.view";
+import {
+  type Ask,
+  abandonOf,
+  type DrawerView,
+  isQuitting,
+  type Panel,
+  requestOf,
+  type ThemeBody,
+} from "@/domain/views/drawer.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { CLOSE_ICON, FAILED_ICON, markIcon, SENT_ICONS } from "@/interface/copy/ui-icons";
 import { Criteria } from "@/interface/parts/Criteria";
@@ -34,8 +42,6 @@ export type DrawerMoves = {
   readonly onReload: () => void;
 };
 
-type Ask = QuestionAsk | EscalationAsk;
-
 const TITLE_ID = "lb-drawer-title";
 
 type BodyProps = {
@@ -46,18 +52,6 @@ type BodyProps = {
   readonly moves: DrawerMoves;
   readonly stale: string | null;
 };
-
-/** 送るボタンが送る中身。案が読めない問いと、案に無い値を選んだ問いは送らない */
-function requestOf(ask: Ask): SendRequest | null {
-  const { lane, at } = ask;
-  if (ask.kind === "escalation") {
-    return { kind: "instruct", instruction: "retry", lane, at };
-  }
-  const { question, choice, text } = ask;
-  return question.choices.some((c) => c.id === choice)
-    ? { kind: "answer", lane, at, question: question.id, choice, text }
-    : null;
-}
 
 function SendFooter({ ask, moves }: { readonly ask: Ask; readonly moves: DrawerMoves }): ReactNode {
   const { UI } = useCopy();
@@ -123,12 +117,12 @@ function Quit({
       quit={ask.quit}
       title={view.title}
       status={ask.quitSend}
-      confirming={confirming === ask.turnKey}
+      confirming={isQuitting(ask, confirming)}
       onConfirm={(open) => {
         moves.onConfirm(open ? ask.turnKey : null);
       }}
       onAbandon={() => {
-        moves.onSend({ kind: "instruct", instruction: "abandon", lane: ask.lane, at: ask.at }, ask.item);
+        moves.onSend(abandonOf(ask), ask.item);
       }}
     />
   );

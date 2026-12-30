@@ -1,5 +1,6 @@
 import type { FreeText, LoopBoard, Turn } from "@/contract/loop-board.types";
 import { formatRoute, type Item, ROUND_LANE, type Scope } from "@/domain/route";
+import { RESTART, type SendRequest } from "@/domain/sending";
 import { type LoopTitle, loopTitle } from "@/domain/views/loop-title.view";
 
 /** 新設: 開ける番1つ。周の番は題を持たない（流用しない） */
@@ -26,7 +27,7 @@ export function turnQueue(loops: readonly LoopBoard[]): readonly OpenTurn[] {
 export type AttentionView = {
   readonly count: number;
   readonly first: { readonly href: string; readonly title: FreeText | null } | null;
-  readonly resume: { readonly loop: string; readonly title: LoopTitle } | null;
+  readonly resume: { readonly loop: string; readonly title: LoopTitle; readonly request: SendRequest } | null;
 };
 
 /** loops は loopsIn の並び（新しい順）。再開待ちは先頭の1つから出す */
@@ -40,6 +41,6 @@ export function attentionView(loops: readonly LoopBoard[], scope: Scope, offset:
   return {
     count,
     first: first === undefined ? null : { href: formatRoute({ scope, item: first.item }), title: first.title },
-    resume: stopped === undefined ? null : { loop: stopped.key, title: loopTitle(stopped, offset) },
+    resume: stopped === undefined ? null : { loop: stopped.key, title: loopTitle(stopped, offset), request: RESTART },
   };
 }

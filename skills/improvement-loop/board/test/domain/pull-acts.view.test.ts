@@ -5,7 +5,7 @@ import { momentOf } from "@/domain/durations";
 import { pullTable } from "@/domain/pulls";
 import { itemKey } from "@/domain/sending";
 import { pullView } from "@/domain/views/pull.view";
-import type { PullActs } from "@/domain/views/pull-acts.view";
+import { approveChange, draftChange, type PullActs } from "@/domain/views/pull-acts.view";
 import {
   appPullWith,
   boardWith,
@@ -160,6 +160,21 @@ describe("ボタンを出すか", () => {
       sending: null,
       failed: null,
     });
+  });
+});
+
+describe("押すと送る中身", () => {
+  const pulls = [{ repo: "example/ouchi-app", number: 1, base: "main", head: "0" }];
+  const change = (act: string) => ({ kind: "act", item, act, pulls });
+
+  it("Approve と取り消しは、今のボタンの操作を、見た先頭のコミットへ送る", () => {
+    expect(approveChange(acts())).toEqual(change("approve"));
+    expect(approveChange(acts({ pull: { approve: approved } }))).toEqual(change("withdraw"));
+  });
+
+  it("draft の切り替えは、今の様子の逆を、見た先頭のコミットへ送る", () => {
+    expect(draftChange(acts({ pull: { draft: true } }))).toEqual(change("ready"));
+    expect(draftChange(acts({ pull: { draft: false } }))).toEqual(change("draft"));
   });
 });
 

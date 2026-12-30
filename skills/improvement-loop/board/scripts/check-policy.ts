@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseSync } from "vite";
 import { z } from "zod";
 import {
   ALLOWED_DEPENDENCIES,
@@ -43,6 +45,12 @@ const REQUIRED_PROPERTY_TESTS = [
   "test/domain/poll-delay.property.test.ts",
   "test/domain/kanban.property.test.ts",
 ];
+const UI_TESTS: ReadonlyMap<string, string> = new Map([["test/interface/sends.test.tsx", "b163a58598a84202"]]);
+const DRAWS =
+  /^(?:react-dom|react-test-renderer|@testing-library\/react|@?vitest[/-]browser[\w-]*)(?:\/|$)|(?:^@|\/src)\/(?:interface\/(?!copy\/)|composition\/|main(?:\.|$))/;
+const GLOB = /^\.glob\b[^(]*\(([^)]*)\)/;
+const UI_TEST_WHY =
+  "見た目はスクリーンショットで確かめるので、画面を組み立てるテストは足さない（TS8）。確かめたい判断は domain か application の純粋な関数に出し、ロジックのテストを書く";
 const MIN_RELEASE_AGE_MINUTES = 10080;
 const ASTRYX_SAME_VERSION = ["@astryxdesign/core", "@astryxdesign/theme-matcha", "@astryxdesign/cli"];
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
@@ -154,6 +162,35 @@ export function requiredTestProblems(exists: (path: string) => boolean, read: (p
   );
 }
 
+/** 読み込む先。字で書いていない import は先が分からないので null、glob は見本の JSON だけを許すので、ほかの形は null */
+function importsOf(path: string, text: string): readonly (string | null)[] {
+  const { staticImports, staticExports, dynamicImports, importMetas } = parseSync(path, text).module;
+  const literal = (start: number, end: number): string | null =>
+    /^(["'`])([^$]*)\1$/.exec(text.slice(start, end))?.[2] ?? null;
+  const globs = importMetas.flatMap(({ end }) => GLOB.exec(text.slice(end))?.[1] ?? []);
+  return [
+    ...staticImports.map((one) => one.moduleRequest.value),
+    ...staticExports.flatMap(({ entries }) => entries.flatMap((entry) => entry.moduleRequest?.value ?? [])),
+    ...dynamicImports.map(({ moduleRequest: { start, end } }) => literal(start, end)),
+    ...globs
+      .flatMap((args) => [...args.matchAll(/["'`]([^"'`]*\/[^"'`]*)["'`]/g)])
+      .flatMap(([, glob = ""]) => (glob.endsWith(".json") ? [] : [null])),
+  ];
+}
+
+/** 名前だけを見ると *.test.ts に替えて足せるため、読み込む先を見る。許したファイルは中身ごと固める（TS8） */
+export function uiTestProblems(files: readonly { path: string; text: string }[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const fixed = UI_TESTS.get(path);
+    if (fixed !== undefined) {
+      const hash = createHash("sha256").update(text).digest("hex").slice(0, 16);
+      return hash === fixed ? [] : [`${path}: 中身が表 UI_TESTS（${fixed}）と違う（今は ${hash}）。${UI_TEST_WHY}`];
+    }
+    const draws = /\.[cm]?[jt]sx?$/.test(path) && importsOf(path, text).some((to) => to === null || DRAWS.test(to));
+    return draws ? [`${path}: ${UI_TEST_WHY}`] : [];
+  });
+}
+
 export function htmlProblems(indexHtml: string): string[] {
   return /<html[^>]*\blang="en"/.test(indexHtml) ? [] : ['index.html の <html> に lang="en" を付ける（AC5）'];
 }
@@ -170,6 +207,7 @@ function git(args: string[]): string {
 
 function sourceChecks(): string[] {
   const src = walk("src");
+  const tests = walk("test").map((path) => ({ path, text: readFileSync(path, "utf8") }));
   const repoRoot = git(["rev-parse", "--show-toplevel"]).trim();
   const docs = git(["-C", repoRoot, "ls-files", "-z", "--", "*AGENTS.md", "*CLAUDE.md"])
     .split("\0")
@@ -185,6 +223,7 @@ function sourceChecks(): string[] {
     ),
     ...aliasProblems(readFileSync("tsconfig.json", "utf8"), readFileSync("vite.config.ts", "utf8")),
     ...requiredTestProblems(existsSync, (p) => readFileSync(p, "utf8")),
+    ...uiTestProblems(tests),
     ...htmlProblems(readFileSync("index.html", "utf8")),
   ];
 }

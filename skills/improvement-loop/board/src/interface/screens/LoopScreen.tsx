@@ -7,7 +7,7 @@ import { isOffline } from "@/domain/poll-delay";
 import { pullTable, shownBoard } from "@/domain/pulls";
 import { formatRoute } from "@/domain/route";
 import { loopsIn, scopeState } from "@/domain/scope";
-import { haltKey, itemKey, type SendRequest } from "@/domain/sending";
+import { HALT, haltKey, itemKey, type SendRequest } from "@/domain/sending";
 import type { QueuedRequest } from "@/domain/steering";
 import { approveProjects } from "@/domain/views/approve-modes.view";
 import { attentionView } from "@/domain/views/attention.view";
@@ -39,8 +39,6 @@ import { type DrawerMoves, ThemeDrawer } from "@/interface/parts/ThemeDrawer";
 import { DoneScreen } from "@/interface/screens/DoneScreen";
 import { SteerScreen, type SteerScreenMoves } from "@/interface/screens/SteerScreen";
 
-const HALT: SendRequest = { kind: "instruct", instruction: "halt", lane: "" };
-const RESTART: SendRequest = { kind: "restart" };
 const freeText = (text: string): FreeText => new FreeText(text);
 
 type Moves = {
@@ -72,10 +70,8 @@ function Attention({ state, offset, loops, chosen, onLoopSend }: Frame): ReactNo
     <AttentionBar
       view={view}
       named={chosen === null}
-      status={state.answering && resume !== null ? statusOf(state.sending, resume.loop, [RESTART], null) : null}
-      onResume={(loop) => {
-        onLoopSend(loop, RESTART);
-      }}
+      status={state.answering && resume !== null ? statusOf(state.sending, resume.loop, [resume.request], null) : null}
+      onResume={onLoopSend}
     />
   );
 }
@@ -185,10 +181,10 @@ function Solve({ board, state, now, offset, solve, onLoopSend }: ScreenProps & {
     now,
     offset,
   });
-  const trust = ({ item, plan }: SolveView): void => {
-    solve.onTrusted(plan === "resume");
-    if (plan === "resume") {
-      onLoopSend(item.loop, RESTART);
+  const trust = ({ item, restart }: SolveView): void => {
+    solve.onTrusted(restart !== null);
+    if (restart !== null) {
+      onLoopSend(item.loop, restart);
     }
   };
   return <SolveDialog view={view} onClose={solve.onClose} onTrust={trust} />;

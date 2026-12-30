@@ -43,6 +43,11 @@ export type SendingState = {
   readonly accepted: Readonly<Record<string, Accepted>>;
 };
 
+export const HALT: SendRequest = { kind: "instruct", instruction: "halt", lane: "" };
+export const RESTART: SendRequest = { kind: "restart" };
+
+export const ANSWER_LIMIT = 2000;
+
 const HALT_PREFIX = "halt:";
 
 /** 「ループを止める」の確かめの窓の鍵。どのループの窓かを持ち、番の鍵とは頭の字で分かれる */
@@ -178,10 +183,7 @@ function answerable(drafts: SendingState["drafts"], loop: LoopBoard): SendingSta
 
 function unavailable(loop: LoopBoard): readonly string[] {
   const { canResume, canHalt } = loop.runner;
-  return [
-    ...(canResume ? [] : [sendKey(loop.key, { kind: "restart" })]),
-    ...(canHalt ? [] : [sendKey(loop.key, { kind: "instruct", instruction: "halt", lane: "" })]),
-  ];
+  return [...(canResume ? [] : [sendKey(loop.key, RESTART)]), ...(canHalt ? [] : [sendKey(loop.key, HALT)])];
 }
 
 /** 出せなくなった再開と停止の失敗と、終わった問いの下書きを忘れる。失敗は残すと次に押さずに出る */
