@@ -874,7 +874,7 @@ export const mergeAskAct = (count: number): string => (count === 1 ? UI.merge : 
 
 const askPrs = (prs: MergeAskRow["prs"]): string =>
   prs.length > 1
-    ? `${prs.map(repoPrText).join(" → ")}（この順。1本でも止まれば、どれもマージしません）`
+    ? `${prs.map(repoPrText).join(" → ")}（この順。先に全部を確かめ、1本でも通らなければどれもマージしません。始めた後に止まったときは、済んだ分は残ります）`
     : requestName(prs);
 
 export const mergeAskNote = ({ prs, unapproved, unchecked }: MergeAskRow): string =>
