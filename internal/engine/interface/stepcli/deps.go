@@ -69,7 +69,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		Checks:      checksOf(self, o.Project, s, mainRef, env, wrap.CheckOutput(o, o.Token), wholeOf(o, s)),
 		Agent:       agentOf(s, o.Seat, env),
 		Outcomes:    outcomefile.NewWriter(),
-		CheckReply:  reply.CheckAt(engine.DesignDocument(o), engine.PullBodyDocument(o), s.Language),
+		CheckReply:  reply.CheckAt(engine.DesignDocument(o), engine.PullBodyDocument(o), s.Language, roomOptions(s)...),
 		Document:    readText,
 		RenderBrief: engine.NewBriefs(templates.New(), s.Requests).WithProject(project).WithLanguage(s.Language).Render,
 		Entries:     recordfile.NewRecordReader(settings.Record(o.Loop)).Entries,
@@ -91,9 +91,19 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	if s.FormalCheck {
 		document, body := engine.DesignDocument(o), engine.PullBodyDocument(o)
 		d.Formal = formal.New(s.TakesModel(seatCommand(s, o.Seat)))
-		d.CheckFormal, d.CheckSkipped = reply.CheckFormalAt(document, body, s.Language), reply.CheckFormalSkippedAt(document, body, s.Language)
+		d.CheckFormal, d.CheckSkipped = reply.CheckFormalAt(document, body, s.Language, roomOptions(s)...), reply.CheckFormalSkippedAt(document, body, s.Language, roomOptions(s)...)
+	}
+	if s.BudgetCommand != "" {
+		d.Room = check.Room{Command: s.BudgetCommand, Env: env}
 	}
 	return d, nil
+}
+
+func roomOptions(s settings.Settings) []reply.ShapeGrowthOption {
+	if s.BudgetCommand == "" {
+		return nil
+	}
+	return []reply.ShapeGrowthOption{reply.ShapeGrowthAsked}
 }
 
 // WHY: 渡さないと公開のスクリプトが日本語で断り、後の値が勝つので人の環境の値も上書きする

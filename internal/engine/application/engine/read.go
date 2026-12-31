@@ -36,7 +36,7 @@ func Readings(e domain.Entry) progress.Reading {
 		return progress.NewTreeReading("")
 	}
 	switch {
-	case slices.ContainsFunc(r.Questions, func(q result.Question) bool { return q.ID == wrap.FormalQuestion }):
+	case slices.ContainsFunc(r.Questions, func(q result.Question) bool { return q.ID == wrap.FormalQuestion || q.ID == wrap.RoomQuestion }):
 		return progress.NewNarrowAskReading()
 	case r.Intake != nil:
 		var themes []progress.Adopted

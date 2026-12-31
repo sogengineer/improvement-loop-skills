@@ -299,6 +299,17 @@ func (f *fakeFormal) Open(_ context.Context, _, name string, until domain.Instan
 		Outputs: func(string) (bool, bool) { return f.finished, f.passed }}, ""
 }
 
+type fakeRoom struct {
+	limits  []result.Limit
+	failure error
+	calls   int
+}
+
+func (f *fakeRoom) Measure(context.Context, string) ([]result.Limit, error) {
+	f.calls++
+	return f.limits, f.failure
+}
+
 type fakeOutcomes struct {
 	wrote map[string]shape.Outcome
 	fail  error

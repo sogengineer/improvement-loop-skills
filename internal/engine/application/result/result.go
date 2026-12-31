@@ -63,6 +63,26 @@ type Design struct {
 	Slices       []SlicePlan  `json:"slices"`
 	SchemaChange bool         `json:"schema_change,omitempty"`
 	FormalCheck  *FormalCheck `json:"formal_check,omitempty"`
+	Growth       []Growth     `json:"growth,omitempty"`
+	Room         *Room        `json:"room,omitempty"`
+}
+
+type Growth struct {
+	ID     string `json:"id"`
+	Amount int    `json:"amount"`
+}
+
+// WHY: エンジンが測って書くので返答の形には足さない。数えられなければ Skipped だけが残る
+type Room struct {
+	Limits  []Limit `json:"limits,omitempty"`
+	Skipped string  `json:"skipped,omitempty"`
+}
+
+type Limit struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Value int    `json:"value"`
+	Limit int    `json:"limit"`
 }
 
 // WHY: premises は前提の外れ、criteria は受け入れの条件なので、調べた範囲と反例を入れると両方の意味が壊れる

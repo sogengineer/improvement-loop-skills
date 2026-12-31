@@ -32,7 +32,8 @@ func (w *work) prepareAgent(ctx context.Context) (formalTurn, string, error) {
 		return formalTurn{}, "", err
 	}
 	formal := w.openFormal(ctx)
-	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused(), FormalDir: formal.run.Dir, RulesBefore: before})
+	w.room = w.measureRoom(ctx)
+	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused(), FormalDir: formal.run.Dir, RulesBefore: before, Room: w.room})
 	if err != nil {
 		return formal, "", message.Errorf("依頼文を組めない: %w", "Cannot build the prompt: %w", err)
 	}

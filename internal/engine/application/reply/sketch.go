@@ -11,29 +11,34 @@ import (
 const sketchIndentUnit = "  "
 
 func Sketch(id domain.StepID) (string, bool) {
-	return sketchReply(id, questionsNode(), shapeFormalOff)
+	return sketchReply(id, questionsNode(), shapeFormalOff, false)
 }
 
-func SketchIn(id domain.StepID, language message.Language) (string, bool) {
-	if language != message.English {
+func SketchIn(id domain.StepID, language message.Language, opts ...ShapeGrowthOption) (string, bool) {
+	if language != message.English && !shapeGrowthWanted(opts) {
 		return Sketch(id)
 	}
-	return sketchReply(id, questionStretched(questionsNode()), shapeFormalOff)
-}
-
-func SketchFormalIn(id domain.StepID, language message.Language) (string, bool) {
 	questions := questionsNode()
 	if language == message.English {
 		questions = questionStretched(questions)
 	}
-	return sketchReply(id, questions, shapeFormalAsked)
+	return sketchReply(id, questions, shapeFormalOff, shapeGrowthWanted(opts))
 }
 
-func sketchReply(id domain.StepID, questions node, formal shapeFormalMode) (string, bool) {
+func SketchFormalIn(id domain.StepID, language message.Language, opts ...ShapeGrowthOption) (string, bool) {
+	questions := questionsNode()
+	if language == message.English {
+		questions = questionStretched(questions)
+	}
+	return sketchReply(id, questions, shapeFormalAsked, shapeGrowthWanted(opts))
+}
+
+func sketchReply(id domain.StepID, questions node, formal shapeFormalMode, growth bool) (string, bool) {
 	known, ok := shapeFormalOf(id, formal)
 	if !ok {
 		return "", false
 	}
+	known = shapeGrowthOf(known, id, growth)
 	lines := []string{
 		"{",
 		sketchIndentUnit + `"` + string(id) + `": ` + sketchNode(known.body, 1) + ",",

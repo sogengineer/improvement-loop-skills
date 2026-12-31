@@ -47,6 +47,8 @@ var bilingualPlaces = []string{
 	"internal/engine/application/wrap/precheck.go",
 	"internal/engine/application/wrap/space.go",
 	"internal/engine/application/wrap/whole.go",
+	"internal/engine/application/wrap/room.go",
+	"internal/engine/infrastructure/check/room.go",
 	"internal/engine/infrastructure/check/whole.go",
 	"internal/engine/domain/step/judge.go",
 	"internal/engine/domain/step/reason.go",

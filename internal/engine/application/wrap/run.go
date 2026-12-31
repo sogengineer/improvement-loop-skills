@@ -26,6 +26,7 @@ type BriefInputs struct {
 	FormalDir string
 	// WHY: 始まる前から落ちていた決まりのコマンドの抜粋。通っていれば空
 	RulesBefore string
+	Room        *result.Room
 }
 
 type Deps struct {
@@ -46,6 +47,7 @@ type Deps struct {
 	Baseline    string
 	Prepare     string
 	Rules       string
+	Room        RoomPort
 	Defects     func(entries []domain.Entry, round int, theme string) int
 	Guarded     bool
 	Now         func() domain.Instant
@@ -111,6 +113,7 @@ type work struct {
 	from      []string
 	theme     string
 	began     shape.Outcome
+	room      *result.Room
 }
 
 // WHY: 準備のコマンドは毎回回す。新しい作業の場所には依存が無く、main の取り込みで依存も変わる
@@ -247,6 +250,7 @@ func (w *work) agentWork(ctx context.Context) error {
 	}
 	res, problems := w.checkOf(formal)(w.o.Step, reply)
 	problems = append(problems, w.judgeFormal(formal, res)...)
+	problems = append(problems, w.judgeRoom(res)...)
 	unwritten, err := w.unwrittenFormalTests()
 	if err != nil {
 		return err
