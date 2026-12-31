@@ -187,12 +187,15 @@ func judgeDesign(f Facts, t progress.Theme, answered bool) Verdict {
 	return pass(false)
 }
 
+// WHY: 包みの取り込みと通過判定で、受け付ける申告の回の数え方がずれると、戻す回の直しが取り込まれない
+func AcceptsDefect(defects int) bool { return defects < defectsPerTheme }
+
 // WHY: 戻された後の直しを0件でやり直しにすると、環境の理由で落ちた検査を回し直せない
 func judgeImplement(run domain.Run, f Facts, t progress.Theme) Verdict {
 	slice := run.Target().Slice()
 	fixing := t.Fix() != "" || progress.IsMainID(slice) || slice == "" && t.Steered()
 	switch {
-	case f.defect && t.Defects() < defectsPerTheme:
+	case f.defect && AcceptsDefect(t.Defects()):
 		return back(message.New("要件の誤りの申告があった", "An error in the requirements was reported"))
 	case f.defect:
 		return redo(message.New("要件の誤りの申告は1テーマに1回まで", "An error in the requirements can be reported only once per theme"))
@@ -200,6 +203,8 @@ func judgeImplement(run domain.Run, f Facts, t progress.Theme) Verdict {
 		return redo(message.New("コミットが無い", "There are no commits"))
 	case f.conflicts > 0:
 		return redo(whyNotMerged)
+	case f.violation != "":
+		return redo(message.New("%s\n%s", "%s\n%s", whyRules, f.violation))
 	case len(f.guardRefused) > 0:
 		return redo(message.New("%s\n%s", "%s\n%s", whyGuard, strings.Join(f.guardRefused, "\n")))
 	}

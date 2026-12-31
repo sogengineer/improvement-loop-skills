@@ -19,6 +19,7 @@ type Project struct {
 	LintPaths                                                                                           []string
 	Work                                                                                                []string
 	Quota                                                                                               int
+	Rules                                                                                               string
 }
 
 type Pair struct {

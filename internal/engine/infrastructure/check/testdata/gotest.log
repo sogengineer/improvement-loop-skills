@@ -1,0 +1,18 @@
+--- FAIL: TestTheRepositoryKeepsTheLayerRules (0.02s)
+    check_test.go:44: internal/board/domain/pulls/video.go:7: domain のファイルが標準の encoding/binary を使っている
+    check_test.go:44: internal/board/domain/pulls/video.go:8: domain のファイルが標準の io を使っている
+--- FAIL: TestRepositoryHasNoViolations (30.27s)
+    rules_test.go:178: internal/board/interface/boardhttp/tailnet_rules_test.go:68: [error-wrap] エラーの文字を調べて見分けている
+FAIL
+FAIL	github.com/sogengineer/improvement-loop-skills/internal/archrule	2.927s
+ok  	improvement-loop-skills/internal/record/domain	0.3s
+ok  	improvement-loop-skills/internal/runner/domain	0.4s
+ok  	improvement-loop-skills/internal/engine/domain/step	0.5s
+ok  	improvement-loop-skills/internal/engine/domain/progress	0.5s
+ok  	improvement-loop-skills/internal/engine/domain/metrics	0.5s
+ok  	improvement-loop-skills/internal/board/domain/wording	0.5s
+ok  	improvement-loop-skills/internal/i18n/domain/message	0.5s
+ok  	improvement-loop-skills/internal/platform/infrastructure/bounded	0.5s
+ok  	improvement-loop-skills/internal/engine/application/brief	0.5s
+ok  	improvement-loop-skills/internal/engine/application/reply	0.5s
+exit status 1

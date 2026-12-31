@@ -36,6 +36,7 @@ type fakeWorktree struct {
 	fetches   int
 	free      int64
 	freeErr   error
+	tree      string
 }
 
 func (f *fakeWorktree) FreeSpace(context.Context, string) (int64, error) { return f.free, f.freeErr }
@@ -66,7 +67,12 @@ func (f *fakeWorktree) Rev(_, ref string) (string, error) {
 	}
 	return "rev-" + ref, nil
 }
-func (f *fakeWorktree) Tree(string) (string, error)  { return "tree0", nil }
+func (f *fakeWorktree) Tree(string) (string, error) {
+	if f.tree != "" {
+		return f.tree, nil
+	}
+	return "tree0", nil
+}
 func (f *fakeWorktree) Contains(string, string) bool { return false }
 func (f *fakeWorktree) Ahead(ctx context.Context, cwd, start string, exclude ...string) ([]string, error) {
 	return f.CommitsSince(ctx, cwd, start, exclude...)
@@ -218,6 +224,7 @@ type fakeChecks struct {
 	lint          func(commit, over string, l result.Lint, n int) (bool, error)
 	linted        []string
 	onRun         func()
+	answer        func(check string) (bool, error)
 }
 
 func (f *fakeChecks) Lint(_ context.Context, commit, over string, l result.Lint) (bool, error) {
@@ -243,6 +250,10 @@ func (f *fakeChecks) Run(_ context.Context, _, check string) (bool, domain.Span,
 	f.ran = append(f.ran, check)
 	if f.onRun != nil {
 		f.onRun()
+	}
+	if f.answer != nil {
+		passed, err := f.answer(check)
+		return passed, 5, err
 	}
 	if f.failing[check] {
 		return false, 5, fmt.Errorf("終了コード 1")
@@ -288,11 +299,26 @@ func (f *fakeFormal) Open(_ context.Context, _, name string, until domain.Instan
 		Outputs: func(string) (bool, bool) { return f.finished, f.passed }}, ""
 }
 
+type fakeRoom struct {
+	limits  []result.Limit
+	failure error
+	calls   int
+}
+
+func (f *fakeRoom) Measure(context.Context, string) ([]result.Limit, error) {
+	f.calls++
+	return f.limits, f.failure
+}
+
 type fakeOutcomes struct {
 	wrote map[string]shape.Outcome
+	fail  error
 }
 
 func (f *fakeOutcomes) Write(path string, o shape.Outcome) error {
+	if f.fail != nil {
+		return f.fail
+	}
 	if f.wrote == nil {
 		f.wrote = map[string]shape.Outcome{}
 	}

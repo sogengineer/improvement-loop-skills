@@ -47,6 +47,7 @@ type Facts struct {
 	moved        bool
 	backWhy      string
 	metrics      bool
+	violation    string
 }
 
 func NewIntakeFacts(requests []Request, adoptCap int) Facts {
@@ -81,6 +82,11 @@ func NewPublishFacts(state string, headMatches bool, tree, refused string, confl
 
 func (f Facts) WithGuardRefused(reasons []string) Facts {
 	f.guardRefused = append([]string(nil), reasons...)
+	return f
+}
+
+func (f Facts) WithViolation(excerpt string) Facts {
+	f.violation = excerpt
 	return f
 }
 

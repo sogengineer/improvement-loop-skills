@@ -58,6 +58,7 @@ flowchart LR
 | スライスの途中に届いた追加の指定を、直しの1回で取り込み、レビューと受け入れを通してから PR にする | `TestScenarioRealSteeringDuringASliceIsTakenBeforeThePull`（`steering_test.go`） | 回る |
 | 本物の loopctl の通し（L8b が手で回した物） / 全周の後も開いた PR を追う | `TestScenarioRealLoopctlFollowsThePullUntilMerged`（`real_test.go`。本物の loopctl・付属の PR を出すスクリプト・偽の GitHub。ガードは偽の claude と一時の HOME で、本物のプラグインの記録を増やさない） | 回る |
 | 入れた直後の3つのコマンド（`init`・`request`・`runner`）で、設定を手で書かずに draft の PR が1本出る | `TestScenarioRealInitThenRequestThenRunnerOpensOnePullRequest`（`real_init_test.go`。どれも `--config` なし。origin へは偽の ssh でつなぎ、`codex` はつながっていない） | 回る |
+| 決まりのコマンドが走る間は、ランナーの検査と同じ空きを持つ | `TestScenarioRealRulesCommandHoldsTheSlotOfTheRunner`（`real_whole_test.go`。設定の `implement-check-command` に待つ台本を書く） | 回る |
 | 英語のループが、要求から draft の PR まで日本語を出さずに進む | `TestScenarioRealEnglishLoopReachesThePullWithoutJapanese`（`real_english_test.go`。偽のエージェントは、依頼文の「英語で書く」を読んで英語で返す。機械の言語は日本語にしておく） | 回る |
 
 `pulled_test.go`・`pulled_slice_test.go`（人が PR を書き換える・足す）と `counted_test.go`（取り込みの直後に落ちても、エージェントのコミットを正しく数える）は筋書きでなく系の口を通りません。本番の git・PR・結果のファイルの口を並べて使うため、層の決まりの外のここに置き、`-short` でも回します。

@@ -45,9 +45,14 @@ func (s spec) versionFlag() string {
 	return "-V=full"
 }
 
+// WHY: 待たせないと、別の golangci-lint と重なった回が違反の無いまま終了コード 1 になる
+func golangciArgs(config string, rest ...string) []string {
+	return append([]string{"run", "--allow-serial-runners", "--config", config}, rest...)
+}
+
 func (s spec) runArgs(config string) []string {
 	if s.byGo {
-		return []string{"run", "--config", config, "./..."}
+		return golangciArgs(config, "./...")
 	}
 	return []string{"-config", config, "./..."}
 }

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,7 @@ type fakeRepository struct {
 	names    []string
 	hitGo    map[string][]string
 	ranWith  []string
+	argsOf   [][]string
 	runCode  map[string]int
 	sampleOf func(src, goos string) (string, string)
 }
@@ -60,13 +62,15 @@ func (r *fakeRepository) read(rel string) ([]byte, error) {
 func (r *fakeRepository) modules() ([]string, error)           { return r.mods, nil }
 func (r *fakeRepository) samples(string) ([]string, error)     { return r.names, nil }
 func (r *fakeRepository) goFiles(dir string) ([]string, error) { return r.hitGo[dir], nil }
-func (r *fakeRepository) run(_ string, _ []string, _, module, goos string) int {
+func (r *fakeRepository) run(_ string, args []string, _, module, goos string) int {
+	r.argsOf = append(r.argsOf, args)
 	key := module + "/" + goos
 	r.ranWith = append(r.ranWith, key)
 	return r.runCode[key]
 }
 
-func (r *fakeRepository) sample(_ string, _ []string, src, _, goos string) (stdout, stderr string) {
+func (r *fakeRepository) sample(_ string, args []string, src, _, goos string) (stdout, stderr string) {
+	r.argsOf = append(r.argsOf, args)
 	return r.sampleOf(src, goos)
 }
 
@@ -160,6 +164,25 @@ func golangciSamples(hitOut, missOut string) *fakeRepository {
 		return missOut, ""
 	}
 	return repo
+}
+
+// WHY: 別の lint と重なって終了コード 1 になると、エンジンは違反と読む
+func TestGolangciWaitsForAnotherRunInsteadOfFailing(t *testing.T) {
+	repo := golangciSamples("a.go:1:1: high complexity (gocyclo)\n", "0 issues.\n")
+	repo.mods = []string{""}
+	b := &fakeBinaries{found: []string{"/g"}, versions: map[string]string{"/g": "version 2.8.0"}}
+	svc, out, _ := newService(b, repo)
+	if svc.runModules(golangci) != 0 || svc.checkSamples(golangci) != 0 {
+		t.Fatalf("%s", out.String())
+	}
+	if len(repo.argsOf) == 0 {
+		t.Fatal("golangci-lint を1度も起こしていない")
+	}
+	for _, args := range repo.argsOf {
+		if !slices.Contains(args, "--allow-serial-runners") {
+			t.Fatalf("順番を待たずに起こしている: %v", args)
+		}
+	}
 }
 
 func TestCheckSamplesPassesWhenHitStopsAndMissDoesNot(t *testing.T) {

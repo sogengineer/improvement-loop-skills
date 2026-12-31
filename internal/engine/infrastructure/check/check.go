@@ -38,9 +38,14 @@ type checks struct {
 func (c *checks) command(ctx context.Context, cwd string, argv []string) (*bounded.Cmd, *bytes.Buffer, *bytes.Buffer) {
 	cmd := bounded.Command(ctx, argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = cwd, c.env
+	out, errOut := capture(cmd)
+	return cmd, out, errOut
+}
+
+func capture(cmd *bounded.Cmd) (*bytes.Buffer, *bytes.Buffer) {
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
-	return cmd, &out, &errOut
+	return &out, &errOut
 }
 
 func (c *checks) Plan(ctx context.Context, cwd string) ([]string, string, error) {
@@ -79,6 +84,9 @@ func (c *checks) Plan(ctx context.Context, cwd string) ([]string, string, error)
 
 // WHY: 落ちた検査の名は run の「失敗: 」の行から取るので、checkplan 側の字を変えると取れない
 func (c *checks) Run(ctx context.Context, cwd, check string) (bool, domain.Span, error) {
+	if check == WholeName && c.cmds.Whole.Command != "" {
+		return c.runWhole(ctx, cwd)
+	}
 	if command, ok := c.named(check); ok {
 		return c.runCommand(ctx, cwd, check, command)
 	}
