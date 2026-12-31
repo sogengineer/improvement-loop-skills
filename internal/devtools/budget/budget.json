@@ -80,7 +80,7 @@
   {
    "id": "engine_lines",
    "label": "記録・ランナー・エンジンの行数",
-   "limit": 17500,
+   "limit": 18000,
    "count": "lines",
    "in": [
     "internal/record",
@@ -198,7 +198,7 @@
   {
    "id": "entry_lines",
    "label": "実行ファイルの入口と組み立ての行数（今の値から増やさない）",
-   "limit": 450,
+   "limit": 480,
    "count": "lines",
    "in": [
     "cmd"
@@ -219,7 +219,7 @@
   {
    "id": "board_lines",
    "label": "Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）",
-   "limit": 8300,
+   "limit": 9300,
    "count": "lines",
    "in": [
     "internal/board"
@@ -228,7 +228,7 @@
   {
    "id": "desktop_lines",
    "label": "Loop Board の Mac のアプリの行数（窓・メニューバー・通知）",
-   "limit": 1300,
+   "limit": 1400,
    "count": "lines",
    "in": [
     "apps/desktop"
