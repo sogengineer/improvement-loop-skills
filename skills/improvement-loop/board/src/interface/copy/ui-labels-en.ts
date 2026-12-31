@@ -1371,6 +1371,20 @@ const makeFaultText: Copy["makeFaultText"] = (fault) => {
       return "Make the title 14 to 24 characters.";
     case "titleSplit":
       return "The title can't break into two lines. Reword it.";
+    case "titleBracket":
+      return "The title can't have brackets. Remove them.";
+    case "titleList":
+      return "The title can't have list marks. Write a sentence.";
+    case "titleCode":
+      return "The title can't have code. Say what it does in words.";
+    case "titleNumber":
+      return "The title has a long number or too many numbers. Round it or keep one.";
+    case "titlePronoun":
+      return "The title has a vague “this side / over there” word. Use the name.";
+    case "tooLong":
+      return `${MAKE_FIELDS[fault.field]} can be up to ${String(fault.max)} characters. Shorten it.`;
+    case "tooMany":
+      return `${MAKE_FIELDS[fault.field]} can have up to ${String(fault.max)} items. Remove some.`;
     case "avoided":
       return `The word to avoid "${fault.word}" is also in ${MAKE_FIELDS[fault.field]}. Change one.`;
     case "voiceGone":

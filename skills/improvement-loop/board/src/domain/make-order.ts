@@ -1,4 +1,5 @@
-import type { MakeOrder, MakeVoice } from "@/contract/loop-board.types";
+import type { MakeFault, MakeOrder, MakeVoice } from "@/contract/loop-board.types";
+import { type SpeechFault, speechFaults } from "@/domain/title-speech";
 
 /** 新設: 注文を欄の並びに平らにした形。画面は欄ごとに直す（流用しない: 送る形は入れ子） */
 export type FlatOrder = {
@@ -127,16 +128,28 @@ export function originOf(origins: (field: OrderField) => Origin, field: OrderFie
   return WEIGHTIER.find((origin) => own === origin || speed === origin) ?? "auto";
 }
 
-export type OrderFault =
+type AvoidField = "who" | "message" | "include" | "title" | "example";
+
+/** 新設: 画面の言葉で言える無理（流用しない） */
+export type KnownFault =
   | { readonly field: "include"; readonly kind: "includeMany" }
-  | { readonly field: "title"; readonly kind: "titleLength" | "titleSplit" }
-  | { readonly field: "title" | "include"; readonly kind: "avoided"; readonly word: string }
+  | { readonly field: "title"; readonly kind: "titleLength" | "titleSplit" | SpeechFault }
+  | { readonly field: AvoidField; readonly kind: "avoided"; readonly word: string }
+  | { readonly field: "who" | "message" | "example" | "note"; readonly kind: "tooLong"; readonly max: number }
+  | { readonly field: "knows" | "avoid"; readonly kind: "tooMany"; readonly max: number }
   | { readonly field: "voice"; readonly kind: "voiceGone" };
+
+/** 新設: 配る側の断りは自由文のまま出すので、画面の言葉の無理と分ける（流用しない） */
+export type OrderFault =
+  | KnownFault
+  | { readonly field: OrderField; readonly kind: "refused"; readonly message: MakeFault["message"] };
 
 export const INCLUDE_LIMIT = 3;
 export const TITLE_MIN = 14;
 export const TITLE_MAX = 24;
 const TITLE_LINE = 14;
+const LONGEST = { who: 40, message: MESSAGE_LIMIT, example: 100, note: 300 } as const;
+const MOST = { knows: 10, avoid: 10 } as const;
 
 const ALNUM = /[A-Za-z0-9]/;
 const NO_LINE_HEAD =
@@ -165,15 +178,28 @@ function mentioned(text: string, word: string): boolean {
   return new RegExp(before + name.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&") + after).test(plain(text));
 }
 
-const avoidedIn = (field: "title" | "include", text: string, avoid: readonly string[]): OrderFault[] =>
+const avoidedIn = (field: AvoidField, text: string, avoid: readonly string[]): OrderFault[] =>
   avoid.filter((word) => word.trim() !== "" && mentioned(text, word)).map((word) => ({ field, kind: "avoided", word }));
 
 function titleFaults(title: string): OrderFault[] {
   if (length(title) < TITLE_MIN || length(title) > TITLE_MAX) {
     return [{ field: "title", kind: "titleLength" }];
   }
-  return splittable(title) ? [] : [{ field: "title", kind: "titleSplit" }];
+  if (!splittable(title)) {
+    return [{ field: "title", kind: "titleSplit" }];
+  }
+  return speechFaults(title).map((kind) => ({ field: "title", kind }));
 }
+
+/** wakarium の order.ts の上限と同じ。欠けると、送ってから断られる */
+const sizeFaults = (order: FlatOrder): OrderFault[] => [
+  ...(["who", "message", "example", "note"] as const)
+    .filter((field) => length(filled(order[field]) ?? "") > LONGEST[field])
+    .map((field) => ({ field, kind: "tooLong" as const, max: LONGEST[field] })),
+  ...(["knows", "avoid"] as const)
+    .filter((field) => (order[field] ?? []).filter((word) => word.trim() !== "").length > MOST[field])
+    .map((field) => ({ field, kind: "tooMany" as const, max: MOST[field] })),
+];
 
 /** 声の一覧がまだ無いときは、選んだ声があるかを判断しない */
 function voiceFaults(voice: FlatOrder["voice"], voices: readonly MakeVoice[]): OrderFault[] {
@@ -194,8 +220,30 @@ export function orderFaults(order: FlatOrder, voices: readonly MakeVoice[]): rea
     ...many,
     ...(title === null ? [] : [...titleFaults(title), ...avoidedIn("title", title, avoid)]),
     ...items.flatMap((item) => avoidedIn("include", item.text, avoid)),
+    ...(["who", "message", "example"] as const).flatMap((field) => avoidedIn(field, order[field] ?? "", avoid)),
+    ...sizeFaults(order),
     ...voiceFaults(voice, voices),
   ];
+}
+
+const WIRE_FIELDS: Readonly<Record<string, OrderField>> = {
+  "audience.who": "who",
+  "audience.knows": "knows",
+  speed: "voice",
+};
+
+export const fieldOf = (wire: string): OrderField | undefined =>
+  WIRE_FIELDS[wire] ?? FIELDS.find((one) => one === wire);
+
+/** 画面が知らない決まりで断られても、その欄に理由を出し、直すまで頼めないようにする */
+export function withRefused(faults: readonly OrderFault[], refused: readonly MakeFault[]): readonly OrderFault[] {
+  const added = refused.flatMap(({ field: wire, message }): OrderFault[] => {
+    const field = fieldOf(wire);
+    return field === undefined || faults.some((one) => one.field === field)
+      ? []
+      : [{ field, kind: "refused", message }];
+  });
+  return [...faults, ...added];
 }
 
 /** 新設: 注文の窓の欄1つ（流用しない） */

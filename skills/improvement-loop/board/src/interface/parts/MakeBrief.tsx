@@ -11,6 +11,7 @@ import {
 import { useCopy } from "@/interface/app/CopyContext";
 import type { Copy } from "@/interface/copy/ui-copy";
 import { FAILED_ICON } from "@/interface/copy/ui-icons";
+import { FaultText } from "@/interface/parts/MakeField";
 import { StatusMark } from "@/interface/parts/StatusMark";
 
 type Shown = (copy: Copy, order: FlatOrder) => string;
@@ -70,7 +71,7 @@ export function MakeBrief({
   readonly faults: readonly OrderFault[];
 }): ReactNode {
   const copy = useCopy();
-  const { MAKE, MAKE_FIELDS, MAKE_ORIGINS, makeFaultText } = copy;
+  const { MAKE, MAKE_FIELDS, MAKE_ORIGINS } = copy;
   const set = FIELDS.filter((field) => isSet(order, field));
   return (
     <div className="lb-make-brief">
@@ -87,7 +88,7 @@ export function MakeBrief({
                   .map((fault) => (
                     <div key={`${fault.kind}${"word" in fault ? fault.word : ""}`} role="alert">
                       <StatusMark tone="stopped" icon={FAILED_ICON}>
-                        {makeFaultText(fault)}
+                        <FaultText fault={fault} />
                       </StatusMark>
                     </div>
                   ))}

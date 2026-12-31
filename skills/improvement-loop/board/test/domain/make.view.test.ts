@@ -187,11 +187,11 @@ describe("ほかの PR の動画", () => {
       kind: "other",
       repo: "example/ouchi-app",
       number: 2,
-      href: "#view=done&item=a&in=k",
+      open: { item: { loop: "k", lane: "a" }, href: "#view=done&item=a&in=k" },
     });
     expect(found?.acts).toEqual(["open", "drop"]);
     const far = view({ make: other({ number: 2, loop: "z" }), loops: holding("z") });
-    expect(far?.body).toMatchObject({ href: "#view=done&item=a&in=z" });
+    expect(far?.body).toMatchObject({ open: { href: "#view=done&item=a&in=z" } });
     expect(far?.acts).toEqual(["open", "drop"]);
   });
 

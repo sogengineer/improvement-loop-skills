@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FreeText } from "@/contract/free-text";
 import type { MakeOrder, MakeVoice } from "@/contract/loop-board.types";
 import {
   AUTO,
@@ -13,6 +14,7 @@ import {
   splittable,
   startOf,
   wireOrder,
+  withRefused,
 } from "@/domain/make-order";
 
 const last: MakeOrder = {
@@ -139,6 +141,46 @@ describe("頼む前に分かる無理", () => {
     expect(kinds({ title, avoid: ["api", " "] })).toEqual(["avoided"]);
     expect(kinds({ include: [{ id: "1", text: "値段の話" }], avoid: ["値段"] })).toEqual(["avoided"]);
     expect(kinds({ title: "rapid に読めるようになりました", avoid: ["api", "a.b"] })).toEqual([]);
+  });
+
+  it("wakarium が断る字数と個数は、送る前にその欄で断る", () => {
+    for (const [field, most] of [
+      ["who", 40],
+      ["message", 60],
+      ["example", 100],
+      ["note", 300],
+    ] as const) {
+      expect(kinds({ [field]: "あ".repeat(most) })).toEqual([]);
+      expect(kinds({ [field]: "あ".repeat(most + 1) })).toEqual(["tooLong"]);
+    }
+    const words = (n: number) => Array.from({ length: n }, () => "a");
+    expect(kinds({ knows: words(10), avoid: [] })).toEqual([]);
+    expect(kinds({ knows: words(11) })).toEqual(["tooMany"]);
+    expect(kinds({ avoid: words(11) })).toEqual(["tooMany"]);
+  });
+
+  it("触れない言葉は、伝えたいこと・具体例・見る人にも入れられない", () => {
+    for (const field of ["message", "example", "who"] as const) {
+      expect(kinds({ [field]: "値段の話", avoid: ["値段"] })).toEqual(["avoided"]);
+    }
+  });
+
+  it("題は声でも読むので、括弧書き・箇条書き・コード・長い数・指す先の無い言葉を断る", () => {
+    for (const [title, kind] of [
+      ["一覧の読み（新版）が速くなりました", "titleBracket"],
+      ["・一覧の読みが速くなりました話", "titleList"],
+      ["a=>b の形で読みが速くなりました", "titleCode"],
+      ["利用者が12,000人を超えた話です", "titleNumber"],
+      ["こちら側の読みが速くなりました", "titlePronoun"],
+    ] as const) {
+      expect(kinds({ title }), title).toContain(kind);
+    }
+    expect(kinds({ title: "内側の読みが2026年に速くなりました" })).toEqual([]);
+  });
+
+  it("画面が知らない決まりで断られても、その欄に出る", () => {
+    const refused = ["audience.who", "title", "order_id"].map((field) => ({ field, message: new FreeText("m") }));
+    expect(withRefused([], refused).map((fault) => fault.field)).toEqual(["who", "title"]);
   });
 
   it("選んだ声がいまのエンジンに無ければ頼めない。一覧がまだ無ければ判断しない", () => {

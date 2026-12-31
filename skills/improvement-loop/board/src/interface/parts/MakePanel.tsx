@@ -86,10 +86,27 @@ function useActLabel(act: MakeAct, view: MakeView): string {
   return act === "drop" && view.body.kind === "working" ? MAKE.dropWorking : MAKE[act];
 }
 
-function OpenButton({ view }: Pick<MakePanelProps, "view">): ReactNode {
+/** 要求のリンクは PR を持たないので、移る前に動画の PR を選んでおく */
+function OpenButton({ view, onVideoScreen }: Pick<MakePanelProps, "view" | "onVideoScreen">): ReactNode {
   const { MAKE } = useCopy();
-  const href = view.body.kind === "other" ? view.body.href : null;
-  return href === null ? null : <Button className="lb-outline" size="lg" label={MAKE.open} href={href} />;
+  if (view.body.kind !== "other" || view.body.open === null) {
+    return null;
+  }
+  const {
+    number,
+    open: { item, href },
+  } = view.body;
+  return (
+    <Button
+      className="lb-outline"
+      size="lg"
+      label={MAKE.open}
+      href={href}
+      onClick={() => {
+        onVideoScreen({ type: "videoSelected", item, number });
+      }}
+    />
+  );
 }
 
 function ActButton({ act, ...props }: MakePanelProps & { readonly act: Exclude<MakeAct, "open"> }): ReactNode {
@@ -114,7 +131,7 @@ function Acts(props: MakePanelProps): ReactNode {
   return (
     <div className="lb-video-acts">
       {props.view.acts.map((act) =>
-        act === "open" ? <OpenButton key={act} view={props.view} /> : <ActButton key={act} act={act} {...props} />,
+        act === "open" ? <OpenButton key={act} {...props} /> : <ActButton key={act} act={act} {...props} />,
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import {
   orderRows,
   startOf,
   wireOrder,
+  withRefused,
 } from "@/domain/make-order";
 import { numberedCount } from "@/domain/pulls";
 import { formatRoute, type Item } from "@/domain/route";
@@ -45,7 +46,12 @@ export type MadeNotes = {
 
 export type MakeBody =
   | { readonly kind: "idle" }
-  | { readonly kind: "other"; readonly repo: string; readonly number: number; readonly href: string | null }
+  | {
+      readonly kind: "other";
+      readonly repo: string;
+      readonly number: number;
+      readonly open: { readonly item: Item; readonly href: string } | null;
+    }
   | { readonly kind: "blocked"; readonly why: "closed" | "left" }
   | { readonly kind: "working"; readonly progress: MakeProgress }
   | { readonly kind: "stopped"; readonly stop: MakeStop | null }
@@ -198,13 +204,11 @@ function otherShown(job: MakeJob, { loops }: MakeLook): Shown {
   const theme = [...(owner?.themes ?? []), ...(owner?.past ?? [])].find((one) =>
     one.prs.some((pr) => pr.number === job.number),
   );
-  const href =
-    theme === undefined
-      ? null
-      : formatRoute({ scope: { kind: "all" }, view: "done", item: { loop: job.loop, lane: theme.lane } });
+  const item = theme === undefined ? null : { loop: job.loop, lane: theme.lane };
+  const open = item === null ? null : { item, href: formatRoute({ scope: { kind: "all" }, view: "done", item }) };
   return {
-    body: { kind: "other", repo: job.repo, number: job.number, href },
-    acts: href === null ? ["drop"] : ["open", "drop"],
+    body: { kind: "other", repo: job.repo, number: job.number, open },
+    acts: open === null ? ["drop"] : ["open", "drop"],
   };
 }
 
@@ -230,11 +234,13 @@ function shownOf(data: Make, pull: PullDetail, look: MakeLook): Shown | null {
 /** 欄の初めの値は直前の注文から作る。断られた注文は直前の注文にだけ残り、作りかけの注文より新しい */
 function formOf(data: Make, pull: PullDetail, look: MakeLook): MakeForm {
   const last = data.last ?? data.next;
+  const key = videoKey(look.item, pull.number);
   const start = edited(
     startOf({ repo: pull.repo, number: pull.number, summary: pull.summary, last }),
-    look.make.edits[videoKey(look.item, pull.number)] ?? {},
+    look.make.edits[key] ?? {},
   );
-  const faults = orderFaults(start.value, voicesOf(look.make));
+  const { refused } = look.make;
+  const faults = withRefused(orderFaults(start.value, voicesOf(look.make)), refused?.key === key ? refused.faults : []);
   return { rows: orderRows(start, faults), faults, candidates: look.candidates, order: wireOrder(start.value) };
 }
 

@@ -9,7 +9,7 @@ import type {
 } from "@/contract/loop-board.types";
 import type { ChangeFailure } from "@/domain/changes";
 import { type Day, type Moment, type Span, tenThousands } from "@/domain/durations";
-import type { OrderFault, OrderField, Origin } from "@/domain/make-order";
+import type { KnownFault, OrderField, Origin } from "@/domain/make-order";
 import type { MarkKind } from "@/domain/marks";
 import type { LoadKind } from "@/domain/poll-plan";
 import type { ScopeState } from "@/domain/scope";
@@ -1428,7 +1428,7 @@ export const makeTitleCountText = (count: number): string => `${String(count)}�
 export const makeFaultsText = (count: number): string => `合わない注文が${String(count)}つあります。直すと頼めます。`;
 
 /** 直せない理由を、その欄で直せる言葉にする */
-export function makeFaultText(fault: OrderFault): string {
+export function makeFaultText(fault: KnownFault): string {
   switch (fault.kind) {
     case "includeMany":
       return "必ず入れることは3つまでです。1つ外してください。";
@@ -1436,6 +1436,20 @@ export function makeFaultText(fault: OrderFault): string {
       return "題は14〜24字にしてください。";
     case "titleSplit":
       return "題を2行に分けられません。言葉を直してください。";
+    case "titleBracket":
+      return "題に括弧書きは使えません。括弧を外してください。";
+    case "titleList":
+      return "題に箇条書きの記号は使えません。文にしてください。";
+    case "titleCode":
+      return "題にコードの断片は使えません。役目を言葉で書いてください。";
+    case "titleNumber":
+      return "題の数が長いか、多すぎます。丸めるか1つにしてください。";
+    case "titlePronoun":
+      return "題の「こちら」「〜側」などは、何のことか分かりません。名前で書いてください。";
+    case "tooLong":
+      return `${MAKE_FIELDS[fault.field]}は${String(fault.max)}字までです。短くしてください。`;
+    case "tooMany":
+      return `${MAKE_FIELDS[fault.field]}は${String(fault.max)}個までです。減らしてください。`;
     case "avoided":
       return `触れない言葉「${fault.word}」が、${MAKE_FIELDS[fault.field]}にも入っています。どちらかを直してください。`;
     case "voiceGone":

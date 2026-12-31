@@ -26,6 +26,8 @@ import { orderText } from "@/interface/parts/MakeBrief";
 import { MakeField } from "@/interface/parts/MakeField";
 import { MakeVoices } from "@/interface/parts/MakeVoices";
 
+const isMore = (field: OrderField): boolean => MORE_FIELDS.some((one) => one === field);
+
 const given = (words: readonly string[]): string[] => words.filter((word) => word.trim() !== "");
 
 /** 書きかけの空の欄は送らない。配る側が空の字を断るため */
@@ -348,7 +350,10 @@ export function MakeOrderDialog({
           <h2>{title}</h2>
           <Lead view={editing.view} />
           <Rows {...editing} order={order} fields={MAIN_FIELDS} />
-          <Collapsible defaultIsOpen={false} trigger={<span className="lb-make-summary">{MAKE.more}</span>}>
+          <Collapsible
+            defaultIsOpen={editing.view.form.faults.some((fault) => isMore(fault.field))}
+            trigger={<span className="lb-make-summary">{MAKE.more}</span>}
+          >
             <Rows {...editing} order={order} fields={MORE_FIELDS} />
           </Collapsible>
           <Foot {...editing} order={order} onClose={onClose} />

@@ -8,7 +8,7 @@ import type {
   MakeReply,
   MakeVoice,
 } from "@/contract/loop-board.types";
-import type { OrderEdits } from "@/domain/make-order";
+import { fieldOf, type OrderEdits } from "@/domain/make-order";
 import type { Item } from "@/domain/route";
 import { type VideoAsk, videoKey } from "@/domain/video";
 
@@ -51,9 +51,18 @@ export type MakeBoard = {
   readonly edits: Readonly<Record<string, OrderEdits>>;
   readonly dialog: MakeDialog | null;
   readonly sample: VoiceSample | null;
+  readonly refused: { readonly key: string; readonly faults: readonly MakeFault[] } | null;
 };
 
-export const NO_MAKE: MakeBoard = { data: null, sending: false, note: null, edits: {}, dialog: null, sample: null };
+export const NO_MAKE: MakeBoard = {
+  data: null,
+  sending: false,
+  note: null,
+  edits: {},
+  dialog: null,
+  sample: null,
+  refused: null,
+};
 
 export type MakeAction =
   | { readonly type: "makeHeard"; readonly make: Make }
@@ -129,16 +138,29 @@ function replied(make: MakeBoard, ask: MakeAsk, reply: MakeReply): MakeBoard {
     case "voice":
       return voiced(make, ask, reply);
     case "started":
-      return { ...done, note: null, dialog: null, edits: without(make.edits, key) };
+      return { ...done, note: null, dialog: null, refused: null, edits: without(make.edits, key) };
     case "recorded":
       return { ...done, note: null, dialog: null };
     case "notReady":
-      return { ...done, note: { key, kind: "needs", needs: reply.needs, faults: reply.faults } };
+      return {
+        ...done,
+        note: { key, kind: "needs", needs: reply.needs, faults: reply.faults },
+        refused: { key, faults: reply.faults },
+      };
     case "refused":
       return { ...done, dialog: null, note: { key, kind: "refused", why: reply.why } };
     case "lost":
       return { ...done, dialog: null, note: { key, kind: "lost", result: reply.result } };
   }
+}
+
+/** 断りは知らせと分けて持つ。知らせを書き替えると、閉じた足りない物の窓がまた開く */
+function stillRefused(refused: MakeBoard["refused"], key: string, edits: OrderEdits): MakeBoard["refused"] {
+  if (refused === null || refused.key !== key) {
+    return refused;
+  }
+  const faults = refused.faults.filter((fault) => !((fieldOf(fault.field) ?? "") in edits));
+  return { key, faults };
 }
 
 export function makeReduced(make: MakeBoard, action: MakeAction): MakeBoard {
@@ -151,7 +173,8 @@ export function makeReduced(make: MakeBoard, action: MakeAction): MakeBoard {
       return replied(make, action.ask, action.reply);
     case "makeEdited": {
       const key = videoKey(action.item, action.number);
-      return { ...make, edits: { ...make.edits, [key]: { ...make.edits[key], ...action.edits } } };
+      const edits = { ...make.edits, [key]: { ...make.edits[key], ...action.edits } };
+      return { ...make, edits, refused: stillRefused(make.refused, key, action.edits) };
     }
     case "makeDialog":
       return { ...make, dialog: action.dialog };
