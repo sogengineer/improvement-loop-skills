@@ -82,6 +82,9 @@ func (s *Studio) start(id string) error {
 	defer func() {
 		_ = lock.Close() // WHY: 子が同じロックを持ち続けるので、親の側を閉じても外れない
 	}()
+	if err := s.forgetShut(); err != nil {
+		return err
+	}
 	dir := s.Flow.Store.Dir(id)
 	return s.spawn([]string{"video", "work", id}, dir, filepath.Join(dir, "work.log"), lock)
 }
@@ -236,7 +239,11 @@ func (s *Studio) direct(ctx context.Context, job videomake.Job, plugin string) e
 		return message.Errorf("claude が見つからないので、作らない: %w", "not making the video: claude is missing: %w", err)
 	}
 	browser := findBrowser()
-	profile := sandboxProfile(home, s.root, dir, project, readable(home, dir, plugin, browser, program))
+	shut, err := s.shut(ctx)
+	if err != nil {
+		return err
+	}
+	profile := sandboxProfile(home, s.root, dir, project, readable(home, dir, plugin, browser, program), shut)
 	argv := append([]string{s.sandbox, "-p", profile}, agentArgs(words, plugin, dir)...)
 	ctx, cancel := context.WithTimeout(ctx, agentLimit)
 	defer cancel()

@@ -56,7 +56,8 @@ func newReadyBench(t *testing.T) readyBench {
 	dir := t.TempDir()
 	b := readyBench{dir: dir, bin: filepath.Join(dir, "bin"), log: filepath.Join(dir, "calls"), claude: filepath.Join(dir, "claude"), spawned: &[][]string{}}
 	for name, value := range map[string]string{"HOME": dir, "XDG_CONFIG_HOME": filepath.Join(dir, "config"), "XDG_CACHE_HOME": filepath.Join(dir, "cache"),
-		"CLAUDE_CONFIG_DIR": b.claude, "TTS_URL": "http://127.0.0.1:1", "PATH": b.bin + ":/bin:/usr/bin"} {
+		"CLAUDE_CONFIG_DIR": b.claude, "TTS_URL": "http://127.0.0.1:1", "PATH": b.bin + ":/bin:/usr/bin",
+		"GH_TOKEN": "", "GITHUB_TOKEN": "", "GH_ENTERPRISE_TOKEN": "", "GITHUB_ENTERPRISE_TOKEN": ""} {
 		t.Setenv(name, value)
 	}
 	executable(t, filepath.Join(b.bin, "node"), `#!/bin/sh
@@ -136,6 +137,7 @@ func TestEveryMissingThingStopsTheAskWithoutInstallingAnything(t *testing.T) {
 		"token": func(t *testing.T, b *readyBench) {
 			write(t, filepath.Join(b.dir, "config", "improvement-loop", "board.json"), `{}`)
 		},
+		"github-token": func(t *testing.T, _ *readyBench) { t.Setenv("GH_TOKEN", "secret") },
 		"disk": func(t *testing.T, b *readyBench) {
 			executable(t, filepath.Join(b.bin, "df"), "#!/bin/sh\necho head\necho 'd 9 8 100 1% /'\n")
 		},
@@ -159,6 +161,15 @@ func TestAMiswrittenVoiceEngineSettingIsAMissingThingAndKeepsTheOrder(t *testing
 	write(t, filepath.Join(b.dir, "config", "improvement-loop", "board.json"), `{"filmClaudeToken":"film-token","voiceEngine":"/path/run"}`)
 	write(t, filepath.Join(b.dir, "preflight.json"), preflightReply("engine"))
 	b.refused(t, "engine")
+}
+
+func TestAGitHubCredentialVariableAlsoStopsTheContinue(t *testing.T) {
+	b := newReadyBench(t)
+	t.Setenv("GITHUB_TOKEN", "secret")
+	answer, err := b.studio.Continue("any")
+	if err != nil || len(answer.Needs) != 1 || answer.Needs[0].Name != "github-token" || len(*b.spawned) > 0 {
+		t.Fatal(answer, err)
+	}
 }
 
 func TestAReadyMacStartsTheWorkAndAFaultInTheOrderDoesNot(t *testing.T) {

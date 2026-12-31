@@ -134,7 +134,7 @@ func (s *Server) web(h http.Handler) *http.Server {
 func (s *Server) handler(g guard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		guardHeaders(w.Header())
-		if code := g.refuse(r); code != 0 {
+		if code := s.refusal(g, r); code != 0 {
 			s.reply(w, code, refused)
 			return
 		}

@@ -1387,6 +1387,7 @@ export const MAKE_REFUSALS: Readonly<Record<MakeRefusal, string>> = {
 };
 
 const MAKE_NEEDS: Readonly<Record<string, string>> = {
+  "github-token": "GitHub の認証の変数",
   wakarium: "wakarium 0.6.0 以上",
   sandbox: "Mac の隔離の仕組み",
   claude: "claude の起動の文",

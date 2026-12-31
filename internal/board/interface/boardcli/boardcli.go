@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -39,7 +40,7 @@ const (
 	exitError = 1
 	exitUsage = 2
 
-	defaultPort = 8777
+	defaultPort = makework.BoardPort
 	buildLimit  = 15 * time.Minute
 	shownLines  = 20
 )
@@ -175,6 +176,9 @@ func serve(server *boardhttp.Server, configs []string, port int, names []boardht
 	if err != nil {
 		return message.Errorf("待ち受けられない: %w", "Cannot listen: %w", err)
 	}
+	if err := unexposed(server.Studio, ln); err != nil {
+		return errors.Join(err, ln.Close())
+	}
 	// WHY: 組み立ての前に合図を受けると、Ctrl-C を押しても組み立てが終わるまで止まらない
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -184,6 +188,20 @@ func serve(server *boardhttp.Server, configs []string, port int, names []boardht
 			"Devices that can reach this name can also send instructions to your loops.").In(server.Language))
 	}
 	return server.Serve(ctx, ln, names...)
+}
+
+// WHY: 作業中の守りは始めた時の番号しか断てないので、ほかの番号で開くとエージェントから叩ける
+func unexposed(studios func() (*makework.Studio, error), ln net.Listener) error {
+	at, ok := ln.Addr().(*net.TCPAddr)
+	studio, err := studios()
+	if err != nil || !ok {
+		return err
+	}
+	if studio.Exposed(at.Port) {
+		return message.Errorf("解説動画を作っている間は、番号 %d で開けない。--port %d で開くか、作り終えてから開く",
+			"Cannot open on port %d while a video is being made: use --port %d, or wait until it finishes", at.Port, defaultPort)
+	}
+	return nil
 }
 
 // WHY: 元の既定は loopctl を組むスクリプトと同じ所にする。違うと、画面と loopctl の版がずれる

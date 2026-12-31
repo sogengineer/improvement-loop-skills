@@ -100,7 +100,7 @@ func readable(home, job, plugin, browser, program string) []string {
 }
 
 // WHY: 後の行が勝つ。読み書きとも、広く断ってから要る物だけを許し、最後に認証の置き場を断り直す
-func sandboxProfile(home, video, job, project string, reads []string) string {
+func sandboxProfile(home, video, job, project string, reads []string, shut []int) string {
 	at := func(parts ...string) string { return filepath.Join(append([]string{home}, parts...)...) }
 	config := os.Getenv("XDG_CONFIG_HOME")
 	// WHY: gh は認証を鍵の置き場に持つ。読めると、写して名を変えた道具や security で取り出せる
@@ -110,6 +110,11 @@ func sandboxProfile(home, video, job, project string, reads []string) string {
 		secrets = append(secrets, under(filepath.Join(config, "gh"), filepath.Join(config, "git"))...)
 	}
 	all := func(filters []string) string { return strings.Join(filters, " ") }
+	// WHY: localhost: の指定は ::ffff: の形の宛先を通すので、番号だけで断る
+	ports := make([]string, len(shut))
+	for i, port := range shut {
+		ports[i] = fmt.Sprintf("(remote ip %q)", fmt.Sprintf("*:%d", port))
+	}
 	hidden := under(home, project, config, os.Getenv("GH_CONFIG_DIR"))
-	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)), all(hidden), all(under(reads...)))
+	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)), all(hidden), all(under(reads...)), all(ports))
 }

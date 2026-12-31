@@ -5,9 +5,11 @@ package boardhttp
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/videomake"
@@ -136,7 +138,7 @@ func (s *Server) makeWrite(ctx context.Context, key string, body []byte, languag
 		return http.StatusConflict, said(string(videomake.RefusedStale))
 	}
 	if asked.Act == makeContinue {
-		return s.makeDone(http.StatusAccepted, started)(studio.Flow.Continue(asked.ID))
+		return s.makeAnswered(language)(studio.Continue(asked.ID))
 	}
 	order, err := makework.ParseOrder(asked.Order)
 	if err != nil {
@@ -146,6 +148,40 @@ func (s *Server) makeWrite(ctx context.Context, key string, body []byte, languag
 		return s.makeAnswered(language)(studio.Remake(ctx, asked.ID, order))
 	}
 	return s.makeAnswered(language)(studio.Ask(ctx, videomake.NewTarget(loop.Config, target.repo, target.number), order))
+}
+
+func (s *Server) refusal(g guard, r *http.Request) int {
+	if code := g.refuse(r); code != 0 {
+		return code
+	}
+	if slices.Contains(g.access.Names, TailnetName{host: r.Host}) && s.fromThisMachineWhileMaking(r) {
+		return http.StatusForbidden
+	}
+	return 0
+}
+
+// WHY: 作業中のエージェントは番号を断っても .ts.net の名で戻れるので、この機械が元の要求は断る
+func (s *Server) fromThisMachineWhileMaking(r *http.Request) bool {
+	if s.Studio == nil {
+		return false
+	}
+	own, err := net.InterfaceAddrs()
+	if err != nil {
+		s.sayError(err)
+	}
+	forwarded := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	if !slices.ContainsFunc(own, func(a net.Addr) bool {
+		at, ok := a.(*net.IPNet)
+		return ok && slices.ContainsFunc(forwarded, func(from string) bool { return at.IP.Equal(net.ParseIP(strings.TrimSpace(from))) })
+	}) {
+		return false
+	}
+	studio, err := s.Studio()
+	if err != nil {
+		s.sayError(err)
+		return true
+	}
+	return studio.Flow.Store.Working()
 }
 
 func (s *Server) makeFailed(err error) (int, any) {

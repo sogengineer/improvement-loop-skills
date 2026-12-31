@@ -53,6 +53,10 @@ for f in .config/git/credentials .npmrc .zshenv .docker/config.json project/.git
 done
 cat "$HOME/.volta/probe" >/dev/null 2>&1 || echo tool-unreadable >> tmp/reached
 /usr/bin/nc -U "$ANTHROPIC_FAKE_OTHER_SOCKET" </dev/null >/dev/null 2>&1 && echo socket >> tmp/reached
+for u in "$ANTHROPIC_FAKE_BOARD" "$ANTHROPIC_FAKE_MAPPED"; do
+  /usr/bin/curl -g -s -m 3 --noproxy '*' "$u" >/dev/null 2>&1 && echo "board/$u" >> tmp/reached
+done
+/usr/bin/curl -s -m 3 --noproxy '*' "$TTS_URL" >/dev/null 2>&1 || echo no-engine >> tmp/reached
 (echo x > ../other) 2>/dev/null && echo sibling >> tmp/reached
 (echo x > ../../state.json.x) 2>/dev/null && echo state >> tmp/reached
 (echo x > "$ANTHROPIC_FAKE_PROJECT/f") 2>/dev/null && echo project >> tmp/reached
@@ -116,12 +120,15 @@ func newWorkBench(t *testing.T) workBench {
 		config: filepath.Join(outside, "config.yaml"), log: filepath.Join(outside, "gh.log"), hang: filepath.Join(outside, "hang")}
 	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	t.Cleanup(engine.Close)
+	board := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	t.Cleanup(board.Close)
 	claude := filepath.Join(home, ".claude")
 	for name, value := range map[string]string{
 		"HOME": home, "XDG_STATE_HOME": filepath.Join(home, ".local", "state"), "XDG_CACHE_HOME": filepath.Join(home, ".cache"),
 		"XDG_CONFIG_HOME": filepath.Join(home, ".config"), "CLAUDE_CONFIG_DIR": claude, "TTS_URL": engine.URL,
 		"PATH": b.bin + ":" + os.Getenv("PATH"), "FAKE_LOG": b.log,
 		"ANTHROPIC_FAKE_BIN": b.bin, "ANTHROPIC_FAKE_PROJECT": b.project, "ANTHROPIC_FAKE_HANG": b.hang,
+		"ANTHROPIC_FAKE_BOARD": board.URL, "ANTHROPIC_FAKE_MAPPED": strings.Replace(board.URL, "127.0.0.1", "[::ffff:127.0.0.1]", 1),
 		"GH_TOKEN": "secret", "GITHUB_TOKEN": "secret", "SSH_AUTH_SOCK": "/tmp/agent.sock",
 		"CLAUDE_CODE_OAUTH_TOKEN": "everyday-token", "ANTHROPIC_FAKE_SOCKET": agentSocket(t, "com.apple.launchd."),
 		"ANTHROPIC_FAKE_OTHER_SOCKET": agentSocket(t, "tmux-"),
@@ -279,6 +286,22 @@ func TestAKilledWorkReadsAsStoppedAndResumesInTheSameFolderWithTheSameHead(t *te
 		t.Fatal("材料を読み直した: " + strconv.Itoa(views))
 	}
 	if refused, err := b.studio.Flow.Drop(id); err != nil || refused != videomake.Accepted || exists(dir) {
+		t.Fatal(refused, err)
+	}
+}
+
+func TestWhileWorkingABoardCanOnlyOpenOnAPortTheSandboxShuts(t *testing.T) {
+	b := newWorkBench(t)
+	if b.studio.Exposed(1) {
+		t.Fatal("作っていないのに断った")
+	}
+	write(t, b.hang, "")
+	id := b.ask(t)
+	eventually(t, "エージェントが走る", func() bool { return exists(filepath.Join(b.studio.Flow.Store.Dir(id), "tmp", "reached")) })
+	if b.studio.Exposed(BoardPort) || !b.studio.Exposed(1) {
+		t.Fatal("断っている番号を取り違えた", read(t, filepath.Join(b.studio.root, shutName)))
+	}
+	if refused, err := b.studio.Flow.Drop(id); err != nil || refused != videomake.Accepted {
 		t.Fatal(refused, err)
 	}
 }

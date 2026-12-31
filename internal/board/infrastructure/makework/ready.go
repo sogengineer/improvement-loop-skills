@@ -55,6 +55,8 @@ var fixes = map[string]message.Text{
 	"claude":   message.New("ループの設定の起動の文を claude にする", "Set the loop's agent command to claude"),
 	"token": message.New("端末で claude setup-token を流し、出た文字列を ~/.config/improvement-loop/board.json の filmClaudeToken に書く",
 		"Run claude setup-token in a terminal and set the token as filmClaudeToken in ~/.config/improvement-loop/board.json"),
+	"github-token": message.New("GH_TOKEN と GITHUB_TOKEN（GH_ENTERPRISE_TOKEN も）を外した端末で、この画面を起こし直す",
+		"Restart this screen from a terminal where GH_TOKEN, GITHUB_TOKEN and the GH_ENTERPRISE_TOKEN variants are unset"),
 	"disk":    message.New("ディスクの空きを 2GB 以上にする", "Free at least 2 GB of disk space"),
 	"node":    message.New("Node.js 22.18 以上を入れる", "Install Node.js 22.18 or later"),
 	"pnpm":    message.New("端末で corepack enable pnpm を流す", "Run corepack enable pnpm in a terminal"),
@@ -67,6 +69,16 @@ var fixes = map[string]message.Text{
 }
 
 func need(name string) Need { return Need{Name: name, Fix: fixes[name]} }
+
+// WHY: エージェントは利用者の他のプロセスの環境を読めるので、認証の変数がある間は始めない
+var githubTokens = []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"}
+
+func githubNeeds() []Need {
+	if slices.ContainsFunc(githubTokens, func(name string) bool { return os.Getenv(name) != "" }) {
+		return []Need{need("github-token")}
+	}
+	return nil
+}
 
 func installedPlugin() (string, error) {
 	claude, err := userdir.Base("CLAUDE_CONFIG_DIR", ".claude")
@@ -164,7 +176,7 @@ func scriptReply(ctx context.Context, into any, env []string, script string, arg
 }
 
 func (s *Studio) needs(ctx context.Context, target videomake.Target) ([]Need, string, error) {
-	var needs []Need
+	needs := githubNeeds()
 	plugin, ready := s.pluginReady()
 	if !ready {
 		needs = append(needs, need("wakarium"))
@@ -295,4 +307,13 @@ func (s *Studio) Remake(ctx context.Context, current string, order videomake.Ord
 		return Answer{Refused: videomake.RefusedStale}, nil
 	}
 	return s.asked(ctx, job.Target(), order, func() (videomake.Refusal, error) { return s.Flow.Remake(current, order) })
+}
+
+// WHY: 続きもエージェントを起こすので、認証の変数は頼むときと同じに点検する
+func (s *Studio) Continue(id string) (Answer, error) {
+	if needs := githubNeeds(); len(needs) > 0 {
+		return Answer{Needs: needs}, nil
+	}
+	refused, err := s.Flow.Continue(id)
+	return Answer{Refused: refused}, err
 }

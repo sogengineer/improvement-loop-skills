@@ -1323,6 +1323,7 @@ const MAKE_REFUSALS: Copy["MAKE_REFUSALS"] = {
 };
 
 const MAKE_NEEDS: Readonly<Record<string, string>> = {
+  "github-token": "GitHub credential variables",
   wakarium: "wakarium 0.6.0 or later",
   sandbox: "Mac sandboxing",
   claude: "claude start command",

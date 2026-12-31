@@ -57,7 +57,8 @@ func newMadeSite(t *testing.T) *madeSite {
 	s.engine = httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(s.engine.Close)
 	for name, value := range map[string]string{"HOME": dir, "XDG_CACHE_HOME": filepath.Join(dir, "cache"), "CLAUDE_CONFIG_DIR": claude,
-		"XDG_CONFIG_HOME": filepath.Join(dir, "config"), "TTS_URL": s.engine.URL, "PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH")} {
+		"XDG_CONFIG_HOME": filepath.Join(dir, "config"), "TTS_URL": s.engine.URL, "PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"GH_TOKEN": "", "GITHUB_TOKEN": "", "GH_ENTERPRISE_TOKEN": "", "GITHUB_ENTERPRISE_TOKEN": ""} {
 		t.Setenv(name, value)
 	}
 	for path, body := range map[string]string{
