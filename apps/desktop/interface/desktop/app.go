@@ -30,7 +30,7 @@ const (
 	background = 3
 )
 
-var dataPaths = []string{"/board.json", "/theme.json", "/pulls.json", "/pull.json", "/video.json"}
+var dataPaths = []string{"/board.json", "/theme.json", "/pulls.json", "/pull.json", "/video.json", "/make.json", "/make.mp4", "/make.wav"}
 
 type Config struct {
 	Server      *boardhttp.Server

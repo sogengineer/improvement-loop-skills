@@ -20,6 +20,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/command"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/distbuild"
+	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/makework"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardhttp"
 	"github.com/sogengineer/improvement-loop-skills/internal/devtools/tlacheck/dockertarget"
@@ -163,6 +164,7 @@ func serve(server *boardhttp.Server, configs []string, port int, names []boardht
 		return message.Errorf("自分の実行ファイルの場所を引けない: %w", "Cannot locate this executable: %w", err)
 	}
 	server.Run = command.Own{Path: self, Log: server.Log, Language: server.Language}.Run
+	server.Studio = func() (*makework.Studio, error) { return makework.NewStudio(self) }
 	if server.Screen, err = screen(term); err != nil {
 		return err
 	}

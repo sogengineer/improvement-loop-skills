@@ -42,9 +42,16 @@ type VideoGitHub interface {
 type VideoFiles interface {
 	Inspect(path string) (size int64, start []byte, err error)
 	Whole(path string) bool
-	// WHY: 見直した物と上げる物を同じにするため、自分だけが読める所に写す
-	Copy(path string) (string, error)
+	// WHY: 見直した物と上げる物を同じにするため、自分だけが読める所に写す。dir が空なら一時の場所
+	Copy(path, dir string) (string, error)
 	Drop(file string)
+}
+
+// WHY: 作った動画は写しを動画のフォルダに置き、目印に作り始めの head を入れ、付いた後に片付ける
+type VideoMade struct {
+	Dir, Head string
+	// WHY: 付ける間だけ持つ。done は付いたと確かめた時だけ真で呼ぶ
+	Hold func() (done func(attached bool), refused pulls.VideoRefusal)
 }
 
 type VideoReview struct {
@@ -83,6 +90,7 @@ type videoPick struct {
 	// WHY: 上げる直前の読みと送った本文。押し直しで、前の試行が書けていたかをこれと比べる
 	tried *pulls.VideoBody
 	sent  string
+	made  VideoMade
 }
 
 type VideoFlow struct {
@@ -102,6 +110,10 @@ func videoHeading(language message.Language) string {
 
 // WHY: path はアプリの選ぶ窓が返した物だけを渡す。画面から受けると手元のどのファイルも上げられる
 func (f *VideoFlow) Choose(repo string, number int, path string) (VideoReview, pulls.VideoRefusal) {
+	return f.ChooseMade(repo, number, path, VideoMade{})
+}
+
+func (f *VideoFlow) ChooseMade(repo string, number int, path string, made VideoMade) (VideoReview, pulls.VideoRefusal) {
 	key := videoKey{repo, number}
 	if _, refused := f.inspect(path); refused != pulls.VideoAccepted {
 		return VideoReview{}, refused
@@ -113,7 +125,7 @@ func (f *VideoFlow) Choose(repo string, number int, path string) (VideoReview, p
 	if refused := f.refusal(body, VideoAttach); refused != pulls.VideoAccepted {
 		return VideoReview{}, refused
 	}
-	file, err := f.Files.Copy(path)
+	file, err := f.Files.Copy(path, made.Dir)
 	if err != nil {
 		return VideoReview{}, pulls.VideoUnreadable
 	}
@@ -127,7 +139,7 @@ func (f *VideoFlow) Choose(repo string, number int, path string) (VideoReview, p
 		return VideoReview{}, refused
 	}
 	public := !body.Private()
-	id, ok := f.keep(&videoPick{key: key, file: file, public: public, marked: pulls.VideoMarked(body.Text())})
+	id, ok := f.keep(&videoPick{key: key, file: file, public: public, marked: pulls.VideoMarked(body.Text()), made: made})
 	if !ok {
 		f.Files.Drop(file)
 		return VideoReview{}, pulls.VideoBusy
@@ -204,7 +216,22 @@ func (f *VideoFlow) Attach(id string, language message.Language) (func(context.C
 		return nil, pulls.VideoNoPick
 	}
 	heading := videoHeading(language)
-	work, refused := f.startLocked(kept.key, VideoJob{Act: VideoAttach}, func(ctx context.Context) VideoJob { return f.attach(ctx, kept, heading) })
+	if f.jobs[kept.key].Working {
+		return nil, pulls.VideoBusy
+	}
+	done := func(bool) {}
+	if kept.made.Hold != nil {
+		held, refused := kept.made.Hold()
+		if refused != pulls.VideoAccepted {
+			return nil, refused
+		}
+		done = held
+	}
+	work, refused := f.startLocked(kept.key, VideoJob{Act: VideoAttach}, func(ctx context.Context) VideoJob {
+		job := f.attach(ctx, kept, heading)
+		done(job.Result == pulls.VideoDone)
+		return job
+	})
 	if refused == pulls.VideoAccepted {
 		f.dropLocked(kept.key, func(other string, _ *videoPick) bool { return other == id })
 	}
