@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -46,6 +47,8 @@ func agentEnv(job, browser, token string) []string {
 	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "TMPPREFIX="+filepath.Join(tmp, "zsh"),
 		"FILM_BROWSER="+browser, "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
 		"WAKARIUM_ORDER="+filepath.Join(job, orderName), "LOOP_STEP_AGENT=1", "CLAUDE_CODE_OAUTH_TOKEN="+token,
+		// WHY: wakarium が持ち主を引く ps は setuid で守りの中から起こせないので、作業のプロセスの番号を渡す
+		"WAKARIUM_OWNER_PID="+strconv.Itoa(os.Getpid()),
 		"GH_CONFIG_DIR="+filepath.Join(tmp, "no-gh"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
 }
 
@@ -101,6 +104,16 @@ func readable(home, job, plugin, browser, program string) []string {
 	return narrower(home, paths...)
 }
 
+// WHY: 守りの外が書く物と親を替えられると、リンクの先へ書かされ、消したフォルダも作り直される
+func kept(job string) []string {
+	job = actual(job)
+	out := under(filepath.Join(job, "material"))
+	for _, name := range []string{"", "film", orderName, workLog, projectMade} {
+		out = append(out, fmt.Sprintf("(literal %q)", filepath.Join(job, name)))
+	}
+	return out
+}
+
 // WHY: 後の行が勝つ。読み書きとも、広く断ってから要る物だけを許し、最後に認証の置き場を断り直す
 func sandboxProfile(home, job, project string, reads []string, shut []int) string {
 	at := func(parts ...string) string { return filepath.Join(append([]string{home}, parts...)...) }
@@ -118,5 +131,5 @@ func sandboxProfile(home, job, project string, reads []string, shut []int) strin
 		ports[i] = fmt.Sprintf(`"*:%d"`, port)
 	}
 	hidden := under(home, project, config, os.Getenv("GH_CONFIG_DIR"))
-	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(hidden), all(under(reads...)), all(ports))
+	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(hidden), all(under(reads...)), all(ports), all(kept(job)))
 }

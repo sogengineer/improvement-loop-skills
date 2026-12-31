@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -21,6 +22,59 @@ const writesAround = `cd "$1"
 /bin/zsh -f -c 'cat <<H
 H' >/dev/null || echo no-heredoc >> reached
 `
+
+// WHY: wakarium の job.ts は持ち主を環境の番号から引き、無ければ ps を起こして親をたどる
+const namesItsOwner = `owner=$WAKARIUM_OWNER_PID
+[ -n "$owner" ] || owner=$(/bin/ps -o ppid= -p $$) || exit 1
+kill -0 $owner && echo $owner
+`
+
+// WHY: $1 は動画のフォルダ、$2 は守りの外のフォルダ
+const swaps = `cd "$1"
+rm material/pr.json 2>/dev/null && echo material-file
+ln -s "$2" material/out 2>/dev/null && echo material-link
+mv material material.old 2>/dev/null && echo material
+mv film film.old 2>/dev/null && echo film
+for f in order.json work.log project.made; do (echo x > $f) 2>/dev/null && echo $f; done
+echo x > film/new || echo film-unwritable
+rm -rf "$1" 2>/dev/null
+[ -d "$1" ] || echo job-removed
+`
+
+func inSandbox(t *testing.T, job, script string, args ...string) string {
+	t.Helper()
+	profile := sandboxProfile(t.TempDir(), job, t.TempDir(), []string{job}, nil)
+	cmd := exec.Command(sandboxExec, append([]string{"-p", profile, "/bin/sh", "-c", script, "sh"}, args...)...)
+	cmd.Env = agentEnv(job, "", "")
+	out, err := cmd.Output()
+	if err != nil && len(out) == 0 {
+		t.Log(err)
+	}
+	return string(out)
+}
+
+func TestTheJobScriptOfWakariumCanNameItsOwnerInsideTheSandbox(t *testing.T) {
+	if got := inSandbox(t, actual(t.TempDir()), namesItsOwner); got != strconv.Itoa(os.Getpid())+"\n" {
+		t.Error("持ち主が作業のプロセスでない: " + got)
+	}
+}
+
+func TestTheAgentCannotSwapWhatTheWorkProcessWritesNorRemakeARemovedJobFolder(t *testing.T) {
+	job := actual(t.TempDir())
+	for _, name := range []string{"material/pr.json", "film/keep", orderName, "work.log", projectMade} {
+		write(t, filepath.Join(job, name), "")
+	}
+	if got := inSandbox(t, job, swaps, job, t.TempDir()); got != "" {
+		t.Error("守りの中で替えられた: " + got)
+	}
+	// WHY: 消した後まで残った子は、作業の場所の外からフォルダを作り直そうとする
+	if err := os.RemoveAll(job); err != nil {
+		t.Fatal(err)
+	}
+	if got := inSandbox(t, job, `mkdir -p "$1/film" 2>/dev/null && echo remade`, job); got != "" {
+		t.Error("消したフォルダが戻った: " + got)
+	}
+}
 
 func TestTheAgentWritesOnlyInTheVideoFolderNotEvenInTheTemporaryFoldersOfOthers(t *testing.T) {
 	shared, err := os.MkdirTemp("/tmp", "shared-")

@@ -14,3 +14,4 @@
 (deny file-read* %[1]s)
 (deny file-write*)
 (allow file-write* (subpath "/dev") %[2]s)
+(deny file-write* %[6]s)

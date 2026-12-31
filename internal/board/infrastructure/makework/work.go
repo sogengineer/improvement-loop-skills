@@ -33,6 +33,7 @@ const (
 	projectLimit = 5 * time.Minute
 	reasonLimit  = 300
 	projectMade  = "project.made"
+	workLog      = "work.log"
 	// WHY: AskUserQuestion を許すと、人の居ない所で問いを待って止まる
 	allowedTools = "Read,Write,Edit,Glob,Grep,Bash,Agent,Skill,TodoWrite"
 	deniedTools  = "AskUserQuestion,Bash(gh *),Bash(git *),Bash(ssh *),WebFetch,WebSearch"
@@ -86,7 +87,7 @@ func (s *Studio) start(id string) error {
 		return err
 	}
 	dir := s.Flow.Store.Dir(id)
-	return s.spawn([]string{"video", "work", id}, dir, filepath.Join(dir, "work.log"), lock)
+	return s.spawn([]string{"video", "work", id}, dir, filepath.Join(dir, workLog), lock)
 }
 
 func (s *Studio) workingLock() (*os.File, error) {
