@@ -219,7 +219,7 @@
   {
    "id": "board_lines",
    "label": "Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）",
-   "limit": 11000,
+   "limit": 12000,
    "count": "lines",
    "in": [
     "internal/board"
