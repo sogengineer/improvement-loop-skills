@@ -3,6 +3,7 @@
 package makework
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,9 +13,10 @@ import (
 
 const sandboxExec = "/usr/bin/sandbox-exec"
 
-// WHY: 名で断ると、リンクの先の実体の場所でも断れる
-const forbidden = `(deny process-exec (regex #"/(gh|git|git-[^/]*|ssh|ssh-add|ssh-agent|scp|sftp)$"))
-(deny file-read-data (regex #"/bin/(gh|git|ssh)$"))`
+// WHY: コマンドを場所で断ると、リンクの先の実体が起こせるので、名で断る
+//
+//go:embed sandbox.sb
+var sandboxRules string
 
 // WHY: エージェントへ渡してよい変数だけを並べる。GitHub・git・ssh の認証は名に無いので渡らない
 var passedEnv = []string{
@@ -44,10 +46,6 @@ func actual(path string) string {
 	return path
 }
 
-func rule(verb string, filters ...string) string {
-	return "(" + verb + " " + strings.Join(filters, " ") + ")"
-}
-
 func under(paths ...string) []string {
 	var out []string
 	for _, path := range paths {
@@ -75,12 +73,6 @@ func sandboxProfile(home, video, job, project string) string {
 	for _, name := range []string{"settings.json", "settings.local.json", "CLAUDE.md", "plugins", "hooks", "agents", "skills", "commands", "rules"} {
 		kept = append(kept, under(filepath.Join(claude, name))...)
 	}
-	return strings.Join([]string{
-		"(version 1)", "(allow default)", forbidden,
-		rule("deny file-read*", secrets...),
-		rule("deny file-write*", under(home, "/opt/homebrew", "/usr/local")...),
-		rule("allow file-write*", writable...),
-		rule("deny file-write*", kept...),
-		rule("allow file-write*", under(job)...),
-	}, "\n")
+	all := func(filters []string) string { return strings.Join(filters, " ") }
+	return fmt.Sprintf(sandboxRules, all(secrets), all(under(home, "/opt/homebrew", "/usr/local")), all(writable), all(kept), all(under(job)))
 }
