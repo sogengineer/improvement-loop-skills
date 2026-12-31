@@ -78,32 +78,50 @@ export function attachPlan(status: Make["status"]): "direct" | "confirmStop" | n
 const without = <T>(record: Readonly<Record<string, T>>, key: string): Readonly<Record<string, T>> =>
   Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
 
+type Wanted = Pick<VoiceSample, "speaker" | "speed">;
+
+/** 一覧の読みは番号なしのサンプルとして持つ。起こす間の「準備しています」と作れない理由を出すため */
+const wantedOf = (ask: MakeAsk): Wanted => (ask.act === "sample" ? ask : { speaker: "", speed: 1 });
+
+const isWanted = (sample: VoiceSample | null, ask: MakeAsk): boolean => {
+  const { speaker, speed } = wantedOf(ask);
+  return sample !== null && sample.speaker === speaker && sample.speed === speed;
+};
+
 function asked(make: MakeBoard, ask: MakeAsk): MakeBoard {
-  if (ask.act === "sample") {
-    const { speaker, speed } = ask;
-    return { ...make, sample: { speaker, speed, state: "preparing", why: null } };
+  if (!isVoiceAsk(ask)) {
+    return { ...make, sending: true, note: null };
   }
-  return ask.act === "voices" ? make : { ...make, sending: true, note: null };
+  if (ask.act === "voices" && voicesOf(make).length > 0) {
+    return make;
+  }
+  const { speaker, speed } = wantedOf(ask);
+  return { ...make, sample: { speaker, speed, state: "preparing", why: null } };
 }
 
+/** 後から頼んだ声があるので、前に頼んだ声の返事はサンプルに入れない */
 function voiced(make: MakeBoard, ask: MakeAsk, reply: Extract<MakeReply, { kind: "voice" }>): MakeBoard {
   const data = make.data === null ? null : { ...make.data, voices: reply.voices };
-  if (ask.act !== "sample") {
+  if (!isWanted(make.sample, ask)) {
     return { ...make, data };
   }
-  const { speaker, speed } = ask;
+  if (ask.act === "voices" && reply.result === "ready") {
+    return { ...make, data, sample: null };
+  }
   const why = reply.result === "failed" ? reply.why : null;
-  return { ...make, data, sample: { speaker, speed, state: reply.result, why } };
+  return { ...make, data, sample: { ...wantedOf(ask), state: reply.result, why } };
 }
 
 /** 声の口が通らなければ、準備中のままにしない */
-function voiceLost(make: MakeBoard): MakeBoard {
-  return make.sample === null ? make : { ...make, sample: { ...make.sample, state: "failed" } };
+function voiceLost(make: MakeBoard, ask: MakeAsk): MakeBoard {
+  return make.sample === null || !isWanted(make.sample, ask)
+    ? make
+    : { ...make, sample: { ...make.sample, state: "failed" } };
 }
 
 function replied(make: MakeBoard, ask: MakeAsk, reply: MakeReply): MakeBoard {
   if (isVoiceAsk(ask) && reply.kind !== "voice") {
-    return voiceLost(make);
+    return voiceLost(make, ask);
   }
   const done = { ...make, sending: false };
   const key = noteKey(ask);

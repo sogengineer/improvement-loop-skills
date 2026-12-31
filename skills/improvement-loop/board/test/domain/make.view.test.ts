@@ -25,7 +25,7 @@ const board = (over: Raw = {}, more: Partial<MakeBoard> = {}): MakeBoard => ({ .
 const look = (over: Partial<MakeLook> = {}): MakeLook => ({
   item,
   theme: theme(),
-  themes: [theme()],
+  loops: [{ key: "k", themes: [theme()], past: [] }],
   app: true,
   pulls: pulls(),
   candidates: ["条件"],
@@ -147,7 +147,8 @@ describe("できた動画", () => {
 
   it("作り直す間は前の動画を見られて付けられず、やめる操作がある", () => {
     const found = view({ make: board({ status: "remaking", next: next() }) });
-    expect(found?.body).toMatchObject({ kind: "made", attach: null, progress: { row: null } });
+    expect(found?.body).toMatchObject({ kind: "made", attach: null, unfinished: true, progress: { row: null } });
+    expect(view()?.body).toMatchObject({ unfinished: false });
     expect(found?.acts).toEqual(["reorder", "stop", "drop"]);
   });
 
@@ -172,7 +173,8 @@ describe("ほかの PR の動画", () => {
   const other = (over: Raw) => board({ made: { ...job, ...over } });
 
   it("どの PR の物かと、開く・消す操作を出す", () => {
-    const found = view({ make: other({ number: 2 }), themes: [theme({ prs: [prWith({ number: 2 })] })] });
+    const holding = (key: string) => [{ key, themes: [theme({ prs: [prWith({ number: 2 })] })], past: [] }];
+    const found = view({ make: other({ number: 2 }), loops: holding("k") });
     expect(found?.body).toEqual({
       kind: "other",
       repo: "example/ouchi-app",
@@ -180,9 +182,12 @@ describe("ほかの PR の動画", () => {
       href: "#view=done&item=a&in=k",
     });
     expect(found?.acts).toEqual(["open", "drop"]);
+    const far = view({ make: other({ number: 2, loop: "z" }), loops: holding("z") });
+    expect(far?.body).toMatchObject({ href: "#view=done&item=a&in=z" });
+    expect(far?.acts).toEqual(["open", "drop"]);
   });
 
-  it("一覧から消えた PR と別のループの PR は、消すだけ", () => {
+  it("一覧から消えた PR と読めないループの PR は、消すだけ", () => {
     for (const over of [{ number: 9 }, { number: 9, loop: "z" }, { repo: "o/x" }]) {
       expect(view({ make: other(over) })?.acts, JSON.stringify(over)).toEqual(
         over.repo === undefined ? ["drop"] : ["open", "drop"],

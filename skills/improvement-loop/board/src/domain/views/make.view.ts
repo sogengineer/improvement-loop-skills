@@ -1,4 +1,4 @@
-import type { FreeText, Make, MakeJob, PullDetail, Theme } from "@/contract/loop-board.types";
+import type { FreeText, LoopBoard, Make, MakeJob, PullDetail, Theme } from "@/contract/loop-board.types";
 import { attachPlan, type MakeBoard, type MakeNote, voicesOf } from "@/domain/make";
 import {
   edited,
@@ -55,6 +55,7 @@ export type MakeBody =
       readonly notes: MadeNotes;
       readonly headMoved: boolean;
       readonly attach: "direct" | "confirmStop" | null;
+      readonly unfinished: boolean;
       readonly progress: MakeProgress | null;
       readonly stop: MakeStop | null;
     };
@@ -85,7 +86,7 @@ export type MakeView = {
 export type MakeLook = {
   readonly item: Item;
   readonly theme: Theme;
-  readonly themes: readonly Theme[];
+  readonly loops: readonly Pick<LoopBoard, "key" | "themes" | "past">[];
   readonly app: boolean | null;
   readonly pulls: readonly PullDetail[];
   readonly candidates: readonly string[];
@@ -165,6 +166,7 @@ function madeShown(data: Make, made: MakeJob, pull: PullDetail, look: MakeLook):
     notes: madeNotes(made),
     headMoved: made.head !== "" && made.head !== pull.head,
     attach: plan,
+    unfinished: data.next !== null,
     progress: running ? progressOf(data.next, look.now) : null,
     stop: data.status === "remakeStopped" ? stopOf(data.next) : null,
   };
@@ -191,12 +193,15 @@ function ownShown(data: Make, pull: PullDetail, look: MakeLook): Shown {
 }
 
 /** ほかの PR の動画は、PR がどの要求の物かを板から引いて開けるようにする */
-function otherShown(job: MakeJob, { item, themes }: MakeLook): Shown {
-  const theme = job.loop === item.loop ? themes.find((one) => one.prs.some((pr) => pr.number === job.number)) : null;
+function otherShown(job: MakeJob, { loops }: MakeLook): Shown {
+  const owner = loops.find((loop) => loop.key === job.loop);
+  const theme = [...(owner?.themes ?? []), ...(owner?.past ?? [])].find((one) =>
+    one.prs.some((pr) => pr.number === job.number),
+  );
   const href =
-    theme == null
+    theme === undefined
       ? null
-      : formatRoute({ scope: { kind: "all" }, view: "done", item: { loop: item.loop, lane: theme.lane } });
+      : formatRoute({ scope: { kind: "all" }, view: "done", item: { loop: job.loop, lane: theme.lane } });
   return {
     body: { kind: "other", repo: job.repo, number: job.number, href },
     acts: href === null ? ["drop"] : ["open", "drop"],

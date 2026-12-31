@@ -198,7 +198,7 @@ function JobOrder({ make }: Pick<MakePanelProps, "make">): ReactNode {
   }
   return (
     <Collapsible defaultIsOpen={false} trigger={<span className="lb-make-summary">{MAKE.orderSummary}</span>}>
-      <MakeBrief order={flatOrder(job.order)} origins={null} />
+      <MakeBrief order={flatOrder(job.order)} origins={null} faults={[]} />
     </Collapsible>
   );
 }
@@ -248,7 +248,7 @@ function Body(props: MakePanelProps): ReactNode {
     case "idle":
       return (
         <>
-          <MakeBrief order={flatOrder(view.form.order)} origins={origin} />
+          <MakeBrief order={flatOrder(view.form.order)} origins={origin} faults={view.form.faults} />
           <p className="lb-make-sub">{MAKE.cost}</p>
         </>
       );
@@ -280,6 +280,7 @@ function Body(props: MakePanelProps): ReactNode {
         <>
           {body.progress !== null && <Working progress={body.progress} title={MAKE.remaking} />}
           {make.data?.status === "remakeStopped" && <Stopped stop={body.stop} title={MAKE.remakeStopped} />}
+          {body.unfinished && <JobOrder make={make} />}
           <MadeVideo body={body} />
         </>
       );

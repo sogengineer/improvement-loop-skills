@@ -102,6 +102,15 @@ describe("送る", () => {
     expect(t.state().make.sample?.state).toBe("preparing");
   });
 
+  it("返事を待つ間に同じ声を選び直すと、送らずにその声に戻す", () => {
+    const t = given(() => Promise.resolve(preparing));
+    t.send(sample);
+    t.send({ ...sample, speaker: "8" });
+    t.send(sample);
+    expect(t.sink.makeAsked).toHaveLength(2);
+    expect(t.state().make.sample?.speaker).toBe("3");
+  });
+
   it("送る手順の中で投げても、次を送れる", async () => {
     const t = given();
     const flights = new Set<string>();

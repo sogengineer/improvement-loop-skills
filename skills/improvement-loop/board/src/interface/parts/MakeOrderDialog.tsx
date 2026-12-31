@@ -278,7 +278,13 @@ function Lead({ view }: Pick<Editing, "view">): ReactNode {
   if (view.body.kind === "idle") {
     return <p className="lb-make-sub">{MAKE.openOnly}</p>;
   }
-  return <p>{view.body.kind === "working" ? MAKE.remakeWorking : MAKE.remakeMade}</p>;
+  const { body } = view;
+  return (
+    <>
+      {(body.kind !== "made" || body.unfinished) && <p>{MAKE.remakeWorking}</p>}
+      {body.kind === "made" && <p>{MAKE.remakeMade}</p>}
+    </>
+  );
 }
 
 function Foot({ view, onEdit, onMake, onClose }: Editing & { readonly onClose: () => void }): ReactNode {

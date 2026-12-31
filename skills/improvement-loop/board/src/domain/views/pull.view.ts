@@ -169,14 +169,14 @@ function solveOf(
   return { item, soon: solvePlan(board, item, shown).kind === "soon" };
 }
 
-function madeFor(held: Held, open: OpenDetail, look: PullLook): MakeView | null {
+function madeFor(board: Board, held: Held, open: OpenDetail, look: PullLook): MakeView | null {
   if (look.make === undefined) {
     return null;
   }
   return makeView({
     item: open.item,
     theme: held.theme,
-    themes: [...held.loop.themes, ...held.loop.past],
+    loops: board.loops.filter((loop) => loop.kind === "read"),
     app: look.pulls?.canMerge ?? null,
     pulls: open.pulls?.data?.pulls ?? [],
     candidates: open.theme.data?.candidates ?? [],
@@ -214,7 +214,7 @@ export function pullView(board: Board, scope: Scope, open: OpenDetail | null, lo
       pulls: open.pulls?.data?.pulls ?? [],
       video: look.video ?? NO_VIDEO,
     }),
-    make: madeFor(held, open, look),
+    make: madeFor(board, held, open, look),
     pulls: pullsOf(open, theme, look, shown),
     ...pullActing(held, open, look, shown),
   };

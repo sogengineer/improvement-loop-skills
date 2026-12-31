@@ -1,7 +1,16 @@
 import type { ReactNode } from "react";
-import { type FlatOrder, MAIN_FIELDS, MORE_FIELDS, type OrderField, type Origin } from "@/domain/make-order";
+import {
+  type FlatOrder,
+  MAIN_FIELDS,
+  MORE_FIELDS,
+  type OrderFault,
+  type OrderField,
+  type Origin,
+} from "@/domain/make-order";
 import { useCopy } from "@/interface/app/CopyContext";
 import type { Copy } from "@/interface/copy/ui-copy";
+import { FAILED_ICON } from "@/interface/copy/ui-icons";
+import { StatusMark } from "@/interface/parts/StatusMark";
 
 type Shown = (copy: Copy, order: FlatOrder) => string;
 
@@ -55,16 +64,18 @@ export function originOf(origins: (field: OrderField) => Origin, field: OrderFie
   return field === "voice" && own === "auto" ? origins("speed") : own;
 }
 
-/** いまの注文の要約。origins があれば、値の横に出どころを出す */
+/** いまの注文の要約。origins があれば値の横に出どころを、faults があれば欄に理由を出す */
 export function MakeBrief({
   order,
   origins,
+  faults,
 }: {
   readonly order: FlatOrder;
   readonly origins: ((field: OrderField) => Origin) | null;
+  readonly faults: readonly OrderFault[];
 }): ReactNode {
   const copy = useCopy();
-  const { MAKE, MAKE_FIELDS, MAKE_ORIGINS } = copy;
+  const { MAKE, MAKE_FIELDS, MAKE_ORIGINS, makeFaultText } = copy;
   const set = FIELDS.filter((field) => isSet(order, field));
   return (
     <div className="lb-make-brief">
@@ -76,6 +87,15 @@ export function MakeBrief({
               <dd>
                 {orderText(copy, field, order)}
                 {origins !== null && <span className="lb-make-tag">{MAKE_ORIGINS[originOf(origins, field)]}</span>}
+                {faults
+                  .filter((fault) => fault.field === field)
+                  .map((fault) => (
+                    <div key={`${fault.kind}${"word" in fault ? fault.word : ""}`} role="alert">
+                      <StatusMark tone="stopped" icon={FAILED_ICON}>
+                        {makeFaultText(fault)}
+                      </StatusMark>
+                    </div>
+                  ))}
               </dd>
             </div>
           ))}

@@ -63,8 +63,30 @@ describe("解説動画を作る状態", () => {
     });
     expect(send({ act: "voices", item }, { kind: "voice", result: "ready", why, voices }).sample).toBeNull();
     expect(send(sample, { kind: "lost", result: "failed" }).sample?.state).toBe("failed");
-    expect(send({ act: "voices", item }, { kind: "lost", result: "failed" }).sample).toBeNull();
+    expect(send({ act: "voices", item }, { kind: "lost", result: "failed" }).sample?.state).toBe("failed");
     expect(voicesOf(NO_MAKE)).toEqual([]);
+  });
+
+  it("一覧が空のままなら、準備中を出し、作れない理由を残す", () => {
+    const voices = { engine: "", voices: [] };
+    const list: MakeAsk = { act: "voices", item };
+    expect(makeReduced(NO_MAKE, { type: "makeAsked", ask: list }).sample?.state).toBe("preparing");
+    const why = new FreeText("起こせない");
+    expect(send(list, { kind: "voice", result: "failed", why, voices }).sample).toMatchObject({ state: "failed", why });
+    const heard = makeReduced(NO_MAKE, { type: "makeHeard", make: data });
+    expect(makeReduced(heard, { type: "makeAsked", ask: list }).sample).toBeNull();
+  });
+
+  it("後から選んだ声があれば、前の声の返事はサンプルに入れない", () => {
+    const later: MakeAsk = { act: "sample", item, speaker: "8", speed: 1.1 };
+    const ready: MakeReply = { kind: "voice", result: "ready", why: new FreeText(""), voices: data.voices };
+    let make = makeReduced(NO_MAKE, { type: "makeAsked", ask: sample });
+    make = makeReduced(make, { type: "makeAsked", ask: later });
+    make = makeReduced(make, { type: "makeReplied", ask: later, reply: ready });
+    make = makeReduced(make, { type: "makeReplied", ask: sample, reply: ready });
+    expect(make.sample).toMatchObject({ speaker: "8", state: "ready" });
+    make = makeReduced(make, { type: "makeReplied", ask: sample, reply: { kind: "lost", result: "failed" } });
+    expect(make.sample?.state).toBe("ready");
   });
 });
 

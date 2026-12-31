@@ -62,6 +62,7 @@ async function run(
 /** 同じ Mac の動画は1つなので、作る操作は1つずつ送る。声の読みは声ごとに分ける */
 const flightOf = (ask: MakeAsk): string => (isVoiceAsk(ask) ? JSON.stringify(ask) : "make");
 
+/** 声は飛んでいても選び直しを覚える。覚えないと、間に頼んだ別の声の返事が鳴る */
 export function sendMake(
   deps: MakeDeps,
   flights: Set<string>,
@@ -70,11 +71,15 @@ export function sendMake(
   attach: (follow: VideoAsk) => void,
 ): void {
   const key = flightOf(ask);
-  if (flights.has(key)) {
+  const flying = flights.has(key);
+  if (flying && !isVoiceAsk(ask)) {
+    return;
+  }
+  dispatch({ type: "makeAsked", ask });
+  if (flying) {
     return;
   }
   flights.add(key);
-  dispatch({ type: "makeAsked", ask });
   run(deps, dispatch, ask, attach)
     .finally(() => {
       flights.delete(key);
