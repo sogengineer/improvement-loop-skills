@@ -179,3 +179,18 @@ func TestAddLoopsAtTheSameTimeKeepsEveryFolder(t *testing.T) {
 		t.Fatalf("足したフォルダ: %v %v", user.Loops, err)
 	}
 }
+
+func TestTheVoiceSettingsAreReadWithoutBreakingTheOtherSettings(t *testing.T) {
+	userConfigAt(t, `{"voiceEngine":["/x/engine","--port","1"],"filmBrowser":"/x/shell"}`)
+	if words, err := VoiceEngine(); err != nil || !slices.Equal(words, []string{"/x/engine", "--port", "1"}) || FilmBrowser() != "/x/shell" {
+		t.Fatal(words, err, FilmBrowser())
+	}
+	userConfigAt(t, `{"voiceEngine":"rm -rf x","filmBrowser":1,"repos":{"o/r":{"approve":"optional"}}}`)
+	if words, err := VoiceEngine(); err == nil || words != nil || FilmBrowser() != "" || ApproveNeeded("o/r") {
+		t.Fatal(words, err, FilmBrowser())
+	}
+	userConfigAt(t, "")
+	if words, err := VoiceEngine(); err != nil || words != nil {
+		t.Fatal(words, err)
+	}
+}

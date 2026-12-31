@@ -13,6 +13,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/agent"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 )
 
@@ -62,6 +63,23 @@ func (s *Source) Talk(ctx context.Context, about []byte) ([]byte, error) {
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	runErr := cmd.Run()
 	return talkEnd(out.Bytes(), errOut.String(), runErr)
+}
+
+// WHY: 会話と同じ見分けで選ぶ。2つ目の値は、エージェントに書かせないプロジェクトの場所
+func FilmAgent(config string) (words []string, project string, err error) {
+	given, err := settings.Read(config)
+	if err != nil {
+		return nil, "", message.Errorf("ループの設定を読めない: %w", "Cannot read the loop settings: %w", err)
+	}
+	pinned, err := (&Source{Loop: given.Loop}).pinned()
+	if err != nil {
+		return nil, "", err
+	}
+	if !opensTalk(pinned) {
+		return nil, "", message.Errorf("このループの起動の文は claude でないか、道具の指定を持つので、動画は頼めない",
+			"Cannot make a video: this loop's agent command is not claude, or it already sets its tools")
+	}
+	return strings.Fields(pinned.Agent), pinned.Project, nil
 }
 
 func talkEnd(stdout []byte, stderr string, runErr error) ([]byte, error) {

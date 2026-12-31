@@ -24,6 +24,9 @@ type userConfig struct {
 		Project string `json:"project"`
 		Approve any    `json:"approve"`
 	} `json:"repos"`
+	// WHY: 形の違いで設定の全部を読めなくしないように、使う時に読む
+	VoiceEngine json.RawMessage `json:"voiceEngine"`
+	FilmBrowser json.RawMessage `json:"filmBrowser"`
 }
 
 func userConfigPath() (string, error) {
@@ -52,6 +55,28 @@ func readUserConfig() (userConfig, error) {
 		return userConfig{}, message.Errorf("利用者の設定を読めないので、無いものとして扱う: %w", "Cannot read the user settings, so treating them as absent: %w", err)
 	}
 	return out, nil
+}
+
+// WHY: 起こすコマンドは利用者の設定だけから読む。画面から書けると、任意のコマンドが起きる
+func VoiceEngine() ([]string, error) {
+	var words []string
+	user, err := readUserConfig()
+	if err == nil && len(user.VoiceEngine) > 0 {
+		err = json.Unmarshal(user.VoiceEngine, &words)
+	}
+	if err != nil {
+		return nil, message.Errorf("利用者の設定の voiceEngine を、字の並びとして読めない: %w", "Cannot read voiceEngine in the user settings as a list of strings: %w", err)
+	}
+	return words, nil
+}
+
+func FilmBrowser() string {
+	var path string
+	user, err := readUserConfig()
+	if err != nil || json.Unmarshal(user.FilmBrowser, &path) != nil {
+		return ""
+	}
+	return path
 }
 
 // WHY: 読めない・知らない値まで要らないと数えると、設定が壊れただけで Approve なしでマージできる
