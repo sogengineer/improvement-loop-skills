@@ -18,7 +18,7 @@ func TestProgressPassesOnlyKnownStepsFromInsideTheJob(t *testing.T) {
 		t.Fatal("フォルダが無いのに値がある")
 	}
 	write(t, filepath.Join(dir, orderName), "{}")
-	started := time.UnixMilli(1_700_000_000_000)
+	started := time.UnixMilli(1_700_000_000_000).UTC()
 	if err := os.Chtimes(filepath.Join(dir, orderName), started, started); err != nil {
 		t.Fatal(err)
 	}
