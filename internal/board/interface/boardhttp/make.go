@@ -260,7 +260,7 @@ func (s *Server) makeRead(w http.ResponseWriter, r *http.Request, g guard) {
 		return
 	}
 	if r.URL.Path == makeStatusPath {
-		code, value := s.makeStatus(r.Context(), studio)
+		code, value := s.makeStatus(studio)
 		s.json(w, code, value)
 		return
 	}
@@ -275,14 +275,10 @@ func (s *Server) makeRead(w http.ResponseWriter, r *http.Request, g guard) {
 	s.media(w, r, path, "video/mp4")
 }
 
-func (s *Server) makeStatus(ctx context.Context, studio *makework.Studio) (int, any) {
+func (s *Server) makeStatus(studio *makework.Studio) (int, any) {
 	state, status, err := studio.Flow.Look()
 	if err != nil {
 		return s.makeFailed(err)
-	}
-	voices, err := studio.Voices(ctx)
-	if err != nil {
-		s.sayError(err)
 	}
 	loops := s.Loops()
 	job := func(j videomake.Job, has bool) *makeJob {
@@ -304,5 +300,5 @@ func (s *Server) makeStatus(ctx context.Context, studio *makework.Studio) (int, 
 		next.Progress = studio.Progress(next.ID)
 	}
 	return http.StatusOK, makeState{Schema: boardview.Schema, Status: status, Made: job(state.Made()), Next: next,
-		Last: job(state.Last()), Voices: voices}
+		Last: job(state.Last()), Voices: studio.KeptVoices()}
 }

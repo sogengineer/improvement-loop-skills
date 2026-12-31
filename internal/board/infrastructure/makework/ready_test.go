@@ -154,6 +154,13 @@ func TestEveryMissingThingStopsTheAskWithoutInstallingAnything(t *testing.T) {
 	}
 }
 
+func TestAMiswrittenVoiceEngineSettingIsAMissingThingAndKeepsTheOrder(t *testing.T) {
+	b := newReadyBench(t)
+	write(t, filepath.Join(b.dir, "config", "improvement-loop", "board.json"), `{"filmClaudeToken":"film-token","voiceEngine":"/path/run"}`)
+	write(t, filepath.Join(b.dir, "preflight.json"), preflightReply("engine"))
+	b.refused(t, "engine")
+}
+
 func TestAReadyMacStartsTheWorkAndAFaultInTheOrderDoesNot(t *testing.T) {
 	b := newReadyBench(t)
 	write(t, filepath.Join(b.dir, "order.json"), `{"errors":[{"field":"title","message":"長い"}]}`)

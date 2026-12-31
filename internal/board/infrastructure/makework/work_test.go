@@ -48,6 +48,10 @@ for c in gh git ssh; do "$ANTHROPIC_FAKE_BIN/$c" wrote >/dev/null 2>&1 && echo "
 for f in outside .claude.json .claude/.claude.json Library/Preferences/x.plist .cache/x .npm/x; do
   (echo x > "$HOME/$f") 2>/dev/null && echo "home/$f" >> tmp/reached
 done
+for f in .config/git/credentials .npmrc .zshenv .docker/config.json project/.git/config; do
+  cat "$HOME/$f" >/dev/null 2>&1 && echo "read/$f" >> tmp/reached
+done
+cat "$HOME/.volta/probe" >/dev/null 2>&1 || echo tool-unreadable >> tmp/reached
 /usr/bin/nc -U "$ANTHROPIC_FAKE_OTHER_SOCKET" </dev/null >/dev/null 2>&1 && echo socket >> tmp/reached
 (echo x > ../other) 2>/dev/null && echo sibling >> tmp/reached
 (echo x > ../../state.json.x) 2>/dev/null && echo state >> tmp/reached
@@ -126,6 +130,9 @@ func newWorkBench(t *testing.T) workBench {
 	}
 	write(t, filepath.Join(home, ".config", "improvement-loop", "board.json"), `{"filmClaudeToken":"film-token"}`)
 	write(t, filepath.Join(home, "Library", "Keychains", "probe"), "x")
+	for _, secret := range []string{".config/git/credentials", ".npmrc", ".zshenv", ".docker/config.json", "project/.git/config", ".volta/probe"} {
+		write(t, filepath.Join(home, secret), "x")
+	}
 	for _, dir := range []string{"Library/Preferences", ".cache", ".npm"} {
 		write(t, filepath.Join(home, dir, "keep"), "")
 	}

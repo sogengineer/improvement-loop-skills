@@ -231,10 +231,16 @@ func (s *Studio) direct(ctx context.Context, job videomake.Job, plugin string) e
 		return message.Errorf("ホームの場所を引けない: %w", "cannot find the home directory: %w", err)
 	}
 	dir := s.Flow.Store.Dir(job.ID())
-	argv := append([]string{s.sandbox, "-p", sandboxProfile(home, s.root, dir, project)}, agentArgs(words, plugin, dir)...)
+	program, err := exec.LookPath(words[0])
+	if err != nil {
+		return message.Errorf("claude が見つからないので、作らない: %w", "not making the video: claude is missing: %w", err)
+	}
+	browser := findBrowser()
+	profile := sandboxProfile(home, s.root, dir, project, readable(home, dir, plugin, browser, program))
+	argv := append([]string{s.sandbox, "-p", profile}, agentArgs(words, plugin, dir)...)
 	ctx, cancel := context.WithTimeout(ctx, agentLimit)
 	defer cancel()
-	_, _, err = agent.NewAgent(argv, agentEnv(dir, findBrowser(), token)).Run(ctx, "", "", dir, workBrief)
+	_, _, err = agent.NewAgent(argv, agentEnv(dir, browser, token)).Run(ctx, "", "", dir, workBrief)
 	if ctx.Err() != nil {
 		return message.Errorf("時間の上限（%s）で止めた: %w", "stopped at the time limit (%s): %w", agentLimit.String(), ctx.Err())
 	}

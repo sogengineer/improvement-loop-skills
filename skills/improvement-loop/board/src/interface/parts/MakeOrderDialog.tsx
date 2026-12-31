@@ -16,12 +16,13 @@ import {
   type OrderEdits,
   type OrderField,
   type OrderRow,
+  originOf,
   wireOrder,
 } from "@/domain/make-order";
 import type { MakeView } from "@/domain/views/make.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { BoardDialog } from "@/interface/parts/BoardDialog";
-import { orderText, originOf } from "@/interface/parts/MakeBrief";
+import { orderText } from "@/interface/parts/MakeBrief";
 import { MakeField } from "@/interface/parts/MakeField";
 import { MakeVoices } from "@/interface/parts/MakeVoices";
 

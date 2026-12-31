@@ -9,6 +9,7 @@ import {
   type OrderSeed,
   orderFaults,
   orderRows,
+  originOf,
   splittable,
   startOf,
   wireOrder,
@@ -34,6 +35,23 @@ const seed = (over: Partial<OrderSeed> = {}): OrderSeed => ({
   ...over,
 });
 const previous = (number: number) => ({ repo: "o/r", number, order: last });
+
+describe("声の欄の出どころ", () => {
+  it("声と速さの片方を直したら「決めた」、直していなければ引き継いだ出どころを出す", () => {
+    const start = startOf(seed({ last: previous(1) }));
+    const shown = (edits: Parameters<typeof edited>[1]) => {
+      const { origins } = edited(start, edits);
+      return originOf((field) => origins[field], "voice");
+    };
+    expect([shown({}), shown({ speed: 0.9 }), shown({ voice: null }), shown({ voice: null, speed: null })]).toEqual([
+      "previous",
+      "chosen",
+      "previous",
+      "auto",
+    ]);
+    expect(originOf((field) => start.origins[field], "who")).toBe("previous");
+  });
+});
 
 describe("欄の並び", () => {
   it("手前に6つ、奥に4つで、長さの欄は無い", () => {

@@ -69,7 +69,8 @@ func (s *Studio) voiceTool(ctx context.Context, into any, args ...string) error 
 	return nil
 }
 
-func (s *Studio) keptVoices() VoiceList {
+// WHY: 様子の読みは繰り返すので、控えだけを返す。エンジンに聞くと、読むたびに node が起きる
+func (s *Studio) KeptVoices() VoiceList {
 	var list VoiceList
 	raw, err := os.ReadFile(filepath.Join(s.voices, voiceList))
 	if err != nil || json.Unmarshal(raw, &list) != nil {
@@ -88,11 +89,11 @@ func (s *Studio) voiceFolder() error {
 // WHY: エンジンが止まっていても声を選べるように、動いていた時の一覧を控える
 func (s *Studio) Voices(ctx context.Context) (VoiceList, error) {
 	if !s.engineUp(ctx) {
-		return s.keptVoices(), nil
+		return s.KeptVoices(), nil
 	}
 	var list VoiceList
 	if err := s.voiceTool(ctx, &list, "list", "--json"); err != nil {
-		return s.keptVoices(), err
+		return s.KeptVoices(), err
 	}
 	if err := s.voiceFolder(); err != nil {
 		return list, err
@@ -117,7 +118,7 @@ func (s *Studio) samplePath(engine, speaker string, speed float64) string {
 
 // WHY: 画面の読みは待たせない。無ければ別のプロセスに作らせる
 func (s *Studio) Sample(speaker string, speed float64) (Sample, error) {
-	path := s.samplePath(s.keptVoices().Engine, speaker, speed)
+	path := s.samplePath(s.KeptVoices().Engine, speaker, speed)
 	if _, err := os.Stat(path); err == nil {
 		return Sample{Path: path}, nil
 	}

@@ -6,6 +6,7 @@ import {
   type OrderFault,
   type OrderField,
   type Origin,
+  originOf,
 } from "@/domain/make-order";
 import { useCopy } from "@/interface/app/CopyContext";
 import type { Copy } from "@/interface/copy/ui-copy";
@@ -57,12 +58,6 @@ const isSet = (order: FlatOrder, field: OrderField): boolean => {
   const value = order[field];
   return Array.isArray(value) ? value.length > 0 : value !== null;
 };
-
-/** 声の欄の出どころは、声と速さのうち、おまかせでない方 */
-export function originOf(origins: (field: OrderField) => Origin, field: OrderField): Origin {
-  const own = origins(field);
-  return field === "voice" && own === "auto" ? origins("speed") : own;
-}
 
 /** いまの注文の要約。origins があれば値の横に出どころを、faults があれば欄に理由を出す */
 export function MakeBrief({

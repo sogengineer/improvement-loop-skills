@@ -187,9 +187,7 @@ func (s *Studio) needs(ctx context.Context, target videomake.Target) ([]Need, st
 	if !ready {
 		return needs, plugin, nil
 	}
-	if err := s.engine(ctx); err != nil && !errors.Is(err, errNoEngine) {
-		return nil, plugin, err
-	}
+	_ = s.engine(ctx) // WHY: ここで落とすと画面に出ない。起こせなければ下の点検が、足りない物と直し方で返す
 	var reply struct {
 		Items []struct {
 			Name string `json:"name"`

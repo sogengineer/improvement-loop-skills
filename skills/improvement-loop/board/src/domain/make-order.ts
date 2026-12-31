@@ -115,6 +115,18 @@ export function edited(start: Start, edits: OrderEdits): Start {
   return { value, origins: originsOf(origin) };
 }
 
+const WEIGHTIER = ["chosen", "previous", "pr"] as const;
+
+/** 声の欄は声と速さで1行なので、片方を決めたら「決めた」、次に引き継いだ物の出どころを出す */
+export function originOf(origins: (field: OrderField) => Origin, field: OrderField): Origin {
+  const own = origins(field);
+  if (field !== "voice") {
+    return own;
+  }
+  const speed = origins("speed");
+  return WEIGHTIER.find((origin) => own === origin || speed === origin) ?? "auto";
+}
+
 export type OrderFault =
   | { readonly field: "include"; readonly kind: "includeMany" }
   | { readonly field: "title"; readonly kind: "titleLength" | "titleSplit" }

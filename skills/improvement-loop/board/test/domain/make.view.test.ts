@@ -75,6 +75,14 @@ describe("欄を出す状態", () => {
   });
 });
 
+describe("断られた注文", () => {
+  it("作りかけがあっても、欄には後から頼んで断られた直前の注文が出る", () => {
+    const order = { ...job.order, title: "断られた後も欄に残っている題です" };
+    const stopped = { status: "stopped", made: null, next: next(), last: { ...job, order } };
+    expect(view({ make: board(stopped) })?.form.order.title).toBe(order.title);
+  });
+});
+
 describe("作っている間", () => {
   const working = (step: string | null, startedAt = NOW - 150_000) =>
     view({

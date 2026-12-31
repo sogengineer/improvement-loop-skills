@@ -227,9 +227,9 @@ function shownOf(data: Make, pull: PullDetail, look: MakeLook): Shown | null {
   return { body: { kind: "blocked", why }, acts: ["drop"] };
 }
 
-/** 作っている物があればその注文、無ければ直前の注文から、欄の初めの値を作る */
+/** 欄の初めの値は直前の注文から作る。断られた注文は直前の注文にだけ残り、作りかけの注文より新しい */
 function formOf(data: Make, pull: PullDetail, look: MakeLook): MakeForm {
-  const last = data.next ?? data.last;
+  const last = data.last ?? data.next;
   const start = edited(
     startOf({ repo: pull.repo, number: pull.number, summary: pull.summary, last }),
     look.make.edits[videoKey(look.item, pull.number)] ?? {},

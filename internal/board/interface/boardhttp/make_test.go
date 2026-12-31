@@ -365,6 +365,17 @@ func TestTheSampleIsHeardAfterTheEngineStopsAndReadingNeverMakesIt(t *testing.T)
 	}
 }
 
+func TestReadingTheStateGivesOnlyTheKeptVoices(t *testing.T) {
+	s := newMadeSite(t)
+	if got := s.state().Voices; len(got.Voices) != 0 {
+		t.Fatalf("読むだけでエンジンに聞いた: %+v", got)
+	}
+	s.post(`{"act":"voices"}`)
+	if got := s.state().Voices; len(got.Voices) != 1 {
+		t.Fatalf("控えた一覧が返らない: %+v", got)
+	}
+}
+
 func TestWithNoKeptListTheVoicesDoorStartsOneToGetIt(t *testing.T) {
 	s := newMadeSite(t)
 	s.engine.Close()

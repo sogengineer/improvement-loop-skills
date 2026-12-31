@@ -65,8 +65,42 @@ func under(paths ...string) []string {
 	return out
 }
 
-// WHY: 後の行が勝つ。全部の書き込みを断る→一時の場所を許す→残すべき物を断る→この動画のフォルダを許す、の順
-func sandboxProfile(home, video, job, project string) string {
+// WHY: 版の管理の道具はホームの下に Node.js と claude を置くので、読めないと起こせない。認証を置かない場所だけを並べる
+var toolDirs = []string{
+	".anyenv", ".nodenv", ".nvm", ".volta", ".asdf", ".tool-versions", ".local/bin", ".local/share/claude", ".local/share/mise",
+	".local/share/fnm", ".npm-global/bin", ".npm-global/lib", "Library/pnpm", "Library/Fonts",
+}
+
+var toolVariables = []string{"ANYENV_ROOT", "NODENV_ROOT", "NVM_DIR", "VOLTA_HOME"}
+
+// WHY: ホームやその上を許すと、認証の控えまで読める
+func narrower(home string, paths ...string) []string {
+	return slices.DeleteFunc(paths, func(path string) bool {
+		rest, err := filepath.Rel(actual(path), actual(home))
+		return err == nil && rest != ".." && !strings.HasPrefix(rest, "../")
+	})
+}
+
+// WHY: ホームの下は読むのを原則断るので、起こす道具・部品・描画用のブラウザ・この動画のフォルダだけを読めるようにする
+func readable(home, job, plugin, browser, program string) []string {
+	paths := []string{job, plugin}
+	for _, dir := range toolDirs {
+		paths = append(paths, filepath.Join(home, dir))
+	}
+	for _, name := range toolVariables {
+		paths = append(paths, os.Getenv(name))
+	}
+	// WHY: ブラウザと claude は、隣のファイルも読む
+	for _, file := range []string{browser, program} {
+		if file != "" {
+			paths = append(paths, file, filepath.Dir(actual(file)))
+		}
+	}
+	return narrower(home, paths...)
+}
+
+// WHY: 後の行が勝つ。読み書きとも、広く断ってから要る物だけを許し、最後に認証の置き場を断り直す
+func sandboxProfile(home, video, job, project string, reads []string) string {
 	at := func(parts ...string) string { return filepath.Join(append([]string{home}, parts...)...) }
 	config := os.Getenv("XDG_CONFIG_HOME")
 	// WHY: gh は認証を鍵の置き場に持つ。読めると、写して名を変えた道具や security で取り出せる
@@ -76,5 +110,6 @@ func sandboxProfile(home, video, job, project string) string {
 		secrets = append(secrets, under(filepath.Join(config, "gh"), filepath.Join(config, "git"))...)
 	}
 	all := func(filters []string) string { return strings.Join(filters, " ") }
-	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)))
+	hidden := under(home, project, config, os.Getenv("GH_CONFIG_DIR"))
+	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)), all(hidden), all(under(reads...)))
 }
