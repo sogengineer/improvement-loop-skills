@@ -161,14 +161,6 @@ func (w *work) prepare(ctx context.Context, row step.Row) error {
 	return nil
 }
 
-// WHY: errors.Join で足すと組の誤りが外れ、英語のループでも日本語の字になる
-func notZeroExit(err error) error {
-	if err == nil {
-		return message.Errorf("終了コードが0でない", "the exit code is not 0")
-	}
-	return message.Errorf("%w\n終了コードが0でない", "%w\nthe exit code is not 0", err)
-}
-
 // WHY: 手元に残る、人が消した先頭や公開前の直しを混ぜて押し上げると、人の書き換えが戻る
 func (w *work) fetchAdded(ctx context.Context) error {
 	head, err := w.d.Worktree.Fetched(ctx, w.o.Cwd, w.branch)
@@ -374,6 +366,10 @@ func (w *work) verify(ctx context.Context, res *result.Step) error {
 		}
 	}
 	return w.guardFixes(ctx, impl)
+}
+
+func (w *work) outside(file string) bool {
+	return !step.Covers(w.d.Declared(w.entries, w.o.Round, w.o.Theme, w.o.Slice), file)
 }
 
 // WHY: 取り込んでから断ると、次の試行では差に出ず、宣言の外の変更がテーマに残る

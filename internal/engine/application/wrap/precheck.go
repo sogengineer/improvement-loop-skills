@@ -85,6 +85,14 @@ func (w *work) skipped() bool {
 	return skip
 }
 
+// WHY: errors.Join で足すと組の誤りが外れ、英語のループでも日本語の字になる
+func notZeroExit(err error) error {
+	if err == nil {
+		return message.Errorf("終了コードが0でない", "the exit code is not 0")
+	}
+	return message.Errorf("%w\n終了コードが0でない", "%w\nthe exit code is not 0", err)
+}
+
 func shortFailure(name string, err error) string {
 	var exit CheckExitError
 	switch {

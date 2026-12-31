@@ -100,10 +100,7 @@ func (w *work) endRules(ctx context.Context, res *result.Step, declared bool) er
 	return nil
 }
 
-func (w *work) declares(files []string) bool {
-	declared := w.d.Declared(w.entries, w.o.Round, w.o.Theme, w.o.Slice)
-	return !slices.ContainsFunc(files, func(f string) bool { return !step.Covers(declared, f) })
-}
+func (w *work) declares(files []string) bool { return !slices.ContainsFunc(files, w.outside) }
 
 // WHY: 回せなかった分は check_ran に残さない。残すと落ちたと読まれる
 func (w *work) runRules(ctx context.Context) (ruleRun, string, error) {
