@@ -1,0 +1,116 @@
+.lb-make > :is(.lb-make-brief, .lb-make-steps, .lb-video-player, [role]) {
+  justify-self: stretch;
+}
+
+.lb-make-sub {
+  color: var(--color-text-secondary);
+  font-size: var(--board-text-card);
+  word-break: auto-phrase;
+}
+
+.lb-make-tag {
+  display: inline-block;
+  margin-inline-start: var(--spacing-1);
+  padding-inline: var(--spacing-1);
+  border: var(--board-line-width) solid var(--board-line);
+  border-radius: var(--board-radius-inner);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+}
+
+.lb-screen :is(.lb-make-steps, .lb-make-fields, .lb-make-voices, .lb-make-scenes, .lb-make-list) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lb-make-steps > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--spacing-1) var(--spacing-2);
+}
+
+.lb-make-field {
+  display: grid;
+  gap: var(--spacing-1);
+  padding-block-end: var(--spacing-1-5);
+  border-block-end: var(--board-line-width) solid var(--board-line);
+}
+
+.lb-make-trigger {
+  display: grid;
+  gap: var(--spacing-0-5);
+  min-block-size: var(--size-element-lg);
+  align-content: center;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.lb-make-name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.lb-make-summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--size-element-lg);
+  text-align: start;
+}
+
+.lb-make-value {
+  color: var(--color-text-secondary);
+  font-size: var(--board-text-card);
+}
+
+.lb-make-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-1-5);
+  overflow-wrap: anywhere;
+}
+
+.lb-make-edit > button {
+  justify-self: start;
+}
+
+.lb-screen .lb-make-pick {
+  block-size: auto;
+  min-block-size: var(--size-element-lg);
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.lb-screen .lb-make-pick[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-muted);
+}
+
+.lb-make-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-1-5);
+  overflow-wrap: anywhere;
+}
+
+.lb-make-scenes > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-2);
+  overflow-wrap: anywhere;
+}
+
+.lb-make-list > li {
+  overflow-wrap: anywhere;
+}
+
+.lb-make-audio {
+  inline-size: 100%;
+}

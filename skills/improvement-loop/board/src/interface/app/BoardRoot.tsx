@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { type ScreenState, screenReducer } from "@/application/screen-state";
 import type { BoardSession } from "@/application/use-cases/board-session.use-case";
 import type { Language } from "@/domain/language";
+import type { MakeNote } from "@/domain/make";
 import { detailKey } from "@/domain/open-detail";
 import { formatRoute, type Item, keptView, type Route, viewOf } from "@/domain/route";
 import { itemKey, type SendRequest } from "@/domain/sending";
@@ -86,10 +87,16 @@ function followWindow({ ownerDocument }: Element, opener: Element | null, target
   }
 }
 
+/** 閉じた足りない物の窓。知らせは次に送るまで残るので、閉じたことは画面の側で覚える */
+function useNeedsSeen(): [MakeNote | null, (note: MakeNote) => void] {
+  return useState<MakeNote | null>(null);
+}
+
 /** 画面の状態を持つ唯一の根。外との手順は session に任せ、ここは状態を回して描くだけ */
 export function BoardRoot({ session }: { readonly session: BoardSession }): ReactNode {
   const [state, dispatch] = useReducer(screenReducer, undefined, session.opening);
   const [now, setNow] = useState(session.now);
+  const [needsSeen, setNeedsSeen] = useNeedsSeen();
   const current = useRef(state);
   current.current = state;
   const title = useRef<HTMLHeadingElement>(null);
@@ -299,6 +306,14 @@ export function BoardRoot({ session }: { readonly session: BoardSession }): Reac
               session.video(dispatch, ask);
             },
             onVideoScreen: dispatch,
+          }}
+          make={{
+            onMake: (ask) => {
+              session.make(dispatch, ask);
+            },
+            onMakeScreen: dispatch,
+            needsSeen,
+            onNeedsSeen: setNeedsSeen,
           }}
           solve={{
             onClose: () => {

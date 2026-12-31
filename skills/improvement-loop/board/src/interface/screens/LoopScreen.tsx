@@ -27,6 +27,7 @@ import { Folds } from "@/interface/parts/Folds";
 import { Kanban } from "@/interface/parts/Kanban";
 import { LanguageSwitch } from "@/interface/parts/LanguageSwitch";
 import { LoadNotice } from "@/interface/parts/LoadNotice";
+import type { MakeMoves } from "@/interface/parts/MakePanel";
 import { MergeDialog } from "@/interface/parts/MergeDialog";
 import { PageHead } from "@/interface/parts/PageHead";
 import { RoundFigures } from "@/interface/parts/RoundFigures";
@@ -48,6 +49,7 @@ type Moves = {
   readonly onLoopSend: (loop: string, request: SendRequest) => void;
   readonly drawer: DrawerMoves;
   readonly done: DoneMoves;
+  readonly make: MakeMoves;
   readonly onModes: (open: boolean) => void;
   readonly solve: { readonly onClose: () => void; readonly onTrusted: (resumes: boolean) => void };
   readonly steer: SteerScreenMoves & { readonly onCancel: (queued: QueuedRequest | null) => void };
@@ -163,7 +165,7 @@ function Content({
     return <SteerScreen view={steering} answering={state.answering} moves={frame.steer} />;
   }
   return state.route.view === "done" ? (
-    <DoneScreen board={board} state={state} now={now} offset={frame.offset} moves={frame.done} />
+    <DoneScreen board={board} state={state} now={now} offset={frame.offset} moves={frame.done} makeMoves={frame.make} />
   ) : (
     <>
       <Attention {...frame} />
@@ -273,7 +275,12 @@ function Loaded({ board, ...props }: ScreenProps & { readonly board: Board }): R
           <Content {...frame} kind={scopeState(board, scope)} board={board} now={now} steering={steering} />
         </main>
         <MergeDialog rows={state.ask} changes={state.changes} onAsk={done.onAsk} onChange={done.onChange} />
-        <VideoDialog dialog={state.video.dialog} onVideo={done.onVideo} onVideoScreen={done.onVideoScreen} />
+        <VideoDialog
+          dialog={state.video.dialog}
+          made={state.make.data?.made ?? null}
+          onVideo={done.onVideo}
+          onVideoScreen={done.onVideoScreen}
+        />
         <Solve {...props} board={board} />
         <CancelDialog
           queued={state.canceling}

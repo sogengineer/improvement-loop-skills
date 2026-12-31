@@ -21,6 +21,7 @@ import {
   MessageCircleQuestionMark,
   OctagonAlert,
   OctagonPause,
+  Play,
   Plus,
   RotateCcw,
   Video,
@@ -71,6 +72,10 @@ export const MERGE_ICON = GitMerge;
 export const CLOSE_ICON = X;
 export const ADD_ICON = Plus;
 export const VIDEO_ICON = Video;
+export const PLAY_ICON = Play;
+export const DONE_ICON = CircleCheck;
+export const NOW_ICON = CircleDot;
+export const LATER_ICON = Hourglass;
 export const STOP_ICON = OctagonPause;
 export const FAILED_ICON = OctagonAlert;
 export const OFFLINE_ICON = WifiOff;

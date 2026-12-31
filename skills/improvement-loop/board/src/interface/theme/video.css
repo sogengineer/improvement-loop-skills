@@ -53,6 +53,11 @@
   background: var(--board-wash);
 }
 
+.lb-video-player[data-wide] {
+  max-block-size: none;
+  aspect-ratio: 16 / 9;
+}
+
 .lb-confirm.lb-video-ask {
   gap: var(--spacing-1-5);
 }

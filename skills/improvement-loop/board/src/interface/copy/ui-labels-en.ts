@@ -1163,6 +1163,218 @@ const videoResultText: Copy["videoResultText"] = (status) => {
 
 const videoSizeText: Copy["videoSizeText"] = (bytes) => `${Math.max(bytes / 1048576, 0.1).toFixed(1)}MB`;
 
+const MAKE: Copy["MAKE"] = {
+  heading: "Explainer video",
+  ask: "Make a video",
+  customize: "Set the order",
+  reorder: "Change the order and remake",
+  reselect: "Choose a voice again and remake",
+  continue: "Continue making",
+  stop: "Stop remaking",
+  drop: "Delete",
+  dropWorking: "Stop",
+  attach: "Watch and attach",
+  open: "Open the PR with the video",
+  cost: "Uses your Claude quota. Companies of 4 or more people need a paid Remotion license.",
+  allAuto: "Everything is automatic. What was decided comes with the video.",
+  restAuto: "The rest is automatic. What was decided comes with the video.",
+  orderSummary: "Order for this video",
+  auto: "Automatic",
+  none: "None",
+  working: "Making",
+  remaking: "Remaking. You can only watch the previous video.",
+  asksNothing: "It won't ask anything. It keeps going if you close this.",
+  madeReady: "The video is ready",
+  headMoved: "The PR changed after making started. The video may not match it.",
+  stopped: "Making the video stopped partway",
+  remakeStopped: "Remaking stopped partway",
+  holdsOne: "Only one video can be kept. Attach or delete it to make one for this PR.",
+  closed: "A closed PR can't get the video.",
+  left: "This request no longer accepts a video.",
+  player: "Made video",
+  unchecked: "Not checked",
+  asked: "Asked",
+  did: "Did",
+  why: "Why",
+  play: "Play from here",
+  orderTitle: "Video order",
+  remakeTitle: "Change the order and remake?",
+  openOnly: "Open only what you want to change.",
+  remakeWorking: "Remaking deletes the progress so far and starts over.",
+  remakeMade: "It starts over. The current video stays until the next one is ready.",
+  more: "Decide more",
+  submit: "Make with this order",
+  resubmit: "Remake with this order",
+  keepMaking: "Don't remake",
+  everythingAuto: "Make all automatic",
+  close: "Close",
+  reset: "Back to automatic",
+  otherWho: "Someone else",
+  message: "Main point (up to 60 characters)",
+  usePr: "Use the PR summary",
+  prSummary: "PR summary",
+  include: "Up to 3. Choose from the PR's acceptance criteria.",
+  addInclude: "Something else to include",
+  addKnows: "A term they know",
+  addAvoid: "A word to avoid",
+  titleInput: "Title, used as is (14 to 24 characters)",
+  example: "One example",
+  note: "Other requests",
+  voiceList: "Voice",
+  speed: "Speaking speed",
+  noVoices: "No voice list yet.",
+  loadVoices: "Load voices",
+  listen: "Listen",
+  preparing: "Preparing",
+  sampleFailed: "Couldn't make a sample. You can still order.",
+  sample: "Voice sample",
+  needsTitle: "Some things are missing to make the video",
+  kept: "Your order is kept.",
+  recheck: "Check again",
+  dropTitle: "Delete this video?",
+  dropBody: "All files made for this video are deleted for good. The order stays; the PR body doesn't change.",
+  dropKeep: "Keep it",
+  dropAct: "Delete",
+  stopTitle: "Stop remaking?",
+  stopBody: "Only the unfinished work is deleted. The previous video stays.",
+  stopKeep: "Keep remaking",
+  stopAct: "Stop remaking",
+  attachStoppedTitle: "Stop remaking and attach?",
+  attachStoppedBody: "The unfinished work is deleted. The review window for the previous video opens next.",
+  attachStoppedAct: "Stop and attach",
+};
+
+const MAKE_ORIGINS: Copy["MAKE_ORIGINS"] = {
+  previous: "Same as last",
+  pr: "From PR",
+  chosen: "Chosen",
+  auto: "Automatic",
+};
+
+const MAKE_FIELDS: Copy["MAKE_FIELDS"] = {
+  who: "Audience",
+  knows: "What they know",
+  message: "Main point",
+  include: "Must include",
+  avoid: "Don't mention",
+  title: "Title",
+  voice: "Voice and speed",
+  speed: "Speed",
+  example: "Example",
+  note: "Other requests",
+};
+
+const MAKE_WHO: Copy["MAKE_WHO"] = [
+  "A developer reviewing this PR",
+  "A developer new to this repository",
+  "An app user who doesn't read code",
+];
+
+const MAKE_SPEEDS: Copy["MAKE_SPEEDS"] = [
+  { value: 0.9, label: "Slow" },
+  { value: 1, label: "Normal" },
+  { value: 1.1, label: "Fast" },
+];
+
+const MAKE_STEPS: Copy["MAKE_STEPS"] = [
+  "Read the PR and write the script",
+  "Make the voice",
+  "Draw the pictures",
+  "Render and check",
+];
+
+const MAKE_STEP_STATES: Copy["MAKE_STEP_STATES"] = { done: "Done", now: "Now", later: "Next" };
+
+const makeFailureText: Copy["makeFailureText"] = (kind) => {
+  switch (kind) {
+    case "order_invalid":
+      return "The order isn't in the right form.";
+    case "requirement_missing":
+      return "Something needed to make it is missing.";
+    case "voice_engine_down":
+      return "Couldn't reach the voice engine.";
+    case "voice_unavailable":
+      return "The ordered voice isn't in the voice engine.";
+    case "material_insufficient":
+      return "The PR didn't have enough to make it.";
+    case "check_failed":
+      return "The result didn't pass its check.";
+    case "too_large":
+      return "The video doesn't fit in 10MB.";
+    case "internal":
+      return "Something failed while making it.";
+    case "no_result":
+      return "It ended without a result.";
+    case "mismatch":
+      return "The result didn't match the order, so it was stopped.";
+    case "quota":
+      return "The Claude quota ran out.";
+    case "timeout":
+      return "It ran past the time limit.";
+  }
+};
+
+const MAKE_REFUSALS: Copy["MAKE_REFUSALS"] = {
+  busy: "A video is being made now, so it can't start.",
+  other: "There's a video for another PR.",
+  stale: "This screen was out of date. Check it again.",
+  attaching: "You can't delete or remake while attaching.",
+  notResumable: "It can't continue. Change the order and remake.",
+};
+
+const MAKE_NEEDS: Readonly<Record<string, string>> = {
+  wakarium: "wakarium 0.6.0 or later",
+  sandbox: "Mac sandboxing",
+  claude: "claude start command",
+  disk: "Free disk space",
+  node: "Node.js",
+  pnpm: "pnpm",
+  ffmpeg: "ffmpeg",
+  ffprobe: "ffprobe",
+  browser: "Rendering browser",
+  engine: "Voice engine",
+};
+const needName: Copy["needName"] = (name) => MAKE_NEEDS[name] ?? name;
+
+const MADE_FIELDS: Readonly<Record<string, string>> = {
+  "audience.who": "Audience",
+  "audience.knows": "What they know",
+  message: "Main point",
+  include: "Must include",
+  avoid: "Don't mention",
+  title: "Title",
+  voice: "Voice",
+  speed: "Speed",
+  example: "Example",
+  note: "Other requests",
+  length: "Length",
+};
+const madeFieldName: Copy["madeFieldName"] = (field) => MADE_FIELDS[field] ?? field;
+
+const makeMinutesText: Copy["makeMinutesText"] = (minutes) => `${String(minutes)} min so far`;
+const makeOtherText: Copy["makeOtherText"] = (repo, number) =>
+  `The video for ${repo} #${String(number)} isn't attached yet.`;
+const makeNotesText: Copy["makeNotesText"] = (differences, decided) =>
+  `Differences: ${String(differences)} · Decided: ${String(decided)}`;
+const makeScenesText: Copy["makeScenesText"] = (count) => `Scenes (${String(count)})`;
+const makeTitleCountText: Copy["makeTitleCountText"] = (count) => `${String(count)} characters (14 to 24)`;
+const makeFaultsText: Copy["makeFaultsText"] = (count) => `Fix before ordering: ${String(count)}`;
+
+const makeFaultText: Copy["makeFaultText"] = (fault) => {
+  switch (fault.kind) {
+    case "includeMany":
+      return "You can include up to 3. Remove one.";
+    case "titleLength":
+      return "Make the title 14 to 24 characters.";
+    case "titleSplit":
+      return "The title can't break into two lines. Reword it.";
+    case "avoided":
+      return `The word to avoid "${fault.word}" is also in ${MAKE_FIELDS[fault.field]}. Change one.`;
+    case "voiceGone":
+      return "The chosen voice isn't in the voice engine. Choose again.";
+  }
+};
+
 export const EN: Copy = {
   UI,
   VIEW_NAMES,
@@ -1280,4 +1492,22 @@ export const EN: Copy = {
   VIDEO_REFUSALS,
   videoResultText,
   videoSizeText,
+  MAKE,
+  MAKE_ORIGINS,
+  MAKE_FIELDS,
+  MAKE_WHO,
+  MAKE_SPEEDS,
+  MAKE_STEPS,
+  MAKE_STEP_STATES,
+  makeFailureText,
+  MAKE_REFUSALS,
+  needName,
+  madeFieldName,
+  makeMinutesText,
+  makeOtherText,
+  makeNotesText,
+  makeScenesText,
+  makeTitleCountText,
+  makeFaultsText,
+  makeFaultText,
 };
