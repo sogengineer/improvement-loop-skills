@@ -69,6 +69,7 @@ esac
 	for _, name := range []string{"pnpm", "npm", "corepack", "brew", "claude"} {
 		executable(t, filepath.Join(b.bin, name), "#!/bin/sh\necho \""+name+" $*\" >> \""+b.log+"\"\n")
 	}
+	write(t, filepath.Join(dir, "config", "improvement-loop", "board.json"), `{"filmClaudeToken":"film-token"}`)
 	write(t, filepath.Join(dir, "preflight.json"), preflightReply(""))
 	write(t, filepath.Join(dir, "order.json"), `{"errors":[]}`)
 	write(t, filepath.Join(dir, "plugin", ".claude-plugin", "plugin.json"), `{"version":"0.6.0"}`)
@@ -132,6 +133,9 @@ func TestEveryMissingThingStopsTheAskWithoutInstallingAnything(t *testing.T) {
 		},
 		"sandbox": func(_ *testing.T, b *readyBench) { b.studio.sandbox = filepath.Join(b.dir, "none") },
 		"claude":  func(t *testing.T, b *readyBench) { b.target = loopAt(t, b.dir, "codex exec") },
+		"token": func(t *testing.T, b *readyBench) {
+			write(t, filepath.Join(b.dir, "config", "improvement-loop", "board.json"), `{}`)
+		},
 		"disk": func(t *testing.T, b *readyBench) {
 			executable(t, filepath.Join(b.bin, "df"), "#!/bin/sh\necho head\necho 'd 9 8 100 1% /'\n")
 		},

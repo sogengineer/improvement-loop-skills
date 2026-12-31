@@ -53,11 +53,13 @@ var fixes = map[string]message.Text{
 	"wakarium": message.New("claude plugin install wakarium@wakarium で 0.6.0 以上を入れる", "Install version 0.6.0 or later: claude plugin install wakarium@wakarium"),
 	"sandbox":  message.New("解説動画は Mac だけで作れる（sandbox-exec が要る）", "Videos can only be made on a Mac (sandbox-exec is required)"),
 	"claude":   message.New("ループの設定の起動の文を claude にする", "Set the loop's agent command to claude"),
-	"disk":     message.New("ディスクの空きを 2GB 以上にする", "Free at least 2 GB of disk space"),
-	"node":     message.New("Node.js 22.18 以上を入れる", "Install Node.js 22.18 or later"),
-	"pnpm":     message.New("端末で corepack enable pnpm を流す", "Run corepack enable pnpm in a terminal"),
-	"ffmpeg":   message.New("端末で brew install ffmpeg を流す", "Run brew install ffmpeg in a terminal"),
-	"ffprobe":  message.New("端末で brew install ffmpeg を流す", "Run brew install ffmpeg in a terminal"),
+	"token": message.New("端末で claude setup-token を流し、出た文字列を ~/.config/improvement-loop/board.json の filmClaudeToken に書く",
+		"Run claude setup-token in a terminal and set the token as filmClaudeToken in ~/.config/improvement-loop/board.json"),
+	"disk":    message.New("ディスクの空きを 2GB 以上にする", "Free at least 2 GB of disk space"),
+	"node":    message.New("Node.js 22.18 以上を入れる", "Install Node.js 22.18 or later"),
+	"pnpm":    message.New("端末で corepack enable pnpm を流す", "Run corepack enable pnpm in a terminal"),
+	"ffmpeg":  message.New("端末で brew install ffmpeg を流す", "Run brew install ffmpeg in a terminal"),
+	"ffprobe": message.New("端末で brew install ffmpeg を流す", "Run brew install ffmpeg in a terminal"),
 	"browser": message.New("Chrome Headless Shell を手元に置き、~/.config/improvement-loop/board.json の filmBrowser に場所を書く",
 		"Put Chrome Headless Shell on this Mac and set its path as filmBrowser in ~/.config/improvement-loop/board.json"),
 	"engine": message.New("声のエンジンを起こすか、~/.config/improvement-loop/board.json の voiceEngine に起こし方（実行ファイルと引数の並び）を書く",
@@ -172,6 +174,9 @@ func (s *Studio) needs(ctx context.Context, target videomake.Target) ([]Need, st
 	}
 	if _, _, err := source.FilmAgent(target.Loop()); err != nil {
 		needs = append(needs, need("claude"))
+	}
+	if source.FilmClaudeToken() == "" {
+		needs = append(needs, need("token"))
 	}
 	if !enoughDisk(ctx, s.root) {
 		needs = append(needs, need("disk"))

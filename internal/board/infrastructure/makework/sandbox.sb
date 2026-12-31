@@ -2,6 +2,8 @@
 (allow default)
 (deny process-exec (regex #"/(gh|git|git-[^/]*|ssh|ssh-add|ssh-agent|scp|sftp)$"))
 (deny file-read-data (regex #"/bin/(gh|git|ssh)$"))
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd") (global-name "com.apple.securityd.xpc"))
+(deny network-outbound (remote unix-socket (path-regex #"/com\.apple\.launchd\.[^/]+/Listeners$")))
 (deny file-read* %s)
 (deny file-write* %s)
 (allow file-write* %s)

@@ -57,16 +57,17 @@ func newMadeSite(t *testing.T) *madeSite {
 	s.engine = httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(s.engine.Close)
 	for name, value := range map[string]string{"HOME": dir, "XDG_CACHE_HOME": filepath.Join(dir, "cache"), "CLAUDE_CONFIG_DIR": claude,
-		"TTS_URL": s.engine.URL, "PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH")} {
+		"XDG_CONFIG_HOME": filepath.Join(dir, "config"), "TTS_URL": s.engine.URL, "PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH")} {
 		t.Setenv(name, value)
 	}
 	for path, body := range map[string]string{
-		filepath.Join(bin, "node"):                                 "#!/bin/sh\nd='" + dir + "'" + makeNode,
-		filepath.Join(dir, "loopctl"):                              "#!/bin/sh\necho \"$*\" >> '" + s.spawns + "'\n",
-		filepath.Join(s.plugin, ".claude-plugin", "plugin.json"):   `{"version":"0.6.0"}`,
-		filepath.Join(claude, "plugins", "installed_plugins.json"): `{"plugins":{"wakarium@wakarium":[{"installPath":"` + s.plugin + `"}]}}`,
-		filepath.Join(dir, "preflight"):                            `{"items":[]}`,
-		filepath.Join(dir, "faults"):                               `{"errors":[]}`,
+		filepath.Join(bin, "node"):                                     "#!/bin/sh\nd='" + dir + "'" + makeNode,
+		filepath.Join(dir, "loopctl"):                                  "#!/bin/sh\necho \"$*\" >> '" + s.spawns + "'\n",
+		filepath.Join(s.plugin, ".claude-plugin", "plugin.json"):       `{"version":"0.6.0"}`,
+		filepath.Join(claude, "plugins", "installed_plugins.json"):     `{"plugins":{"wakarium@wakarium":[{"installPath":"` + s.plugin + `"}]}}`,
+		filepath.Join(dir, "config", "improvement-loop", "board.json"): `{"filmClaudeToken":"film-token"}`,
+		filepath.Join(dir, "preflight"):                                `{"items":[]}`,
+		filepath.Join(dir, "faults"):                                   `{"errors":[]}`,
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)

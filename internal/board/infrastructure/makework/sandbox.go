@@ -20,11 +20,11 @@ var sandboxRules string
 
 // WHY: エージェントへ渡してよい変数だけを並べる。GitHub・git・ssh の認証は名に無いので渡らない
 var passedEnv = []string{
-	"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN",
+	"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "CLAUDE_CONFIG_DIR",
 	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "TTS_URL", "COREPACK_HOME", "PNPM_HOME", "ANYENV_ROOT", "NODENV_ROOT", "NVM_DIR", "VOLTA_HOME",
 }
 
-func agentEnv(job, browser string) []string {
+func agentEnv(job, browser, token string) []string {
 	var env []string
 	for _, pair := range os.Environ() {
 		name, _, _ := strings.Cut(pair, "=")
@@ -34,7 +34,7 @@ func agentEnv(job, browser string) []string {
 	}
 	tmp := filepath.Join(job, "tmp")
 	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "FILM_BROWSER="+browser,
-		"WAKARIUM_ORDER="+filepath.Join(job, orderName), "LOOP_STEP_AGENT=1",
+		"WAKARIUM_ORDER="+filepath.Join(job, orderName), "LOOP_STEP_AGENT=1", "CLAUDE_CODE_OAUTH_TOKEN="+token,
 		"GH_CONFIG_DIR="+filepath.Join(tmp, "no-gh"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
 }
 
@@ -63,13 +63,15 @@ func sandboxProfile(home, video, job, project string) string {
 	if claude == "" {
 		claude = at(".claude")
 	}
-	secrets := under(at(".config", "gh"), at(".ssh"), at(".netrc"), at(".git-credentials"), os.Getenv("GH_CONFIG_DIR"))
+	// WHY: gh は認証を鍵の置き場に持つ。読めると、写して名を変えた道具や security で取り出せる
+	secrets := under(at("Library", "Keychains"), "/Library/Keychains",
+		at(".config", "gh"), at(".ssh"), at(".netrc"), at(".git-credentials"), os.Getenv("GH_CONFIG_DIR"))
 	if config != "" {
 		secrets = append(secrets, under(filepath.Join(config, "gh"), filepath.Join(config, "git"))...)
 	}
 	writable := under(claude, at("Library"), at(".cache"), at(".npm"), at(".pnpm-store"), at(".local", "share", "pnpm"), at(".local", "state", "claude"))
 	writable = append(writable, fmt.Sprintf("(regex #\"^%s/\\.claude\\.json\")", actual(home)))
-	kept := under(video, project, config, at("Library", "LaunchAgents"))
+	kept := under(video, project, config, at("Library", "LaunchAgents"), at("Library", "Keychains"))
 	for _, name := range []string{"settings.json", "settings.local.json", "CLAUDE.md", "plugins", "hooks", "agents", "skills", "commands", "rules"} {
 		kept = append(kept, under(filepath.Join(claude, name))...)
 	}

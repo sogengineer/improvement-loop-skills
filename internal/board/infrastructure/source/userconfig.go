@@ -25,8 +25,9 @@ type userConfig struct {
 		Approve any    `json:"approve"`
 	} `json:"repos"`
 	// WHY: 形の違いで設定の全部を読めなくしないように、使う時に読む
-	VoiceEngine json.RawMessage `json:"voiceEngine"`
-	FilmBrowser json.RawMessage `json:"filmBrowser"`
+	VoiceEngine     json.RawMessage `json:"voiceEngine"`
+	FilmBrowser     json.RawMessage `json:"filmBrowser"`
+	FilmClaudeToken json.RawMessage `json:"filmClaudeToken"`
 }
 
 func userConfigPath() (string, error) {
@@ -77,6 +78,16 @@ func FilmBrowser() string {
 		return ""
 	}
 	return path
+}
+
+// WHY: 環境変数から読むと、シェルに書かせることになり、ふだんの claude のログインが置き換わる
+func FilmClaudeToken() string {
+	var token string
+	user, err := readUserConfig()
+	if err != nil || json.Unmarshal(user.FilmClaudeToken, &token) != nil {
+		return ""
+	}
+	return strings.TrimSpace(token)
 }
 
 // WHY: 読めない・知らない値まで要らないと数えると、設定が壊れただけで Approve なしでマージできる

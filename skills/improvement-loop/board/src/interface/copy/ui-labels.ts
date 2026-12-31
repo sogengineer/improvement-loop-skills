@@ -1390,6 +1390,7 @@ const MAKE_NEEDS: Readonly<Record<string, string>> = {
   wakarium: "wakarium 0.6.0 以上",
   sandbox: "Mac の隔離の仕組み",
   claude: "claude の起動の文",
+  token: "動画を作る用の Claude の認証",
   disk: "ディスクの空き",
   node: "Node.js",
   pnpm: "pnpm",

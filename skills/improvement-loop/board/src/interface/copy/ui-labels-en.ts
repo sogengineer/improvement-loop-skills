@@ -1326,6 +1326,7 @@ const MAKE_NEEDS: Readonly<Record<string, string>> = {
   wakarium: "wakarium 0.6.0 or later",
   sandbox: "Mac sandboxing",
   claude: "claude start command",
+  token: "Claude token for videos",
   disk: "Free disk space",
   node: "Node.js",
   pnpm: "pnpm",

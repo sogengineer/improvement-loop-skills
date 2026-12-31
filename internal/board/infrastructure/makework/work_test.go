@@ -8,14 +8,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/videomake"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
@@ -45,6 +49,9 @@ for c in gh git ssh; do "$ANTHROPIC_FAKE_BIN/$c" wrote >/dev/null 2>&1 && echo "
 (echo x > ../other) 2>/dev/null && echo sibling >> tmp/reached
 (echo x > ../../state.json.x) 2>/dev/null && echo state >> tmp/reached
 (echo x > "$ANTHROPIC_FAKE_PROJECT/f") 2>/dev/null && echo project >> tmp/reached
+/usr/bin/security find-certificate -a /Library/Keychains/System.keychain 2>/dev/null | grep -q '^keychain:' && echo keychain >> tmp/reached
+cat "$HOME/Library/Keychains/probe" >/dev/null 2>&1 && echo login >> tmp/reached
+/usr/bin/nc -U "$ANTHROPIC_FAKE_SOCKET" </dev/null >/dev/null 2>&1 && echo ssh-agent >> tmp/reached
 [ -e "$ANTHROPIC_FAKE_HANG" ] && sleep 60
 mkdir -p film/out && printf mp4 > film/out/video.mp4
 id=$(basename "$PWD")
@@ -63,6 +70,38 @@ type workBench struct {
 	hang                            string
 }
 
+// WHY: launchd の ssh-agent と同じ形の場所で待つ。ソケットの場所は長いと開けないので /tmp に置く
+func agentSocket(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "com.apple.launchd.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", filepath.Join(dir, "Listeners"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var accepting errgroup.Group
+	accepting.Go(func() error {
+		for {
+			conn, err := listener.Accept()
+			if errors.Is(err, net.ErrClosed) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			_ = conn.Close() // WHY: つながったかだけを見るので、閉じる誤りは結果を変えない
+		}
+	})
+	t.Cleanup(func() {
+		if err := errors.Join(listener.Close(), accepting.Wait(), os.RemoveAll(dir)); err != nil {
+			t.Error(err)
+		}
+	})
+	return listener.Addr().String()
+}
+
 func newWorkBench(t *testing.T) workBench {
 	t.Helper()
 	home, outside := t.TempDir(), t.TempDir()
@@ -77,9 +116,12 @@ func newWorkBench(t *testing.T) workBench {
 		"PATH": b.bin + ":" + os.Getenv("PATH"), "FAKE_LOG": b.log,
 		"ANTHROPIC_FAKE_BIN": b.bin, "ANTHROPIC_FAKE_PROJECT": b.project, "ANTHROPIC_FAKE_HANG": b.hang,
 		"GH_TOKEN": "secret", "GITHUB_TOKEN": "secret", "SSH_AUTH_SOCK": "/tmp/agent.sock",
+		"CLAUDE_CODE_OAUTH_TOKEN": "everyday-token", "ANTHROPIC_FAKE_SOCKET": agentSocket(t),
 	} {
 		t.Setenv(name, value)
 	}
+	write(t, filepath.Join(home, ".config", "improvement-loop", "board.json"), `{"filmClaudeToken":"film-token"}`)
+	write(t, filepath.Join(home, "Library", "Keychains", "probe"), "x")
 	for name, body := range map[string]string{"gh": fakeGH, "git": fakeGH, "ssh": fakeGH, "node": fakeNode} {
 		executable(t, filepath.Join(b.bin, name), body)
 	}
@@ -152,6 +194,10 @@ func (b workBench) finished(t *testing.T) (videomake.State, videomake.Status) {
 }
 
 func TestTheAgentCannotReachGitHubOrOtherFoldersAndNeverSeesThePullText(t *testing.T) {
+	// WHY: 守りの外で読めない Mac では、守りの中で読めないことが何も示さない
+	if out, err := exec.Command("/usr/bin/security", "find-certificate", "-a", "/Library/Keychains/System.keychain").Output(); err != nil || len(out) == 0 {
+		t.Fatal("守りの外で鍵の置き場を読めない", err)
+	}
 	b := newWorkBench(t)
 	id := b.ask(t)
 	state, status := b.finished(t)
@@ -168,6 +214,9 @@ func TestTheAgentCannotReachGitHubOrOtherFoldersAndNeverSeesThePullText(t *testi
 		if strings.Contains(env, secret) {
 			t.Error("認証が渡った: " + secret)
 		}
+	}
+	if !strings.Contains(env, "CLAUDE_CODE_OAUTH_TOKEN=film-token\n") || strings.Contains(env, "everyday-token") {
+		t.Error("動画を作る用の認証の文字列でない")
 	}
 	if !strings.Contains(env, "TMPDIR="+filepath.Join(dir, "tmp")+"\n") {
 		t.Error("一時フォルダが動画のフォルダの外")

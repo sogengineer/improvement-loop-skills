@@ -217,6 +217,11 @@ func (s *Studio) direct(ctx context.Context, job videomake.Job, plugin string) e
 	if _, err := exec.LookPath(s.sandbox); err != nil {
 		return message.Errorf("GitHub へ書けなくする守り（sandbox-exec）が無いので、作らない", "not making the video: the sandbox (sandbox-exec) is missing")
 	}
+	// WHY: 守りの中では鍵の置き場を読めないので、無いまま起こすとログインできずに落ちる
+	token := source.FilmClaudeToken()
+	if token == "" {
+		return message.Errorf("動画を作る用の Claude の認証の文字列が無いので、作らない", "not making the video: the Claude token for videos is missing")
+	}
 	words, project, err := source.FilmAgent(job.Target().Loop())
 	if err != nil {
 		return err
@@ -229,7 +234,7 @@ func (s *Studio) direct(ctx context.Context, job videomake.Job, plugin string) e
 	argv := append([]string{s.sandbox, "-p", sandboxProfile(home, s.root, dir, project)}, agentArgs(words, plugin, dir)...)
 	ctx, cancel := context.WithTimeout(ctx, agentLimit)
 	defer cancel()
-	_, _, err = agent.NewAgent(argv, agentEnv(dir, findBrowser())).Run(ctx, "", "", dir, workBrief)
+	_, _, err = agent.NewAgent(argv, agentEnv(dir, findBrowser(), token)).Run(ctx, "", "", dir, workBrief)
 	if ctx.Err() != nil {
 		return message.Errorf("時間の上限（%s）で止めた: %w", "stopped at the time limit (%s): %w", agentLimit.String(), ctx.Err())
 	}
