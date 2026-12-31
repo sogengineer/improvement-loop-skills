@@ -1414,8 +1414,9 @@ const MADE_FIELDS: Readonly<Record<string, string>> = {
   example: "具体例",
   note: "ほかの注文",
   length: "長さ",
+  pictures: "絵を出さない名前",
 };
-export const madeFieldName = (field: string): string => MADE_FIELDS[field] ?? field;
+export const madeFieldName = (field: string): string => MADE_FIELDS[field] ?? "ほかに決めたこと";
 
 export const makeMinutesText = (minutes: number): string => `${String(minutes)}分たちました`;
 export const makeOtherText = (repo: string, number: number): string =>

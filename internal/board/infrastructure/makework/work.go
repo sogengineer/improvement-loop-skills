@@ -243,7 +243,7 @@ func (s *Studio) direct(ctx context.Context, job videomake.Job, plugin string) e
 	if err != nil {
 		return err
 	}
-	profile := sandboxProfile(home, s.root, dir, project, readable(home, dir, plugin, browser, program), shut)
+	profile := sandboxProfile(home, dir, project, readable(home, dir, plugin, browser, program), shut)
 	argv := append([]string{s.sandbox, "-p", profile}, agentArgs(words, plugin, dir)...)
 	ctx, cancel := context.WithTimeout(ctx, agentLimit)
 	defer cancel()

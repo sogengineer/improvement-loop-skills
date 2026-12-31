@@ -1350,8 +1350,9 @@ const MADE_FIELDS: Readonly<Record<string, string>> = {
   example: "Example",
   note: "Other requests",
   length: "Length",
+  pictures: "Names without a picture",
 };
-const madeFieldName: Copy["madeFieldName"] = (field) => MADE_FIELDS[field] ?? field;
+const madeFieldName: Copy["madeFieldName"] = (field) => MADE_FIELDS[field] ?? "Another decision";
 
 const makeMinutesText: Copy["makeMinutesText"] = (minutes) => `${String(minutes)} min so far`;
 const makeOtherText: Copy["makeOtherText"] = (repo, number) =>

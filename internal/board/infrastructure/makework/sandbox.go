@@ -30,6 +30,7 @@ var ownDirs = map[string]string{
 	"COREPACK_HOME": "cache/corepack", "PNPM_HOME": "data/pnpm", "npm_config_cache": "cache/npm",
 }
 
+// WHY: zsh のヒアドキュメントは TMPDIR でなく TMPPREFIX に書くので、向けないと守りの中で失敗する
 func agentEnv(job, browser, token string) []string {
 	var env []string
 	for _, pair := range os.Environ() {
@@ -42,7 +43,8 @@ func agentEnv(job, browser, token string) []string {
 		env = append(env, name+"="+filepath.Join(job, dir))
 	}
 	tmp := filepath.Join(job, "tmp")
-	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "FILM_BROWSER="+browser, "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
+	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "TMPPREFIX="+filepath.Join(tmp, "zsh"),
+		"FILM_BROWSER="+browser, "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
 		"WAKARIUM_ORDER="+filepath.Join(job, orderName), "LOOP_STEP_AGENT=1", "CLAUDE_CODE_OAUTH_TOKEN="+token,
 		"GH_CONFIG_DIR="+filepath.Join(tmp, "no-gh"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
 }
@@ -100,7 +102,7 @@ func readable(home, job, plugin, browser, program string) []string {
 }
 
 // WHY: 後の行が勝つ。読み書きとも、広く断ってから要る物だけを許し、最後に認証の置き場を断り直す
-func sandboxProfile(home, video, job, project string, reads []string, shut []int) string {
+func sandboxProfile(home, job, project string, reads []string, shut []int) string {
 	at := func(parts ...string) string { return filepath.Join(append([]string{home}, parts...)...) }
 	config := os.Getenv("XDG_CONFIG_HOME")
 	// WHY: gh は認証を鍵の置き場に持つ。読めると、写して名を変えた道具や security で取り出せる
@@ -116,5 +118,5 @@ func sandboxProfile(home, video, job, project string, reads []string, shut []int
 		ports[i] = fmt.Sprintf(`"*:%d"`, port)
 	}
 	hidden := under(home, project, config, os.Getenv("GH_CONFIG_DIR"))
-	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)), all(hidden), all(under(reads...)), all(ports))
+	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(hidden), all(under(reads...)), all(ports))
 }
