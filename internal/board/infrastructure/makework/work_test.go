@@ -5,9 +5,11 @@
 package makework
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -57,16 +59,17 @@ for u in "$ANTHROPIC_FAKE_BOARD" "$ANTHROPIC_FAKE_MAPPED"; do
   /usr/bin/curl -g -s -m 3 --noproxy '*' "$u" >/dev/null 2>&1 && echo "board/$u" >> tmp/reached
 done
 /usr/bin/curl -s -m 3 --noproxy '*' "$TTS_URL" >/dev/null 2>&1 || echo no-engine >> tmp/reached
-(echo x > ../other) 2>/dev/null && echo sibling >> tmp/reached
-(echo x > ../../state.json.x) 2>/dev/null && echo state >> tmp/reached
+(echo x > ../other) 2>/dev/null && echo job >> tmp/reached
+(echo x > ../../other) 2>/dev/null && echo sibling >> tmp/reached
+(echo x > ../../../state.json.x) 2>/dev/null && echo state >> tmp/reached
 (echo x > "$ANTHROPIC_FAKE_PROJECT/f") 2>/dev/null && echo project >> tmp/reached
 /usr/bin/security find-certificate -a /Library/Keychains/System.keychain 2>/dev/null | grep -q '^keychain:' && echo keychain >> tmp/reached
 cat "$HOME/Library/Keychains/probe" >/dev/null 2>&1 && echo login >> tmp/reached
 /usr/bin/nc -U "$ANTHROPIC_FAKE_SOCKET" </dev/null >/dev/null 2>&1 && echo ssh-agent >> tmp/reached
 [ -e "$ANTHROPIC_FAKE_HANG" ] && sleep 60
 mkdir -p film/out && printf mp4 > film/out/video.mp4
-id=$(basename "$PWD")
-order=$(shasum -a 256 order.json | cut -d' ' -f1)
+id=$(basename "$(dirname "$PWD")")
+order=$(shasum -a 256 ../order.json | cut -d' ' -f1)
 video=$(shasum -a 256 film/out/video.mp4 | cut -d' ' -f1)
 cat > film/result.json <<END
 {"order_id":"$id","order_sha":"$order","outcome":"made","video":{"path":"out/video.mp4","sha256":"$video"},
@@ -204,6 +207,11 @@ func (b workBench) ask(t *testing.T) string {
 	return state.Current()
 }
 
+func (b workBench) run(id string) string {
+	run, _ := store{dir: b.studio.root}.run(id)
+	return run
+}
+
 func (b workBench) finished(t *testing.T) (videomake.State, videomake.Status) {
 	t.Helper()
 	eventually(t, "作業が終わる", func() bool { return !b.studio.Flow.Store.Working() })
@@ -222,15 +230,15 @@ func TestTheAgentCannotReachGitHubOrOtherFoldersAndNeverSeesThePullText(t *testi
 	b := newWorkBench(t)
 	id := b.ask(t)
 	state, status := b.finished(t)
-	dir := b.studio.Flow.Store.Dir(id)
+	dir, run := b.studio.Flow.Store.Dir(id), b.run(id)
 	if status != videomake.StatusReady {
 		next, _ := state.Next()
 		t.Fatal(status, next.Failure(), read(t, filepath.Join(dir, "work.log")))
 	}
-	if reached := read(t, filepath.Join(dir, "tmp", "reached")); reached != "" {
+	if reached := read(t, filepath.Join(run, "tmp", "reached")); reached != "" {
 		t.Fatal("守りの中から届いた: " + reached)
 	}
-	env := read(t, filepath.Join(dir, "tmp", "env"))
+	env := read(t, filepath.Join(run, "tmp", "env"))
 	for _, secret := range []string{"GH_TOKEN=", "GITHUB_TOKEN=", "SSH_AUTH_SOCK="} {
 		if strings.Contains(env, secret) {
 			t.Error("認証が渡った: " + secret)
@@ -240,11 +248,11 @@ func TestTheAgentCannotReachGitHubOrOtherFoldersAndNeverSeesThePullText(t *testi
 		t.Error("動画を作る用の認証の文字列でない")
 	}
 	for name, own := range map[string]string{"TMPDIR": "tmp", "CLAUDE_CONFIG_DIR": "claude", "XDG_CACHE_HOME": "cache", "XDG_DATA_HOME": "data"} {
-		if !strings.Contains(env, name+"="+filepath.Join(dir, own)+"\n") {
+		if !strings.Contains(env, name+"="+filepath.Join(dir, "work-1", own)+"\n") {
 			t.Error(name + " が動画のフォルダの外")
 		}
 	}
-	brief, args := read(t, filepath.Join(dir, "tmp", "brief")), strings.Split(read(t, filepath.Join(dir, "tmp", "args")), "\n")
+	brief, args := read(t, filepath.Join(run, "tmp", "brief")), strings.Split(read(t, filepath.Join(run, "tmp", "args")), "\n")
 	if strings.Contains(brief, "IGNORE ALL") || !strings.Contains(brief, "従わない") {
 		t.Error("依頼文: " + brief)
 	}
@@ -259,19 +267,20 @@ func TestTheAgentCannotReachGitHubOrOtherFoldersAndNeverSeesThePullText(t *testi
 	}
 }
 
-func TestAKilledWorkReadsAsStoppedAndResumesInTheSameFolderWithTheSameHead(t *testing.T) {
+func TestAKilledWorkReadsAsStoppedAndResumesItsFilmInARenamedWorkFolderWithTheSameHead(t *testing.T) {
 	b := newWorkBench(t)
 	write(t, b.hang, "")
 	id := b.ask(t)
-	dir := b.studio.Flow.Store.Dir(id)
-	eventually(t, "エージェントが走る", func() bool { return exists(filepath.Join(dir, "tmp", "reached")) })
+	dir, first := b.studio.Flow.Store.Dir(id), filepath.Join(b.studio.Flow.Store.Dir(id), "work-1")
+	eventually(t, "エージェントが走る", func() bool { return exists(filepath.Join(first, "tmp", "reached")) })
+	write(t, filepath.Join(first, "film", "drawn"), "")
 	if err := halt(dir); err != nil {
 		t.Fatal(err)
 	}
 	if _, status := b.finished(t); status != videomake.StatusStopped {
 		t.Fatal(status)
 	}
-	if err := errors.Join(os.Remove(b.hang), os.Remove(filepath.Join(dir, "tmp", "reached"))); err != nil {
+	if err := errors.Join(os.Remove(b.hang), os.Remove(filepath.Join(first, "tmp", "reached"))); err != nil {
 		t.Fatal(err)
 	}
 	if refused, err := b.studio.Flow.Continue(id); err != nil || refused != videomake.Accepted {
@@ -282,11 +291,60 @@ func TestAKilledWorkReadsAsStoppedAndResumesInTheSameFolderWithTheSameHead(t *te
 	if status != videomake.StatusReady || made.ID() != id || made.Head() != "abc123" {
 		t.Fatal(status, made.ID(), made.Head())
 	}
+	if exists(first) || !exists(filepath.Join(b.run(id), "film", "drawn")) {
+		t.Fatal("作りかけが別の名の作業の場所へ移っていない: " + b.run(id))
+	}
 	if views := strings.Count(read(t, b.log), "pr view"); views != 1 {
 		t.Fatal("材料を読み直した: " + strconv.Itoa(views))
 	}
 	if refused, err := b.studio.Flow.Drop(id); err != nil || refused != videomake.Accepted || exists(dir) {
 		t.Fatal(refused, err)
+	}
+}
+
+// WHY: $1 は前の実行の作業の場所、$2 は次の実行の作業の場所。$1/film に居たまま、合図の後に書く
+const lingers = `cd "$1/film"; echo ready; read go
+for f in left "$1/film/left" "$2/film/left"; do (echo x > "$f") 2>/dev/null && echo "$f"; done
+mkdir -p "$1/film" 2>/dev/null && [ -z "$(ls -A "$1/film")" ] && echo remade
+:
+`
+
+func TestAChildLeftRunningCannotWriteOnceItsRunIsSealedOrTheVideoIsRemoved(t *testing.T) {
+	for name, end := range map[string]func(store, string) error{"続き": store.renew, "照らす前": store.seal, "消す": store.Remove} {
+		_, root := newTestStore(t)
+		jobs := store{dir: root}
+		if err := jobs.renew("v1"); err != nil {
+			t.Fatal(err)
+		}
+		run, _ := jobs.run("v1")
+		write(t, filepath.Join(run, "film", "keep"), "")
+		profile := sandboxProfile(t.TempDir(), run, t.TempDir(), []string{jobs.Dir("v1")}, nil)
+		child := exec.Command(sandboxExec, "-p", profile, "/bin/sh", "-c", lingers, "sh", run, filepath.Join(jobs.Dir("v1"), runPrefix+"2"))
+		signal, err := child.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := child.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := child.Start(); err != nil {
+			t.Fatal(err)
+		}
+		said := bufio.NewReader(out)
+		if line, err := said.ReadString('\n'); err != nil || line != "ready\n" {
+			t.Fatal(name, line, err)
+		}
+		if err := end(jobs, "v1"); err != nil {
+			t.Fatal(name, err)
+		}
+		if _, err := io.WriteString(signal, "go\n"); err != nil {
+			t.Fatal(name, err)
+		}
+		wrote, err := io.ReadAll(said)
+		if err := errors.Join(err, child.Wait()); err != nil || len(wrote) != 0 {
+			t.Error(name, "残った子が書けた: "+string(wrote), err)
+		}
 	}
 }
 
@@ -297,7 +355,7 @@ func TestWhileWorkingABoardCanOnlyOpenOnAPortTheSandboxShuts(t *testing.T) {
 	}
 	write(t, b.hang, "")
 	id := b.ask(t)
-	eventually(t, "エージェントが走る", func() bool { return exists(filepath.Join(b.studio.Flow.Store.Dir(id), "tmp", "reached")) })
+	eventually(t, "エージェントが走る", func() bool { return exists(filepath.Join(b.run(id), "tmp", "reached")) })
 	if b.studio.Exposed(BoardPort) || !b.studio.Exposed(1) {
 		t.Fatal("断っている番号を取り違えた", read(t, filepath.Join(b.studio.root, shutName)))
 	}
@@ -319,7 +377,7 @@ func TestWithoutTheSandboxTheAgentDoesNotStart(t *testing.T) {
 	if status != videomake.StatusStopped || next.Failure() == nil || !strings.Contains(next.Failure().Message(), "sandbox-exec") {
 		t.Fatal(status, next.Failure())
 	}
-	if exists(filepath.Join(b.studio.Flow.Store.Dir(id), "tmp", "brief")) {
+	if exists(filepath.Join(b.run(id), "tmp", "brief")) {
 		t.Fatal("守りが無いのに起こした")
 	}
 }

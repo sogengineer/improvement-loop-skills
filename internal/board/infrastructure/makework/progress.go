@@ -19,15 +19,11 @@ type Progress struct {
 	StartedAt int64  `json:"startedAt"`
 }
 
-// WHY: どちらも作る側が書ける場所なので、外を指すリンクは読まず、「できた」の照らしにも使わない
+// WHY: 手順は作る側が書ける場所なので、外を指すリンクは読まず、「できた」の照らしにも使わない
 func (s *Studio) Progress(id string) *Progress {
 	jobs := store{dir: s.root}
 	// WHY: 注文のファイルは番号ごとに1度だけ書くので、続きを作っても始めた時刻が変わらない
-	order, ok := jobs.inside(id, orderName)
-	if !ok {
-		return nil
-	}
-	info, err := os.Stat(order)
+	info, err := os.Stat(filepath.Join(jobs.Dir(id), orderName))
 	if err != nil {
 		return nil
 	}

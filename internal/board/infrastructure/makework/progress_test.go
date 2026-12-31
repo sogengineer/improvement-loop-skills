@@ -13,7 +13,7 @@ func TestProgressPassesOnlyKnownStepsFromInsideTheJob(t *testing.T) {
 	_, root := newTestStore(t)
 	s := &Studio{root: root}
 	dir := filepath.Join(root, jobsDir, "a")
-	status := filepath.Join(dir, "film", "status.json")
+	status := filepath.Join(dir, "work-1", "film", "status.json")
 	if s.Progress("a") != nil {
 		t.Fatal("フォルダが無いのに値がある")
 	}

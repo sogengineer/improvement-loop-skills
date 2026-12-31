@@ -163,11 +163,12 @@ func (s *madeSite) made(lane string, number int) string {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "film", "out"), 0o700); err != nil {
+	film := filepath.Join(dir, "work-1", "film")
+	if err := os.MkdirAll(filepath.Join(film, "out"), 0o700); err != nil {
 		s.t.Fatal(err)
 	}
-	s.write(filepath.Join(dir, "film", "out", "video.mp4"), videoMP4)
-	s.write(filepath.Join(dir, "film", "result.json"), `{"order_id":"`+id+`","order_sha":"`+sum(order)+`","outcome":"made",`+
+	s.write(filepath.Join(film, "out", "video.mp4"), videoMP4)
+	s.write(filepath.Join(film, "result.json"), `{"order_id":"`+id+`","order_sha":"`+sum(order)+`","outcome":"made",`+
 		`"video":{"path":"out/video.mp4","sha256":"`+sum([]byte(videoMP4))+`"},`+
 		`"used":{"title":"一覧の読みが速くなりました","voice":{"speaker":"3","name":"声A"},"speed":1.1},`+
 		`"decisions":[{"field":"length","value":"2分","why":"短い"}],"differences":[],"scenes":[],"unchecked":[]}`)

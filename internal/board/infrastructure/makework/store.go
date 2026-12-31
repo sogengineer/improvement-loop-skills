@@ -175,10 +175,8 @@ func (s store) Dir(id string) string { return filepath.Join(s.dir, jobsDir, id) 
 
 func (s store) Open(id string, order videomake.Order) (string, error) {
 	dir := s.Dir(id)
-	for _, sub := range []string{"material", "tmp"} {
-		if err := os.MkdirAll(filepath.Join(dir, sub), ownerOnly); err != nil {
-			return "", message.Errorf("動画のフォルダを作れない: %w", "cannot create the video job folder: %w", err)
-		}
+	if err := os.MkdirAll(filepath.Join(dir, "material"), ownerOnly); err != nil {
+		return "", message.Errorf("動画のフォルダを作れない: %w", "cannot create the video job folder: %w", err)
 	}
 	raw, err := ticket(id, filepath.Join(dir, "material"), order)
 	if err != nil {
@@ -222,6 +220,10 @@ func (s store) Remove(id string) error {
 	if !filepath.IsLocal(id) || filepath.Base(id) != id || id == "." {
 		return message.Errorf("動画の番号でない: %q", "not a video id: %q", id)
 	}
+	// WHY: 残った子が消している間に書き足すと、消し切れない
+	if err := s.seal(id); err != nil {
+		return err
+	}
 	if err := os.RemoveAll(s.Dir(id)); err != nil {
 		return message.Errorf("動画のフォルダを消せない: %w", "cannot remove the video job folder: %w", err)
 	}
@@ -230,11 +232,12 @@ func (s store) Remove(id string) error {
 
 // WHY: リンクの先まで見ないと、作る側が置いたリンクで外のファイルを読む
 func (s store) inside(id, path string) (string, bool) {
-	root, err := filepath.EvalSymlinks(s.Dir(id))
+	run, _ := s.run(id)
+	root, err := filepath.EvalSymlinks(run)
 	if err != nil {
 		return "", false
 	}
-	full, err := filepath.EvalSymlinks(filepath.Join(s.Dir(id), path))
+	full, err := filepath.EvalSymlinks(filepath.Join(run, path))
 	if err != nil {
 		return "", false
 	}
@@ -256,13 +259,6 @@ func (s store) Report(id string) *videomake.Report {
 		return nil
 	}
 	return parseReport(raw)
-}
-
-func (s store) Forget(id string) error {
-	if err := os.Remove(filepath.Join(s.Dir(id), reportName)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return message.Errorf("前の結果を消せない: %w", "cannot remove the previous result: %w", err)
-	}
-	return nil
 }
 
 // WHY: 結果の場所は wakarium の作業フォルダ（film）からの相対

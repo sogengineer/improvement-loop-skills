@@ -46,7 +46,7 @@ func agentEnv(job, browser, token string) []string {
 	tmp := filepath.Join(job, "tmp")
 	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "TMPPREFIX="+filepath.Join(tmp, "zsh"),
 		"FILM_BROWSER="+browser, "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
-		"WAKARIUM_ORDER="+filepath.Join(job, orderName), "LOOP_STEP_AGENT=1", "CLAUDE_CODE_OAUTH_TOKEN="+token,
+		"WAKARIUM_ORDER="+filepath.Join(filepath.Dir(job), orderName), "LOOP_STEP_AGENT=1", "CLAUDE_CODE_OAUTH_TOKEN="+token,
 		// WHY: wakarium が持ち主を引く ps は setuid で守りの中から起こせないので、作業のプロセスの番号を渡す
 		"WAKARIUM_OWNER_PID="+strconv.Itoa(os.Getpid()),
 		"GH_CONFIG_DIR="+filepath.Join(tmp, "no-gh"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
@@ -104,14 +104,10 @@ func readable(home, job, plugin, browser, program string) []string {
 	return narrower(home, paths...)
 }
 
-// WHY: 守りの外が書く物と親を替えられると、リンクの先へ書かされ、消したフォルダも作り直される
-func kept(job string) []string {
-	job = actual(job)
-	out := under(filepath.Join(job, "material"))
-	for _, name := range []string{"", "film", orderName, workLog, projectMade} {
-		out = append(out, fmt.Sprintf("(literal %q)", filepath.Join(job, name)))
-	}
-	return out
+// WHY: この2つを替えられると、守りの外の作業プロセスがリンクの先へ書き、消したフォルダも作り直される
+func kept(run string) []string {
+	run = actual(run)
+	return []string{fmt.Sprintf("(literal %q)", run), fmt.Sprintf("(literal %q)", filepath.Join(run, "film"))}
 }
 
 // WHY: 後の行が勝つ。読み書きとも、広く断ってから要る物だけを許し、最後に認証の置き場を断り直す

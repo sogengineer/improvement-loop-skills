@@ -29,23 +29,24 @@ const namesItsOwner = `owner=$WAKARIUM_OWNER_PID
 kill -0 $owner && echo $owner
 `
 
-// WHY: $1 は動画のフォルダ、$2 は守りの外のフォルダ
+// WHY: $1 は動画のフォルダ、$2 は守りの外のフォルダ。work-1 は作業の場所
 const swaps = `cd "$1"
 rm material/pr.json 2>/dev/null && echo material-file
 ln -s "$2" material/out 2>/dev/null && echo material-link
 mv material material.old 2>/dev/null && echo material
-mv film film.old 2>/dev/null && echo film
-for f in order.json work.log project.made; do (echo x > $f) 2>/dev/null && echo $f; done
-echo x > film/new || echo film-unwritable
+mv work-1/film work-1/film.old 2>/dev/null && echo film
+mv work-1 work.old 2>/dev/null && echo run
+for f in order.json work.log project.made work-2; do (echo x > $f) 2>/dev/null && echo $f; done
+echo x > work-1/film/new || echo film-unwritable
 rm -rf "$1" 2>/dev/null
-[ -d "$1" ] || echo job-removed
+[ -d "$1/work-1" ] || echo run-removed
 `
 
-func inSandbox(t *testing.T, job, script string, args ...string) string {
+func inSandbox(t *testing.T, run, script string, args ...string) string {
 	t.Helper()
-	profile := sandboxProfile(t.TempDir(), job, t.TempDir(), []string{job}, nil)
+	profile := sandboxProfile(t.TempDir(), run, t.TempDir(), []string{filepath.Dir(run)}, nil)
 	cmd := exec.Command(sandboxExec, append([]string{"-p", profile, "/bin/sh", "-c", script, "sh"}, args...)...)
-	cmd.Env = agentEnv(job, "", "")
+	cmd.Env = agentEnv(run, "", "")
 	out, err := cmd.Output()
 	if err != nil && len(out) == 0 {
 		t.Log(err)
@@ -61,17 +62,18 @@ func TestTheJobScriptOfWakariumCanNameItsOwnerInsideTheSandbox(t *testing.T) {
 
 func TestTheAgentCannotSwapWhatTheWorkProcessWritesNorRemakeARemovedJobFolder(t *testing.T) {
 	job := actual(t.TempDir())
-	for _, name := range []string{"material/pr.json", "film/keep", orderName, "work.log", projectMade} {
+	run := filepath.Join(job, "work-1")
+	for _, name := range []string{"material/pr.json", "work-1/film/keep", orderName, "work.log", projectMade} {
 		write(t, filepath.Join(job, name), "")
 	}
-	if got := inSandbox(t, job, swaps, job, t.TempDir()); got != "" {
+	if got := inSandbox(t, run, swaps, job, t.TempDir()); got != "" {
 		t.Error("守りの中で替えられた: " + got)
 	}
 	// WHY: 消した後まで残った子は、作業の場所の外からフォルダを作り直そうとする
 	if err := os.RemoveAll(job); err != nil {
 		t.Fatal(err)
 	}
-	if got := inSandbox(t, job, `mkdir -p "$1/film" 2>/dev/null && echo remade`, job); got != "" {
+	if got := inSandbox(t, run, `mkdir -p "$1/film" 2>/dev/null && echo remade`, run); got != "" {
 		t.Error("消したフォルダが戻った: " + got)
 	}
 }

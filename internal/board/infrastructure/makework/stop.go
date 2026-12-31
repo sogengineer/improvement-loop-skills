@@ -27,7 +27,7 @@ const (
 	lsofPath  = "/usr/sbin/lsof"
 )
 
-// WHY: エージェントの道具は別の組で動き親子の線も切れるので、作業の場所が中にある物を引いて止める
+// WHY: 道具は別の組で動き親子の線も切れるので、作業の場所が中の物を止め、外の物は seal で締め出す
 func halt(dir string) error {
 	root, err := filepath.EvalSymlinks(dir)
 	if errors.Is(err, fs.ErrNotExist) {

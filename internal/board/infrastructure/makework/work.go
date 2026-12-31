@@ -124,6 +124,10 @@ func (s *Studio) Work(ctx context.Context, id string) error {
 	if err := halt(dir); err != nil {
 		return err
 	}
+	jobs := store{dir: s.root}
+	if err := jobs.renew(id); err != nil {
+		return err
+	}
 	passed, err := s.Flow.Passes(id)
 	if err != nil {
 		return err
@@ -135,7 +139,8 @@ func (s *Studio) Work(ctx context.Context, id string) error {
 			cause = &failure
 		}
 	}
-	if err := halt(dir); err != nil {
+	// WHY: 照らした後に残った子が書き替えないよう、照らす前に締め出す
+	if err := errors.Join(halt(dir), jobs.seal(id)); err != nil {
 		return err
 	}
 	return s.Flow.Settle(id, cause, release)
@@ -175,19 +180,20 @@ func (s *Studio) film(ctx context.Context, job videomake.Job) error {
 	if err != nil {
 		return err
 	}
-	if err := newProject(ctx, plugin, dir); err != nil {
+	run, _ := store{dir: s.root}.run(job.ID())
+	if err := newProject(ctx, plugin, dir, run); err != nil {
 		return err
 	}
 	return s.direct(ctx, job, plugin)
 }
 
 // WHY: 途中で落ちた new-project は空でないフォルダを残し、次は断るので、作り終えた印が無ければ消す
-func newProject(ctx context.Context, plugin, dir string) error {
+func newProject(ctx context.Context, plugin, dir, run string) error {
 	made := filepath.Join(dir, projectMade)
 	if _, err := os.Stat(made); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	project := filepath.Join(dir, "film")
+	project := filepath.Join(run, "film")
 	if _, err := os.Stat(filepath.Join(project, "status.json")); errors.Is(err, fs.ErrNotExist) {
 		if err := os.RemoveAll(project); err != nil {
 			return message.Errorf("作りかけの作業フォルダを消せない: %w", "cannot remove the half made project: %w", err)
@@ -244,11 +250,12 @@ func (s *Studio) direct(ctx context.Context, job videomake.Job, plugin string) e
 	if err != nil {
 		return err
 	}
-	profile := sandboxProfile(home, dir, project, readable(home, dir, plugin, browser, program), shut)
+	run, _ := store{dir: s.root}.run(job.ID())
+	profile := sandboxProfile(home, run, project, readable(home, dir, plugin, browser, program), shut)
 	argv := append([]string{s.sandbox, "-p", profile}, agentArgs(words, plugin, dir)...)
 	ctx, cancel := context.WithTimeout(ctx, agentLimit)
 	defer cancel()
-	_, _, err = agent.NewAgent(argv, agentEnv(dir, browser, token)).Run(ctx, "", "", dir, workBrief)
+	_, _, err = agent.NewAgent(argv, agentEnv(run, browser, token)).Run(ctx, "", "", run, workBrief)
 	if ctx.Err() != nil {
 		return message.Errorf("時間の上限（%s）で止めた: %w", "stopped at the time limit (%s): %w", agentLimit.String(), ctx.Err())
 	}

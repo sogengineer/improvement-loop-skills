@@ -159,7 +159,7 @@ func TestFilesOutsideTheJobFolderAreNeverRead(t *testing.T) {
 	s, _ := newTestStore(t)
 	outside := filepath.Join(t.TempDir(), "secret")
 	write(t, outside, `{"outcome":"made"}`)
-	film := filepath.Join(s.Dir("v1"), "film")
+	film := filepath.Join(s.Dir("v1"), "work-1", "film")
 	write(t, filepath.Join(film, "out", "a.mp4"), "movie")
 	for name, to := range map[string]string{"link.mp4": outside, "dir": filepath.Dir(outside)} {
 		if err := os.Symlink(to, filepath.Join(film, "out", name)); err != nil {
@@ -170,7 +170,7 @@ func TestFilesOutsideTheJobFolderAreNeverRead(t *testing.T) {
 	if !ok || !strings.HasSuffix(full, "a.mp4") || file != videomake.NewFile(5, digest([]byte("movie"))) {
 		t.Fatal("中の動画を読めない", full, file, ok)
 	}
-	for _, path := range []string{"out/link.mp4", "out/dir/secret", outside, "../order.json", "out/../../../v1/film/out/a.mp4", "out", "none"} {
+	for _, path := range []string{"out/link.mp4", "out/dir/secret", outside, "../order.json", "out/../../../work-1/film/out/a.mp4", "out", "none"} {
 		if _, _, ok := s.Video("v1", path); ok {
 			t.Errorf("%q を読んだ", path)
 		}
@@ -199,7 +199,7 @@ func TestAReportOfWakariumIsJudgedAgainstTheOrder(t *testing.T) {
 		`"used":{"title":"一覧の読みが速くなりました","voice":{"speaker":"3","name":"声A","engine":"e"},"speed":1.1},` +
 		`"decisions":[{"field":"length","value":"1分","why":"w"}],"differences":[{"asked":"頼んだこと","did":"したこと","why":"理由"}],` +
 		`"scenes":[{"start_sec":0,"caption":"文"}],"error":null}`
-	path := filepath.Join(s.Dir("v1"), reportName)
+	path := filepath.Join(s.Dir("v1"), "work-1", reportName)
 	write(t, path, report)
 	made, failure, passed := state.Judge("v1", s.Report("v1"), videomake.NewFile(1, "d"))
 	if !passed {
