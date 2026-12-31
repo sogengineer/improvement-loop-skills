@@ -1,0 +1,18 @@
+== golangci-lint run ./...
+internal/engine/infrastructure/formal/trace.go:66:6: Consider preallocating said (prealloc)
+internal/engine/application/wrap/formal.go:143:1: cyclomatic complexity 19 of func `(*work).judgeFormal` is high (> 18) (gocyclo)
+2 issues:
+* gocyclo: 1
+* prealloc: 1
+exit status 1
+ok  	improvement-loop-skills/internal/archrule	1.0s
+ok  	improvement-loop-skills/internal/record/domain	0.3s
+ok  	improvement-loop-skills/internal/runner/domain	0.4s
+ok  	improvement-loop-skills/internal/engine/domain/step	0.5s
+ok  	improvement-loop-skills/internal/engine/domain/progress	0.5s
+ok  	improvement-loop-skills/internal/engine/domain/metrics	0.5s
+ok  	improvement-loop-skills/internal/board/domain/wording	0.5s
+ok  	improvement-loop-skills/internal/i18n/domain/message	0.5s
+ok  	improvement-loop-skills/internal/platform/infrastructure/bounded	0.5s
+ok  	improvement-loop-skills/internal/engine/application/brief	0.5s
+ok  	improvement-loop-skills/internal/engine/application/reply	0.5s

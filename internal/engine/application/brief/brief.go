@@ -43,6 +43,7 @@ type Inputs struct {
 	Quota     int
 	Language  message.Language
 	FormalDir string
+	Rules     string
 }
 
 func Render(id domain.StepID, in Inputs) (string, error) {
@@ -70,7 +71,7 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 		"answers": answerLines(in.Answers), "handoff": in.Handoff, "redo": bulletLines(in.Redo), "refused": in.Refused,
 		"reply_shape": sketch, "reply_path": in.ReplyPath, "quota": "",
 		"language": writingLanguage(in.Language), "rethink_choice": reply.QuestionRethinkChoice(in.Language),
-		"formal_dir": in.FormalDir,
+		"formal_dir": in.FormalDir, "rules": in.Rules,
 	}
 	if id == domain.StepAccept {
 		body := pullBodyWriting(in.Language)

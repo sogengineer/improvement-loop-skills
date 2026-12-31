@@ -119,6 +119,13 @@ type Implement struct {
 	Defect       string         `json:"defect,omitempty"`
 	Replies      []FindingReply `json:"replies,omitempty"`
 	GuardRefused []string       `json:"guard_refused,omitempty"`
+	Rules        *Rules         `json:"rules,omitempty"`
+}
+
+// WHY: conflicts・guard_refused と意味が違い、エンジンだけが書くので返答の形には足さない
+type Rules struct {
+	Violation string `json:"violation,omitempty"`
+	Skipped   string `json:"skipped,omitempty"`
 }
 
 type Handoff struct {

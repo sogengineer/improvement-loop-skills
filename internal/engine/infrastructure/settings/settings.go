@@ -48,6 +48,7 @@ type file struct {
 	CheckCommand   string            `yaml:"check-command"`
 	BuildCommand   string            `yaml:"build-command"`
 	PrepareCommand string            `yaml:"prepare-command"`
+	ImplementCheck string            `yaml:"implement-check-command"`
 	PrePRCheck     *string           `yaml:"pre-pr-check-command"`
 	Roles          map[string]string `yaml:"roles"`
 	Harness        struct {
@@ -85,6 +86,7 @@ type Settings struct {
 	Agent, Review, Fallback, Publish, FallbackAgent                      string
 	Roles                                                                map[string]string
 	CheckCommand, BuildCommand, PrePRCheck, PrepareCommand               string
+	ImplementCheck                                                       string
 	BaselineCheck, NoGrowth, FormalCheck                                 bool
 	Compatible                                                           []string
 	CheckLeaseSeconds, PublishLeaseSeconds, CheckSlots                   int
@@ -115,6 +117,7 @@ func Read(path string) (Settings, error) {
 		Agent: orDefault(f.Harness.Runner.Command, defaultAgent), Review: f.SecondOpinion, Fallback: defaultFall, Roles: f.Roles,
 		FetchSeconds: f.Harness.Follow.FetchSeconds, PullSeconds: f.Harness.Follow.PullSeconds,
 		CheckCommand: strings.TrimSpace(f.CheckCommand), BuildCommand: strings.TrimSpace(f.BuildCommand), PrepareCommand: strings.TrimSpace(f.PrepareCommand), BaselineCheck: f.Harness.BaselineCheck == nil || *f.Harness.BaselineCheck}
+	s.ImplementCheck = strings.TrimSpace(f.ImplementCheck)
 	s.Compatible, s.FallbackAgent = f.Harness.Runner.Compatible, strings.TrimSpace(f.Harness.Runner.ByRole[fallbackRole])
 	s.CheckLeaseSeconds, s.PublishLeaseSeconds = f.Harness.Lease.CheckSeconds, f.Harness.Lease.PublishSeconds
 	s.GuardTest, s.GuardLint, s.GuardPaths, s.Notice = strings.TrimSpace(f.Harness.GuardTest), strings.TrimSpace(f.Harness.GuardLint), f.Harness.GuardPaths, strings.TrimSpace(f.Harness.QuestionNotify.Command)

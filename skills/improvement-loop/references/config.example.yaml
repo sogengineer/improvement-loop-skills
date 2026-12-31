@@ -31,6 +31,7 @@ check-command: make check              # <check-command>   lint・整形・型�
 test-command: 'npx vitest run <file> -t <name> --reporter=junit --outputFile=<junit>'  # <test-command> 単一のテストをファイルと名前で絞って回す形。実装と受け入れの依頼文にそのまま入る（<file>・<name>・<junit> はエージェントが使うときに埋める）
 build-command: make build              # <build-command>   本番と同じ構成のビルド。検査の表が無いときは check-command の後に回す
 prepare-command: ''                    # prepare-command（任意）テーマ・スライスの作業の場所を用意するたびに回す、依存を入れるコマンド。済んでいれば何もしない形にする（例: bun install --frozen-lockfile）。空なら回さない
+implement-check-command: ''            # implement-check-command（任意）実装の返答の後、取り込みの前にエンジンが作業の場所で回す、リポジトリ全体の決まり（lint・層の向き・行数など）のコマンド。落ちたスライスは取り込まず、同じスライスをやり直す。10分以内に終わる物にする。空なら回さない
 verify: /path/to/checkout/.claude/skills/verify-app/SKILL.md  # <verify> アプリを利用者のように動かして確かめるスキル（起動・生きているかの確認・操作の手段・証拠の保存先と形・後片付け・機能の地図）の絶対パス。受け入れの依頼文に渡す。動かせるものが無ければ none
 second-opinion-command: >-             # <second-opinion-command> 独立レビューを起こすコマンド（別ベンダーの CLI など。例は codex）。空なら harness.runner.command で起こす。空白で分けて起こす
   codex exec --sandbox read-only

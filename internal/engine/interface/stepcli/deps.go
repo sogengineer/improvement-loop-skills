@@ -35,6 +35,9 @@ const mainLimit = 10 * time.Second
 const (
 	figuresName = "r%d-figures.md"
 
+	// WHY: ランナーが検査の空きのロックを置くフォルダと同じ名にする
+	runnerFolder = "go-runner"
+
 	outputFormatFlag = "--output-format"
 	verboseFlag      = "--verbose"
 )
@@ -54,7 +57,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		return wrap.Deps{}, err
 	}
 	project.Guarded, project.Work, project.Quota = s.GuardTest != "", step.IntakeWork(len(project.Market) > 0, !s.NoGrowth, settings.Inbox(s.Requests), s.ThemesPerRound), s.ThemesPerRound
-	project.PrePublish, project.Publish = s.PrePRCheck, s.Publish
+	project.PrePublish, project.Publish, project.Rules = s.PrePRCheck, s.Publish, s.ImplementCheck
 	if s.GuardTest != "" && s.GuardLint != "" {
 		project.LintPaths = s.GuardPaths
 	}
@@ -63,7 +66,7 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 	d := wrap.Deps{
 		Worktree:    worktree.NewWorktree(o.Project, s.MainBranch, s.Language),
 		Publisher:   publish.NewPublisher("gh", s.Publish, o.Cwd, s.MainBranch, publishEnv(env, s)),
-		Checks:      checksOf(self, o.Project, s, mainRef, env, wrap.CheckOutput(o, o.Token)),
+		Checks:      checksOf(self, o.Project, s, mainRef, env, wrap.CheckOutput(o, o.Token), wholeOf(o, s)),
 		Agent:       agentOf(s, o.Seat, env),
 		Outcomes:    outcomefile.NewWriter(),
 		CheckReply:  reply.CheckAt(engine.DesignDocument(o), engine.PullBodyDocument(o), s.Language),
@@ -77,6 +80,8 @@ func productionDeps(o shape.Order) (wrap.Deps, error) {
 		PrePublish:  named(s.PrePRCheck != "", check.PrePublishName),
 		Baseline:    named(s.BaselineCheck && s.CheckCommand != "", check.BaselineName),
 		Prepare:     named(s.PrepareCommand != "", check.PrepareName),
+		Rules:       named(s.ImplementCheck != "", check.WholeName),
+		Defects:     engine.Defects,
 		Guarded:     s.GuardTest != "",
 		Now:         clock.Now,
 		Wait:        clock.Wait,
@@ -97,8 +102,11 @@ func publishEnv(env []string, s settings.Settings) []string {
 }
 
 // WHY: 表の無い対象で checkplan を呼ぶと、検査の結果が書けず「返答なし」を繰り返す
-func checksOf(self, project string, s settings.Settings, mainRef string, env []string, output string) wrap.CheckPort {
+func checksOf(self, project string, s settings.Settings, mainRef string, env []string, output string, whole ...check.Whole) wrap.CheckPort {
 	cmds := check.Commands{Check: s.CheckCommand, Build: s.BuildCommand, PrePublish: s.PrePRCheck, Baseline: s.BaselineCheck, Guard: s.GuardTest, Lint: s.GuardLint, LintPaths: s.GuardPaths, Project: project, MainRef: mainRef, Prepare: s.PrepareCommand, Output: output}
+	for _, w := range whole {
+		cmds.Whole = w
+	}
 	if !check.HasTable(project) {
 		return check.NewChecks(nil, nil, env, clock.Now, cmds)
 	}
@@ -107,6 +115,15 @@ func checksOf(self, project string, s settings.Settings, mainRef string, env []s
 		return []string{self, "dev", "checkplan", verb, "--stage", "check", "--base", mainRef}
 	}
 	return check.NewChecks(planner("plan"), planner("run"), env, clock.Now, cmds)
+}
+
+// WHY: リースの切れる1分前に止めないと、結果を書く前に試行ごと失う
+func wholeOf(o shape.Order, s settings.Settings) check.Whole {
+	w := check.Whole{Command: s.ImplementCheck, SlotDir: filepath.Join(o.Loop, runnerFolder), Slots: s.CheckSlots, Wait: clock.Wait}
+	if o.LeaseUntil > 0 {
+		w.Until = o.LeaseUntil.Add(-domain.Minute)
+	}
+	return w
 }
 
 func readText(path string) (string, error) {
