@@ -14,7 +14,7 @@ import (
 const sandboxExec = "/usr/bin/sandbox-exec"
 
 // WHY: コマンドを場所で断ると、リンクの先の実体が起こせるので、名で断る
-//
+
 //go:embed sandbox.sb
 var sandboxRules string
 
