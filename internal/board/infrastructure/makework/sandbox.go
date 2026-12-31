@@ -113,7 +113,7 @@ func sandboxProfile(home, video, job, project string, reads []string, shut []int
 	// WHY: localhost: の指定は ::ffff: の形の宛先を通すので、番号だけで断る
 	ports := make([]string, len(shut))
 	for i, port := range shut {
-		ports[i] = fmt.Sprintf("(remote ip %q)", fmt.Sprintf("*:%d", port))
+		ports[i] = fmt.Sprintf(`"*:%d"`, port)
 	}
 	hidden := under(home, project, config, os.Getenv("GH_CONFIG_DIR"))
 	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)), all(hidden), all(under(reads...)), all(ports))
