@@ -161,6 +161,29 @@ func TestAnEngineLeftByACrashedGuardIsStopped(t *testing.T) {
 	}
 }
 
+func TestTheNextVoiceUseStopsAnEngineLeftByACrashedGuardButNotWhileWorking(t *testing.T) {
+	b := newEngineBench(t)
+	orphan := b.start(t, filepath.Join(b.studio.root, engineDir))
+	restart := errors.New("番を起こし直した")
+	b.studio.spawn = func([]string, string, string, *os.File) error { return restart }
+	lock, err := oslock.TryLock(filepath.Join(b.studio.root, workLock))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.studio.engine(context.Background()); err != nil || !b.up() {
+		t.Fatal("作っている間に止めた", err)
+	}
+	if err := lock.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.studio.engine(context.Background()); !errors.Is(err, restart) {
+		t.Fatal(err)
+	}
+	if err := orphan.Wait(); err == nil {
+		t.Fatal("止められていない")
+	}
+}
+
 func TestWithoutAWayToStartItNothingIsSpawned(t *testing.T) {
 	b := newEngineBench(t)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())

@@ -364,6 +364,42 @@ func TestWhileWorkingABoardCanOnlyOpenOnAPortTheSandboxShuts(t *testing.T) {
 	}
 }
 
+func TestABoardCanReopenOnItsDefaultPortBeforeTheAgentStarts(t *testing.T) {
+	b := newWorkBench(t)
+	write(t, filepath.Join(b.studio.root, shutName), "1")
+	var shut, open bool
+	b.studio.spawn = func([]string, string, string, *os.File) error {
+		shut, open = !b.studio.Exposed(BoardPort), !b.studio.Exposed(1)
+		return nil
+	}
+	id := b.ask(t)
+	if !shut || open {
+		t.Fatal("既定の番号で開けないか、断っていない番号で開ける", shut, open)
+	}
+	b.studio.engineURL = "http://127.0.0.1:" + strconv.Itoa(BoardPort)
+	if refused, err := b.studio.Flow.Continue(id); err != nil || refused != videomake.Accepted || shut {
+		t.Fatal("守りが断てない既定の番号で開けた", refused, err)
+	}
+}
+
+func TestTheWorkRestartsAnEngineLeftByACrashedGuard(t *testing.T) {
+	b := newWorkBench(t)
+	left := filepath.Join(b.studio.root, engineDir)
+	if err := os.MkdirAll(left, ownerOnly); err != nil {
+		t.Fatal(err)
+	}
+	orphan := exec.Command("/bin/sleep", "60")
+	orphan.Dir = left
+	if err := orphan.Start(); err != nil {
+		t.Fatal(err)
+	}
+	b.ask(t)
+	if err := orphan.Wait(); err == nil {
+		t.Fatal("止められていない")
+	}
+	b.finished(t)
+}
+
 func TestWithoutTheSandboxTheAgentDoesNotStart(t *testing.T) {
 	b := newWorkBench(t)
 	b.studio.spawn = func([]string, string, string, *os.File) error { return nil }

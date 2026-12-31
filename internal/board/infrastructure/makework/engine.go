@@ -62,6 +62,10 @@ func (s *Studio) engineUp(ctx context.Context) bool {
 
 // WHY: 止まっていれば番をするプロセスに起こさせて待つ。起こし方が無ければ起こさない
 func (s *Studio) engine(ctx context.Context) error {
+	// WHY: 応答だけを見て戻ると、番の落ちた声のエンジンが残り続ける
+	if err := s.SweepEngine(); err != nil {
+		return err
+	}
 	if s.engineUp(ctx) {
 		return nil
 	}
@@ -127,7 +131,15 @@ func (s *Studio) engineHeld(do func(dir string) error) error {
 	return do(dir)
 }
 
+// WHY: 作っている間は、番が落ちて残った声のエンジンもエージェントが使っているので止めない
 func (s *Studio) SweepEngine() error {
+	if s.Flow.Store.Working() {
+		return nil
+	}
+	return s.sweepOrphan()
+}
+
+func (s *Studio) sweepOrphan() error {
 	return s.engineHeld(func(string) error { return nil })
 }
 

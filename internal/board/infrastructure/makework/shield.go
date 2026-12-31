@@ -4,8 +4,6 @@ package makework
 
 import (
 	"context"
-	"errors"
-	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -74,6 +72,11 @@ func (s *Studio) shut(ctx context.Context) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.noteShut(listening)
+}
+
+// WHY: listening が無いのは作業の初め。控えが無いと、エージェントが起きるまで画面をどの番号でも開き直せない
+func (s *Studio) noteShut(listening []int) ([]int, error) {
 	needed := s.neededPorts()
 	ports := slices.DeleteFunc(append(listening, BoardPort), func(port int) bool { return slices.Contains(needed, port) })
 	slices.Sort(ports)
@@ -86,14 +89,6 @@ func (s *Studio) shut(ctx context.Context) ([]int, error) {
 		return nil, message.Errorf("断つ番号を控えられない: %w", "cannot note the blocked ports: %w", err)
 	}
 	return ports, nil
-}
-
-// WHY: 前の作業の控えが残ると、今の守りが断っていない番号を断っていると読む
-func (s *Studio) forgetShut() error {
-	if err := os.Remove(filepath.Join(s.root, shutName)); !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
 }
 
 // WHY: 待ち受けを始める前に呼ぶと、守りが番号の一覧を引いた後で開いた口を見落とす

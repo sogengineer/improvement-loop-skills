@@ -83,7 +83,7 @@ func (s *Studio) start(id string) error {
 	defer func() {
 		_ = lock.Close() // WHY: 子が同じロックを持ち続けるので、親の側を閉じても外れない
 	}()
-	if err := s.forgetShut(); err != nil {
+	if _, err := s.noteShut(nil); err != nil {
 		return err
 	}
 	dir := s.Flow.Store.Dir(id)
@@ -171,6 +171,10 @@ func (s *Studio) film(ctx context.Context, job videomake.Job) error {
 		return err
 	}
 	if err := s.Flow.Head(job.ID(), head); err != nil {
+		return err
+	}
+	// WHY: 作っている間は engine が片付けないので、番の落ちた声のエンジンはエージェントが起きる前にここで起こし直す
+	if err := s.sweepOrphan(); err != nil {
 		return err
 	}
 	if err := s.engine(ctx); err != nil {

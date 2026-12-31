@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -339,6 +340,26 @@ func TestAttachingRemovesTheWorkOnlyWhenTheVideoIsOnThePull(t *testing.T) {
 	if body := s.read("body"); !strings.Contains(body, "head="+startedHead+" ") {
 		t.Fatalf("%q", body)
 	}
+}
+
+func TestAttachingStopsAnEngineLeftByACrashedGuard(t *testing.T) {
+	s := newMadeSite(t)
+	id := s.made(mergedLane, 8)
+	pick := s.reviewed(mergedLane, 8, id)
+	left := filepath.Join(s.studio().Flow.Store.Dir(id), "..", "..", "engine")
+	if err := os.MkdirAll(left, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	orphan := exec.Command("/bin/sleep", "60")
+	orphan.Dir = left
+	if err := orphan.Start(); err != nil {
+		t.Fatal(err)
+	}
+	s.expect("付ける", s.send(mergedLane, string(pullflow.VideoAttach), 8, pick), 202, started)
+	if err := orphan.Wait(); err == nil {
+		t.Fatal("止められていない")
+	}
+	s.done(mergedLane)
 }
 
 func TestTheSampleIsHeardAfterTheEngineStopsAndReadingNeverMakesIt(t *testing.T) {

@@ -291,7 +291,10 @@ func (s *Server) holdMade(studio *makework.Studio, id string) func() (func(bool)
 		case why == videomake.RefusedStale:
 			return nil, pulls.VideoNoPick
 		case why == videomake.Accepted:
-			return func(attached bool) { s.settle(done, attached) }, pulls.VideoAccepted
+			return func(attached bool) {
+				s.settle(done, attached)
+				s.sweepEngine(studio)
+			}, pulls.VideoAccepted
 		}
 		return nil, pulls.VideoBusy
 	}

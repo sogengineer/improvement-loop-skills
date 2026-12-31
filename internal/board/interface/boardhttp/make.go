@@ -114,10 +114,7 @@ func (s *Server) makeWrite(ctx context.Context, key string, body []byte, languag
 			end = studio.Flow.Drop
 		}
 		why, err := end(asked.ID)
-		// WHY: 声のエンジンの番が落ちて残った物は、片付ける操作の時に止める
-		if swept := studio.SweepEngine(); swept != nil {
-			s.sayError(swept)
-		}
+		s.sweepEngine(studio)
 		return s.makeDone(http.StatusOK, recorded)(why, err)
 	case makeVoices, makeSample:
 		return s.voice(ctx, studio, asked)
@@ -148,6 +145,13 @@ func (s *Server) makeWrite(ctx context.Context, key string, body []byte, languag
 		return s.makeAnswered(language)(studio.Remake(ctx, asked.ID, order))
 	}
 	return s.makeAnswered(language)(studio.Ask(ctx, videomake.NewTarget(loop.Config, target.repo, target.number), order))
+}
+
+// WHY: 片付けと付け終わりの後は声を使わないので、番が落ちて残った声のエンジンをここで止める
+func (s *Server) sweepEngine(studio *makework.Studio) {
+	if err := studio.SweepEngine(); err != nil {
+		s.sayError(err)
+	}
 }
 
 func (s *Server) refusal(g guard, r *http.Request) int {

@@ -59,7 +59,7 @@ type Editing = {
   readonly onMake: (ask: MakeAsk) => void;
 };
 
-/** 区切りの字で分けると打つ途中で消えるので、語ごとの欄にし、打つ間の焦点は位置の鍵で保つ */
+/** カンマなどの字で語に分けると打つ途中で消えるので、語ごとの欄にし、打つ間の焦点は位置の鍵で保つ */
 function Words({
   label,
   words,
