@@ -39,6 +39,7 @@ type Commands struct {
 	Baseline                                                         bool
 	LintPaths                                                        []string
 	Output                                                           string
+	Whole                                                            Whole
 }
 
 func HasTable(project string) bool {

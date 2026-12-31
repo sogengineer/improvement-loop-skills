@@ -98,6 +98,12 @@ func report(stdout, stderr io.Writer, results []Result, asJSON bool) int {
 		for _, r := range results {
 			say(stdout, line(r))
 		}
+		// WHY: 落ちた出力の抜粋は ✗ の行を拾う。表の途中の超えた行は抜粋に残らない
+		for _, r := range results {
+			if r.Exceeded {
+				say(stdout, "✗ "+line(r))
+			}
+		}
 	}
 	if over {
 		return exitOver

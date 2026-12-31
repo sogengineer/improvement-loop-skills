@@ -13,16 +13,16 @@ const checkQuestionsKey = "questions"
 
 // WHY: エンジンが集める欄も返答の値のまま返る。包みが上書きしないと、エージェントの申告が事実になる
 func Check(id domain.StepID, reply string) (*result.Step, []string) {
-	return checkWith(id, reply, message.Japanese, questionRules, shapeFormalOff)
+	return checkWith(id, reply, message.Japanese, questionRules, shapeFormalOff, false)
 }
 
 // WHY: 日本語の問いの決まりのままだと、普通の英語で書いた問いが断られて人に届かない
 func CheckEnglish(id domain.StepID, reply string) (*result.Step, []string) {
-	return checkWith(id, reply, message.English, questionEnglishRules, shapeFormalOff)
+	return checkWith(id, reply, message.English, questionEnglishRules, shapeFormalOff, false)
 }
 
-func checkWith(id domain.StepID, reply string, l message.Language, rules func([]map[string]any) []message.Text, formal shapeFormalMode) (*result.Step, []string) {
-	step, problems := checkReply(id, reply, rules, formal)
+func checkWith(id domain.StepID, reply string, l message.Language, rules func([]map[string]any) []message.Text, formal shapeFormalMode, growth bool) (*result.Step, []string) {
+	step, problems := checkReply(id, reply, rules, formal, growth)
 	if len(problems) == 0 && formal == shapeFormalAsked {
 		problems = shapeFormalOrderProblems(step, l)
 	}
@@ -36,11 +36,12 @@ func checkWith(id domain.StepID, reply string, l message.Language, rules func([]
 	return step, said
 }
 
-func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []message.Text, formal shapeFormalMode) (*result.Step, []message.Text) {
+func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []message.Text, formal shapeFormalMode, growth bool) (*result.Step, []message.Text) {
 	known, ok := shapeFormalOf(id, formal)
 	if !ok {
 		return nil, []message.Text{message.New("ステップ %s は契約に無い", "Step %s is not in the contract", id)}
 	}
+	known = shapeGrowthOf(known, id, growth)
 	top, err := extractReply(reply)
 	if err != nil {
 		return nil, []message.Text{message.FromError(err)}
@@ -69,28 +70,28 @@ func checkReply(id domain.StepID, reply string, rules func([]map[string]any) []m
 }
 
 // WHY: 設計書と PR の本文の場所は実行ごとに違い返答の形の表に書けないので、包みの組み立てで Check に重ねる
-func CheckAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
-	return checkAt(document, pullBody, language, shapeFormalOff)
+func CheckAt(document, pullBody string, language message.Language, opts ...ShapeGrowthOption) func(domain.StepID, string) (*result.Step, []string) {
+	return checkAt(document, pullBody, language, shapeFormalOff, opts)
 }
 
 // WHY: formal_check を求める返答の形は、off のループの形と分けないと、欄の無い返答が断られる
-func CheckFormalAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
-	return checkAt(document, pullBody, language, shapeFormalAsked)
+func CheckFormalAt(document, pullBody string, language message.Language, opts ...ShapeGrowthOption) func(domain.StepID, string) (*result.Step, []string) {
+	return checkAt(document, pullBody, language, shapeFormalAsked, opts)
 }
 
 // WHY: エンジンが飛ばすと決めた試行で、前の返答を写した formal_check を断ると、余分に差し戻す
-func CheckFormalSkippedAt(document, pullBody string, language message.Language) func(domain.StepID, string) (*result.Step, []string) {
-	return checkAt(document, pullBody, language, shapeFormalDropped)
+func CheckFormalSkippedAt(document, pullBody string, language message.Language, opts ...ShapeGrowthOption) func(domain.StepID, string) (*result.Step, []string) {
+	return checkAt(document, pullBody, language, shapeFormalDropped, opts)
 }
 
-func checkAt(document, pullBody string, language message.Language, formal shapeFormalMode) func(domain.StepID, string) (*result.Step, []string) {
+func checkAt(document, pullBody string, language message.Language, formal shapeFormalMode, opts []ShapeGrowthOption) func(domain.StepID, string) (*result.Step, []string) {
 	check, rules := Check, questionRules
 	if language == message.English {
 		check, rules = CheckEnglish, questionEnglishRules
 	}
-	if formal != shapeFormalOff {
+	if growth := shapeGrowthWanted(opts); formal != shapeFormalOff || growth {
 		check = func(id domain.StepID, reply string) (*result.Step, []string) {
-			return checkWith(id, reply, language, rules, formal)
+			return checkWith(id, reply, language, rules, formal, growth)
 		}
 	}
 	return func(id domain.StepID, reply string) (*result.Step, []string) {

@@ -34,6 +34,7 @@ var (
 	whyGuard = message.New("深刻度 high の指摘の直しのガード（試験の guard か lint の規則の lint）を受けなかった。直す前に落ち、直した後に通る試験か、直す前にだけ名を出す規則を足し、replies の guard か lint に書く",
 		"The guard for a high-severity fix (a test in guard or a lint rule in lint) was not accepted. Add a test that fails before the fix and passes after it, or a rule that reports only before the fix, and write it in guard or lint of replies")
 	whyNotMerged = message.New("テーマのブランチへ取り込めなかった", "Could not merge into the theme branch")
+	whyRules     = message.New("決まりのコマンドが落ちた。違反を直してコミットする", "The rules command failed. Fix the violations and commit")
 	whyUndrafted = message.New("人が draft を外した PR なので、ループは中身を直さない（main の取り込みだけ続ける）。",
 		"Someone marked the PR ready for review, so the loop does not change its contents (it only keeps merging main).")
 	whyUnpublished  = message.New("公開できなかった: ", "Could not publish: ")

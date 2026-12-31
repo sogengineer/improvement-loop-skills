@@ -1,0 +1,19 @@
+lane_states	6	6	ok	レーンの状態（LaneState）
+board_lines	8007	7900	超えた	Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）（55 ファイル）
+file_lines	427	400	超えた	1ファイルの行数（internal/board/application/pullflow/video.go）
+specs	1	1	ok	仕様（TLA+）の本数
+lint_suppressions	0	0	ok	lint の抑制
+✗ board_lines	8007	7900	超えた	Board の行数（データ・配信・GitHub の読み取り・人の操作の受け口）（55 ファイル）
+✗ file_lines	427	400	超えた	1ファイルの行数（internal/board/application/pullflow/video.go）
+ok  	improvement-loop-skills/internal/archrule	1.0s
+ok  	improvement-loop-skills/internal/record/domain	0.3s
+ok  	improvement-loop-skills/internal/runner/domain	0.4s
+ok  	improvement-loop-skills/internal/engine/domain/step	0.5s
+ok  	improvement-loop-skills/internal/engine/domain/progress	0.5s
+ok  	improvement-loop-skills/internal/engine/domain/metrics	0.5s
+ok  	improvement-loop-skills/internal/board/domain/wording	0.5s
+ok  	improvement-loop-skills/internal/i18n/domain/message	0.5s
+ok  	improvement-loop-skills/internal/platform/infrastructure/bounded	0.5s
+ok  	improvement-loop-skills/internal/engine/application/brief	0.5s
+ok  	improvement-loop-skills/internal/engine/application/reply	0.5s
+exit status 1

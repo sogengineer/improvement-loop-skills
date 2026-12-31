@@ -36,7 +36,7 @@ func Readings(e domain.Entry) progress.Reading {
 		return progress.NewTreeReading("")
 	}
 	switch {
-	case slices.ContainsFunc(r.Questions, func(q result.Question) bool { return q.ID == wrap.FormalQuestion }):
+	case slices.ContainsFunc(r.Questions, func(q result.Question) bool { return q.ID == wrap.FormalQuestion || q.ID == wrap.RoomQuestion }):
 		return progress.NewNarrowAskReading()
 	case r.Intake != nil:
 		var themes []progress.Adopted
@@ -94,7 +94,7 @@ func factsOf(id domain.StepID, r *result.Step, adoptCap int) step.Facts {
 		return designFacts(r.Design)
 	case id == domain.StepImplement && r.Implement != nil:
 		i := r.Implement
-		return step.NewImplementFacts(len(i.Commits), i.Files, i.Merged, len(i.Conflicts), i.Defect != "").WithGuardRefused(i.GuardRefused)
+		return step.NewImplementFacts(len(i.Commits), i.Files, i.Merged, len(i.Conflicts), i.Defect != "").WithGuardRefused(i.GuardRefused).WithViolation(violationOf(i.Rules))
 	case id == domain.StepCheck && r.Check != nil:
 		return step.NewCheckFacts(r.Check.Passed, r.Check.Tree)
 	case id == domain.StepReview && r.Review != nil:
@@ -107,6 +107,13 @@ func factsOf(id domain.StepID, r *result.Step, adoptCap int) step.Facts {
 		return step.NewRetroFacts(r.Retro.Metrics != "")
 	}
 	return emptyFacts(id)
+}
+
+func violationOf(r *result.Rules) string {
+	if r == nil {
+		return ""
+	}
+	return r.Violation
 }
 
 // WHY: 問いも欄も無い返答が通らないよう、空の事実は通過判定に落ちる値にする
@@ -209,4 +216,9 @@ func Declared(entries []domain.Entry, round int, theme, slice string) []string {
 	t, _ := progress.FoldWith(entries, Readings).Theme(round, theme)
 	files, _ := t.SliceFiles(slice)
 	return files
+}
+
+func Defects(entries []domain.Entry, round int, theme string) int {
+	t, _ := progress.FoldWith(entries, Readings).Theme(round, theme)
+	return t.Defects()
 }

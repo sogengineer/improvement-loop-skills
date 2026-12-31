@@ -24,6 +24,9 @@ type BriefInputs struct {
 	GuardNote string
 	Refused   shape.Outcome
 	FormalDir string
+	// WHY: 始まる前から落ちていた決まりのコマンドの抜粋。通っていれば空
+	RulesBefore string
+	Room        *result.Room
 }
 
 type Deps struct {
@@ -43,6 +46,9 @@ type Deps struct {
 	PrePublish  string
 	Baseline    string
 	Prepare     string
+	Rules       string
+	Room        RoomPort
+	Defects     func(entries []domain.Entry, round int, theme string) int
 	Guarded     bool
 	Now         func() domain.Instant
 	Wait        func(context.Context, domain.Span) error
@@ -106,6 +112,8 @@ type work struct {
 	apart     bool
 	from      []string
 	theme     string
+	began     shape.Outcome
+	room      *result.Room
 }
 
 // WHY: 準備のコマンドは毎回回す。新しい作業の場所には依存が無く、main の取り込みで依存も変わる
@@ -151,14 +159,6 @@ func (w *work) prepare(ctx context.Context, row step.Row) error {
 		}
 	}
 	return nil
-}
-
-// WHY: errors.Join で足すと組の誤りが外れ、英語のループでも日本語の字になる
-func notZeroExit(err error) error {
-	if err == nil {
-		return message.Errorf("終了コードが0でない", "the exit code is not 0")
-	}
-	return message.Errorf("%w\n終了コードが0でない", "%w\nthe exit code is not 0", err)
 }
 
 // WHY: 手元に残る、人が消した先頭や公開前の直しを混ぜて押し上げると、人の書き換えが戻る
@@ -224,10 +224,9 @@ func (w *work) takeIn(ctx context.Context) (out []string, err error) {
 
 // WHY: 証拠の場所が空でないだけで受けると、無いファイルを指す「満たす」が通る
 func (w *work) agentWork(ctx context.Context) error {
-	formal := w.openFormal(ctx)
-	brief, err := w.d.RenderBrief(w.o.Step, BriefInputs{Order: w.o, Entries: w.entries, Conflicts: w.conflicts, Refused: w.refused(), FormalDir: formal.run.Dir})
+	formal, brief, err := w.prepareAgent(ctx)
 	if err != nil {
-		return message.Errorf("依頼文を組めない: %w", "Cannot build the prompt: %w", err)
+		return err
 	}
 	var reply string
 	usage := w.out.Usage
@@ -243,6 +242,7 @@ func (w *work) agentWork(ctx context.Context) error {
 	}
 	res, problems := w.checkOf(formal)(w.o.Step, reply)
 	problems = append(problems, w.judgeFormal(formal, res)...)
+	problems = append(problems, w.judgeRoom(res)...)
 	unwritten, err := w.unwrittenFormalTests()
 	if err != nil {
 		return err
@@ -357,6 +357,9 @@ func (w *work) verify(ctx context.Context, res *result.Step) error {
 		return message.Errorf("触ったファイルを集められない: %w", "Cannot collect the touched files: %w", err)
 	}
 	impl.Merged = len(impl.Conflicts) == 0
+	if err := w.endRules(ctx, res, declared); err != nil {
+		return err
+	}
 	if w.o.Slice != "" && impl.Merged {
 		if err := w.joinSlice(ctx, impl, declared); err != nil {
 			return err
@@ -365,13 +368,15 @@ func (w *work) verify(ctx context.Context, res *result.Step) error {
 	return w.guardFixes(ctx, impl)
 }
 
+func (w *work) outside(file string) bool {
+	return !step.Covers(w.d.Declared(w.entries, w.o.Round, w.o.Theme, w.o.Slice), file)
+}
+
 // WHY: 取り込んでから断ると、次の試行では差に出ず、宣言の外の変更がテーマに残る
 func (w *work) joinSlice(ctx context.Context, impl *result.Implement, declared bool) error {
-	for _, file := range impl.Files {
-		if declared && !step.Covers(w.d.Declared(w.entries, w.o.Round, w.o.Theme, w.o.Slice), file) {
-			impl.Merged = false
-			return nil
-		}
+	if declared && !w.declares(impl.Files) {
+		impl.Merged = false
+		return nil
 	}
 	theme, err := w.d.Worktree.Where(w.o.Cwd, ThemeBranch(w.o))
 	if err != nil {

@@ -4,9 +4,37 @@ package check
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestTheRuleExcerptKeepsTheViolatingLines(t *testing.T) {
+	for file, wants := range map[string][]string{
+		"lint":   {"trace.go:66:6: Consider preallocating", "formal.go:143:1: cyclomatic complexity 19"},
+		"gotest": {"--- FAIL: TestTheRepositoryKeepsTheLayerRules", "pulls/video.go:7: domain のファイルが", "tailnet_rules_test.go:68: [error-wrap]"},
+		"budget": {"✗ board_lines\t8007\t7900", "✗ file_lines\t427\t400"},
+	} {
+		out, err := os.ReadFile("testdata/" + file + ".log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ruleExcerpt(string(out))
+		for _, want := range wants {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: %q が残らない:\n%s", file, want, got)
+			}
+		}
+	}
+}
+
+// WHY: 共通の抜粋を広げると、設定の無いループの記録の字が変わる
+func TestTheSharedExcerptDoesNotPickPlainPlaceLines(t *testing.T) {
+	out := "a.go:1: x\n" + strings.Repeat("ok\n", excerptTail) + "tail\n"
+	if strings.Contains(Excerpt(out), "a.go:1") {
+		t.Fatal("共通の抜粋が場所の行を拾う")
+	}
+}
 
 // WHY: gh のログは列と時刻と色の字（^[ か ESC）を持ち、失敗の後に片付けの行が続く
 func TestExcerptKeepsTheNamesOfFailedTests(t *testing.T) {

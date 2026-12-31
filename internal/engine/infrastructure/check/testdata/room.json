@@ -1,0 +1,49 @@
+[
+ {
+  "id": "lane_states",
+  "label": "レーンの状態",
+  "value": 6,
+  "limit": 6,
+  "exceeded": false,
+  "detail": "LaneState"
+ },
+ {
+  "id": "engine_lines",
+  "label": "記録・ランナー・エンジンの行数",
+  "value": 17556,
+  "limit": 18000,
+  "exceeded": false,
+  "detail": "149 ファイル"
+ },
+ {
+  "id": "file_lines",
+  "label": "1ファイルの行数",
+  "value": 396,
+  "limit": 400,
+  "exceeded": false,
+  "detail": "tools/gorules/error.go"
+ },
+ {
+  "id": "quarantined_tests",
+  "label": "隔離中のテスト",
+  "value": 0,
+  "limit": 5,
+  "exceeded": false
+ },
+ {
+  "id": "devtools_lines",
+  "label": "道具の行数（Go に移した値から増やさない。オーナー決定 12/19）",
+  "value": 8214,
+  "limit": 8500,
+  "exceeded": false,
+  "detail": "47 ファイル"
+ },
+ {
+  "id": "standalone_skill_lines",
+  "label": "単体で使うスキルの文（今の値から増やさない）",
+  "value": 1956,
+  "limit": 1988,
+  "exceeded": false,
+  "detail": "27 ファイル"
+ }
+]

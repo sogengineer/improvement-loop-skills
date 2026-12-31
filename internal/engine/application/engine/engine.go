@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/progress"
@@ -213,12 +214,21 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 			note := message.New("結果のファイルに結果が無い", "The result file has no result").In(e.opts.Language)
 			return entryOf(domain.NewReapedEntry(stamp, run, domain.NoReply, false).WithNote(note)), nil
 		}
-		raw, err := encodeResult(out.Result)
+		p := progress.FoldWith(entries, Readings).Upto(stamp.Round())
+		res := *out.Result
+		v := step.Judge(run, p, replyFacts(run, &res, e.opts.AdoptCap, p))
+		// WHY: 上限の問いは結果を記録する所で足す。1件ずつ通るので、同時に設計したテーマの見込みも見える
+		if run.Step() == domain.StepDesign && v.Decision() == domain.GatePass && res.Design != nil {
+			if q, ok := roomQuestion(e.opts.Language, p, entries, stamp.Round(), run.Target().Theme(), res.Design); ok {
+				res.Questions = []result.Question{q}
+				v = step.Judge(run, p, replyFacts(run, &res, e.opts.AdoptCap, p))
+			}
+		}
+		v = v.In(e.opts.Language)
+		raw, err := encodeResult(&res)
 		if err != nil {
 			return nil, err
 		}
-		p := progress.FoldWith(entries, Readings).Upto(stamp.Round())
-		v := step.Judge(run, p, replyFacts(run, out.Result, e.opts.AdoptCap, p)).In(e.opts.Language)
 		end, err := domain.NewJudgedEntry(stamp, run, v.Decision(), v.Closes(), raw)
 		if err != nil {
 			return nil, message.Errorf("実行の終わりを作れない: %w", "Cannot build the end of the run: %w", err)
