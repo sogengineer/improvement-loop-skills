@@ -76,6 +76,8 @@ type makeJob struct {
 	Order   json.RawMessage `json:"order"`
 	Failure *makeFailure    `json:"failure"`
 	Notes   json.RawMessage `json:"notes"`
+	// WHY: 作っている間の作りかけだけが値を持つ。止まった後に時間が進み続けると、動いて見える
+	Progress *makework.Progress `json:"progress"`
 }
 
 type makeState struct {
@@ -297,6 +299,10 @@ func (s *Server) makeStatus(ctx context.Context, studio *makework.Studio) (int, 
 		}
 		return out
 	}
-	return http.StatusOK, makeState{Schema: boardview.Schema, Status: status, Made: job(state.Made()), Next: job(state.Next()),
+	next := job(state.Next())
+	if status == videomake.StatusWorking || status == videomake.StatusRemaking {
+		next.Progress = studio.Progress(next.ID)
+	}
+	return http.StatusOK, makeState{Schema: boardview.Schema, Status: status, Made: job(state.Made()), Next: next,
 		Last: job(state.Last()), Voices: voices}
 }

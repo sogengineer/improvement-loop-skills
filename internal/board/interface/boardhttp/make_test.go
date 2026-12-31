@@ -23,6 +23,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/makework"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/clock"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/infrastructure/settings"
+	"github.com/sogengineer/improvement-loop-skills/internal/record/infrastructure/oslock"
 )
 
 const (
@@ -258,6 +259,30 @@ func TestTheVideoCanBeDroppedByItsIDWhenTheRequestIsGone(t *testing.T) {
 	s.expect("消す", s.ask(http.MethodPost, makePath+"?loop=gone", `{"act":"drop","id":"`+id+`"}`, nil), 200, recorded)
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatal("フォルダが残った", err)
+	}
+}
+
+func TestTheProgressIsReturnedOnlyWhileWorking(t *testing.T) {
+	s := newMadeSite(t)
+	s.expect("頼む", s.asking(mergedLane, 8), 202, started)
+	s.settled(1)
+	stopped := s.state()
+	if stopped.Status != videomake.StatusStopped || stopped.Next.Progress != nil {
+		t.Fatalf("%+v", stopped.Next)
+	}
+	dir := s.studio().Flow.Store.Dir(stopped.Next.ID)
+	lock, err := oslock.TryLock(filepath.Join(dir, "..", "..", "work.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := lock.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	got := s.state()
+	if got.Status != videomake.StatusWorking || got.Next.Progress == nil || got.Next.Progress.Step != "reading" || got.Next.Progress.StartedAt == 0 {
+		t.Fatalf("%+v", got.Next)
 	}
 }
 
