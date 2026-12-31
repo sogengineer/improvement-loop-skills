@@ -202,9 +202,9 @@ func unfired(name, linter, shown string, hits []string, fired map[string]bool, e
 }
 
 func (s service) checkGolangci(binary, config, name, base string, expect expectation, hits []string) []string {
-	args := []string{"run", "--config", "{config}", "--enable-only", expect.Linter, "./..."}
+	args := golangciArgs("{config}", "--enable-only", expect.Linter, "./...")
 	if expect.Linter == "gofmt" || expect.Linter == "goimports" {
-		args = []string{"run", "--config", "{config}", "--default", "none", "./..."}
+		args = golangciArgs("{config}", "--default", "none", "./...")
 	}
 	oses := []string{""}
 	if expect.MultiOS {
