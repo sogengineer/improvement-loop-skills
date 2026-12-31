@@ -20,8 +20,14 @@ var sandboxRules string
 
 // WHY: エージェントへ渡してよい変数だけを並べる。GitHub・git・ssh の認証は名に無いので渡らない
 var passedEnv = []string{
-	"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "CLAUDE_CONFIG_DIR",
-	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "TTS_URL", "COREPACK_HOME", "PNPM_HOME", "ANYENV_ROOT", "NODENV_ROOT", "NVM_DIR", "VOLTA_HOME",
+	"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "TERM",
+	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "TTS_URL", "ANYENV_ROOT", "NODENV_ROOT", "NVM_DIR", "VOLTA_HOME",
+}
+
+// WHY: 利用者の設定や道具の控えに書けると、次のふだんの claude や pnpm が守りの外で動かすので、動画のフォルダに向ける
+var ownDirs = map[string]string{
+	"CLAUDE_CONFIG_DIR": "claude", "XDG_CACHE_HOME": "cache", "XDG_DATA_HOME": "data", "XDG_STATE_HOME": "state",
+	"COREPACK_HOME": "cache/corepack", "PNPM_HOME": "data/pnpm", "npm_config_cache": "cache/npm",
 }
 
 func agentEnv(job, browser, token string) []string {
@@ -32,8 +38,11 @@ func agentEnv(job, browser, token string) []string {
 			env = append(env, pair)
 		}
 	}
+	for name, dir := range ownDirs {
+		env = append(env, name+"="+filepath.Join(job, dir))
+	}
 	tmp := filepath.Join(job, "tmp")
-	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "FILM_BROWSER="+browser,
+	return append(env, "TMPDIR="+tmp, "CLAUDE_CODE_TMPDIR="+tmp, "FILM_BROWSER="+browser, "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
 		"WAKARIUM_ORDER="+filepath.Join(job, orderName), "LOOP_STEP_AGENT=1", "CLAUDE_CODE_OAUTH_TOKEN="+token,
 		"GH_CONFIG_DIR="+filepath.Join(tmp, "no-gh"), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
 }
@@ -56,25 +65,16 @@ func under(paths ...string) []string {
 	return out
 }
 
-// WHY: 後の行が勝つ。ホームを断る→要る所だけ許す→残すべき物を断る→この動画のフォルダを許す、の順
+// WHY: 後の行が勝つ。全部の書き込みを断る→一時の場所を許す→残すべき物を断る→この動画のフォルダを許す、の順
 func sandboxProfile(home, video, job, project string) string {
 	at := func(parts ...string) string { return filepath.Join(append([]string{home}, parts...)...) }
-	config, claude := os.Getenv("XDG_CONFIG_HOME"), os.Getenv("CLAUDE_CONFIG_DIR")
-	if claude == "" {
-		claude = at(".claude")
-	}
+	config := os.Getenv("XDG_CONFIG_HOME")
 	// WHY: gh は認証を鍵の置き場に持つ。読めると、写して名を変えた道具や security で取り出せる
-	secrets := under(at("Library", "Keychains"), "/Library/Keychains",
+	secrets := under(at("Library", "Keychains"), "/Library/Keychains", at(".claude.json"),
 		at(".config", "gh"), at(".ssh"), at(".netrc"), at(".git-credentials"), os.Getenv("GH_CONFIG_DIR"))
 	if config != "" {
 		secrets = append(secrets, under(filepath.Join(config, "gh"), filepath.Join(config, "git"))...)
 	}
-	writable := under(claude, at("Library"), at(".cache"), at(".npm"), at(".pnpm-store"), at(".local", "share", "pnpm"), at(".local", "state", "claude"))
-	writable = append(writable, fmt.Sprintf("(regex #\"^%s/\\.claude\\.json\")", actual(home)))
-	kept := under(video, project, config, at("Library", "LaunchAgents"), at("Library", "Keychains"))
-	for _, name := range []string{"settings.json", "settings.local.json", "CLAUDE.md", "plugins", "hooks", "agents", "skills", "commands", "rules"} {
-		kept = append(kept, under(filepath.Join(claude, name))...)
-	}
 	all := func(filters []string) string { return strings.Join(filters, " ") }
-	return fmt.Sprintf(sandboxRules, all(secrets), all(under(home, "/opt/homebrew", "/usr/local")), all(writable), all(kept), all(under(job)))
+	return fmt.Sprintf(sandboxRules, all(secrets), all(under(job)), all(under(home, video, project)))
 }
