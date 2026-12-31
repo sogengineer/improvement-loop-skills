@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FreeText } from "@/contract/free-text";
 import { parseMake } from "@/contract/loop-board.schema";
 import type { Make, PullDetail, Theme } from "@/contract/loop-board.types";
 import { type MakeBoard, NO_MAKE } from "@/domain/make";
@@ -65,6 +66,14 @@ describe("欄を出す状態", () => {
     const found = view({ make: board(idle, { edits }) });
     expect(found?.form.order.title).toBe("短い");
     expect(found?.form.faults.map((fault) => fault.kind)).toEqual(["titleLength"]);
+  });
+
+  it("断られた欄の理由は、断られた PR の欄にだけ出る", () => {
+    const faults = [{ field: "audience.who", message: new FreeText("理由") }];
+    const kinds = (key: string) =>
+      view({ make: board(idle, { refused: { key, faults } }) })?.form.faults.map((fault) => fault.kind);
+    expect(kinds(videoKey(item, 1))).toContain("refused");
+    expect(kinds(videoKey(item, 2))).not.toContain("refused");
   });
 
   it("知らせは同じ PR の物だけを出す", () => {

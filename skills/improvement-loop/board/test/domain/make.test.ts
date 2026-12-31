@@ -49,6 +49,17 @@ describe("解説動画を作る状態", () => {
     });
   });
 
+  it("断られた欄を直すとその欄の断りだけが消え、ほかの PR を直しても残る", () => {
+    const faults = ["audience.who", "title", "order_id"].map((field) => ({ field, message: new FreeText("m") }));
+    const needs = send(ask, { kind: "notReady", needs: [], faults });
+    const left = (number: number) =>
+      makeReduced(needs, { type: "makeEdited", item, number, edits: { who: "a" } }).refused?.faults.map(
+        (fault) => fault.field,
+      );
+    expect(left(1)).toEqual(["title", "order_id"]);
+    expect(left(2)).toEqual(["audience.who", "title", "order_id"]);
+  });
+
   it("声のサンプルは準備中・できた・作れない理由を持ち、ほかの操作を止めない", () => {
     const heard = makeReduced(NO_MAKE, { type: "makeHeard", make: data });
     const voices = { engine: "E", voices: [] };

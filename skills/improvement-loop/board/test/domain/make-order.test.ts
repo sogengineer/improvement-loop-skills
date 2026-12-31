@@ -171,6 +171,7 @@ describe("頼む前に分かる無理", () => {
       ["・一覧の読みが速くなりました話", "titleList"],
       ["a=>b の形で読みが速くなりました", "titleCode"],
       ["利用者が12,000人を超えた話です", "titleNumber"],
+      ["利用者が12000人を超えた話になります", "titleNumber"],
       ["こちら側の読みが速くなりました", "titlePronoun"],
     ] as const) {
       expect(kinds({ title }), title).toContain(kind);
@@ -181,6 +182,8 @@ describe("頼む前に分かる無理", () => {
   it("画面が知らない決まりで断られても、その欄に出る", () => {
     const refused = ["audience.who", "title", "order_id"].map((field) => ({ field, message: new FreeText("m") }));
     expect(withRefused([], refused).map((fault) => fault.field)).toEqual(["who", "title"]);
+    const known = [{ field: "title", kind: "titleLength" }] as const;
+    expect(withRefused(known, refused).map((fault) => fault.kind)).toEqual(["titleLength", "refused"]);
   });
 
   it("選んだ声がいまのエンジンに無ければ頼めない。一覧がまだ無ければ判断しない", () => {
