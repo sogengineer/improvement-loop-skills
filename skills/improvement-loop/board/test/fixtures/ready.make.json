@@ -1,0 +1,145 @@
+{
+  "schema": 2,
+  "status": "ready",
+  "made": {
+    "id": "m1",
+    "head": "aaa",
+    "loop": "k",
+    "repo": "example/ouchi-app",
+    "number": 1,
+    "order": {
+      "audience": {
+        "who": "開発者",
+        "knows": [
+          "Go"
+        ]
+      },
+      "message": "一覧が速くなった",
+      "include": [
+        {
+          "id": "1",
+          "text": "速さ"
+        }
+      ],
+      "avoid": [],
+      "title": "一覧の読みが速くなりました",
+      "voice": {
+        "speaker": "3",
+        "name": "声A"
+      },
+      "speed": 1.1,
+      "example": "例",
+      "note": null
+    },
+    "failure": null,
+    "notes": {
+      "decisions": [
+        {
+          "field": "length",
+          "value": "2分",
+          "why": "短い"
+        }
+      ],
+      "differences": [
+        {
+          "field": "title",
+          "ref": null,
+          "asked": "短く",
+          "did": "長く",
+          "why": "読めない"
+        }
+      ],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "start_sec": 0,
+          "caption": "はじめ"
+        },
+        {
+          "scene_id": 2,
+          "start_sec": 65.5,
+          "caption": "まとめ"
+        }
+      ],
+      "unchecked": [
+        "声の聞こえ方"
+      ]
+    }
+  },
+  "next": null,
+  "last": {
+    "id": "m1",
+    "head": "aaa",
+    "loop": "k",
+    "repo": "example/ouchi-app",
+    "number": 1,
+    "order": {
+      "audience": {
+        "who": "開発者",
+        "knows": [
+          "Go"
+        ]
+      },
+      "message": "一覧が速くなった",
+      "include": [
+        {
+          "id": "1",
+          "text": "速さ"
+        }
+      ],
+      "avoid": [],
+      "title": "一覧の読みが速くなりました",
+      "voice": {
+        "speaker": "3",
+        "name": "声A"
+      },
+      "speed": 1.1,
+      "example": "例",
+      "note": null
+    },
+    "failure": null,
+    "notes": {
+      "decisions": [
+        {
+          "field": "length",
+          "value": "2分",
+          "why": "短い"
+        }
+      ],
+      "differences": [
+        {
+          "field": "title",
+          "ref": null,
+          "asked": "短く",
+          "did": "長く",
+          "why": "読めない"
+        }
+      ],
+      "scenes": [
+        {
+          "scene_id": 1,
+          "start_sec": 0,
+          "caption": "はじめ"
+        },
+        {
+          "scene_id": 2,
+          "start_sec": 65.5,
+          "caption": "まとめ"
+        }
+      ],
+      "unchecked": [
+        "声の聞こえ方"
+      ]
+    }
+  },
+  "voices": {
+    "engine": "E",
+    "voices": [
+      {
+        "speaker": "3",
+        "name": "声A",
+        "license": "x"
+      }
+    ]
+  }
+}

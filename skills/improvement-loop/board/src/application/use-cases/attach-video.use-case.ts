@@ -17,6 +17,7 @@ export type VideoDeps = {
   readonly clock: Clock;
   readonly reads: Reads;
   readonly opened: () => OpenDetail | null;
+  readonly finished?: () => void;
 };
 
 /** 新設: 送っている鍵と、要求ごとに一番新しい様子読み（流用しない） */
@@ -73,6 +74,7 @@ export async function watchVideo(
   };
   const worked = await poll(deps, dispatch, { item, current }, { worked: changed, lost: 0, done: false });
   if (worked && current()) {
+    deps.finished?.();
     await detailAgain(deps, dispatch);
   }
 }

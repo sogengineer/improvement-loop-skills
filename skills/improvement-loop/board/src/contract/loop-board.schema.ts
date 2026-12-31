@@ -11,7 +11,6 @@ const freeOrNull = z
   .string()
   .nullable()
   .transform((s) => (s === null ? null : new FreeText(s)));
-const freeListOrNull = z.array(free).nullable();
 
 /** 外へ出るリンクになる欄なので、https と http のほか（javascript: など）は「無い」にする */
 const toHttpUrl = (s: string | null): string | null => (s !== null && /^https?:\/\//.test(s) ? s : null);
@@ -214,7 +213,7 @@ const handoff = z.object({
 const detailShape = z.object({
   schema: z.literal(SCHEMA),
   why: z.array(free),
-  criteria: freeListOrNull,
+  criteria: z.array(z.string()).nullable(),
   path: z.array(station),
   handoffs: z.array(handoff),
   steering: z.object({
@@ -236,7 +235,11 @@ function aligned({ path, handoffs }: z.infer<typeof detailShape>): boolean {
   );
 }
 
-export const themeDetailSchema = detailShape.refine(aligned);
+export const themeDetailSchema = detailShape.refine(aligned).transform(({ criteria, ...detail }) => ({
+  ...detail,
+  criteria: criteria === null ? null : criteria.map((text) => new FreeText(text)),
+  candidates: criteria ?? [],
+}));
 
 const BLOCKED = [
   "",
@@ -292,16 +295,29 @@ export const pullsSchema = z.object({
   merging: mergeBatch.nullable(),
 });
 
-const pullDetail = z.object({
-  ...pullShape,
-  title: free,
-  body: z.string().transform(bodyParts),
-  additions: int,
-  deletions: int,
-  runs: z.array(z.object({ name: free, state: z.enum(["passed", "failed", "running"]) })),
-  video: z.enum(["none", "attached", "partial", "broken"]),
-  videoMark: z.string().optional(),
-});
+const HIDDEN = /<!--[\s\S]*?-->|^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/gm;
+const NOT_PROSE = /^(?:[#<>|]|!\[|-{3}|https?:)/;
+
+/** 注文の欄に入れて直すので、PR の概要の初めの文だけを字のまま取り出す */
+function summaryOf(body: string): string {
+  const lines = body.replaceAll(HIDDEN, "").split("\n");
+  const line = lines.map((one) => one.trim()).find((one) => one !== "" && !NOT_PROSE.test(one)) ?? "";
+  const plain = line.replace(/^(?:[-*+]|\d+\.)\s+/, "").replaceAll("**", "");
+  return /^.*?(?:\u3002|\.(?=\s|$))/.exec(plain)?.[0] ?? plain;
+}
+
+const pullDetail = z
+  .object({
+    ...pullShape,
+    title: free,
+    body: z.string(),
+    additions: int,
+    deletions: int,
+    runs: z.array(z.object({ name: free, state: z.enum(["passed", "failed", "running"]) })),
+    video: z.enum(["none", "attached", "partial", "broken"]),
+    videoMark: z.string().optional(),
+  })
+  .transform(({ body, ...pull }) => ({ ...pull, body: bodyParts(body), summary: summaryOf(body) }));
 
 export const themePullsSchema = z.object({
   schema: z.literal(SCHEMA),
@@ -619,6 +635,12 @@ const VIDEO_STATUS: ReadonlyMap<"canceled" | "started" | "recorded" | "failed" |
 
 const REFUSED_STATUS = 409;
 
+const MADE_WORDS: ReadonlyMap<string, VideoRefusal> = new Map([
+  ["stale", "changed"],
+  ["attaching", "busy"],
+]);
+const madeWord = (word: string | undefined): string | undefined => MADE_WORDS.get(word ?? "") ?? word;
+
 /** 解説動画の送る口の返りを確かめる唯一の口。ファイルを選んだ返りだけは、result の無い中身 */
 export function parseVideoReply(status: number, input: unknown): VideoReply {
   const review = status === 200 ? videoReview.safeParse(input).data : undefined;
@@ -626,10 +648,134 @@ export function parseVideoReply(status: number, input: unknown): VideoReply {
     return { kind: "review", review };
   }
   const why =
-    status === REFUSED_STATUS ? videoRefusal.safeParse(replyBody.safeParse(input).data?.result).data : undefined;
+    status === REFUSED_STATUS
+      ? videoRefusal.safeParse(madeWord(replyBody.safeParse(input).data?.result)).data
+      : undefined;
   if (why !== undefined) {
     return { kind: "refused", why };
   }
   const result = parseReply(VIDEO_STATUS, status, input);
+  return result === "failed" || result === "refused" ? { kind: "lost", result } : { kind: result };
+}
+
+const words = z.array(z.string()).nullable();
+const wordOrNull = z.string().nullable();
+
+const orderShape = z.object({
+  audience: z.object({ who: wordOrNull, knows: words }),
+  message: wordOrNull,
+  include: z.array(z.object({ id: z.string(), text: z.string() })).nullable(),
+  avoid: words,
+  title: wordOrNull,
+  voice: z.object({ speaker: z.string(), name: z.string() }).nullable(),
+  speed: z.number().nullable(),
+  example: wordOrNull,
+  note: wordOrNull,
+});
+
+/** 作る側のエージェントが書いた並びは形が崩れうるので、崩れた並びだけを無いことにする */
+const listed = <S extends z.ZodType>(item: S) => z.array(item).nullable().catch(null);
+
+const madeNotes = z.object({
+  decisions: listed(z.object({ field: z.string(), value: free, why: free })),
+  differences: listed(z.object({ field: z.string(), asked: free, did: free, why: free })),
+  scenes: listed(z.object({ ["start_sec"]: z.number(), caption: free })),
+  unchecked: listed(free),
+});
+
+const makeProgress = z.object({
+  step: z.enum(["reading", "script", "voice", "drawing", "rendering"]),
+  startedAt: int,
+});
+
+const makeJob = z.object({
+  id: z.string(),
+  head: z.string(),
+  loop: z.string(),
+  repo: z.string(),
+  number: int,
+  order: orderShape,
+  failure: z.object({ kind: z.string(), field: z.string(), message: free, resumable: z.boolean() }).nullable(),
+  notes: madeNotes.nullable(),
+  progress: makeProgress.nullish(),
+});
+
+const voiceList = z.object({
+  engine: z.string(),
+  voices: z
+    .array(z.object({ speaker: z.string(), name: z.string(), license: z.string() }))
+    .nullable()
+    .transform((list) => list ?? []),
+});
+
+export const makeSchema = z.object({
+  schema: z.literal(SCHEMA),
+  status: z.enum(["idle", "working", "stopped", "remaking", "remakeStopped", "ready"]),
+  made: makeJob.nullable(),
+  next: makeJob.nullable(),
+  last: makeJob.nullable(),
+  voices: voiceList,
+});
+
+export type ParsedMake =
+  | { readonly kind: "ok"; readonly make: z.infer<typeof makeSchema> }
+  | { readonly kind: "newerSchema" }
+  | { readonly kind: "badShape" };
+
+/** make.json の形を確かめる唯一の口 */
+export function parseMake(input: unknown): ParsedMake {
+  const read = parseVersioned(makeSchema, input);
+  return read.kind === "ok" ? { kind: "ok", make: read.data } : read;
+}
+
+const notReady = z.object({
+  result: z.literal("not_ready"),
+  needs: z.array(z.object({ name: z.string(), fix: z.string() })),
+  faults: z
+    .array(z.object({ field: z.string(), message: free }))
+    .nullable()
+    .transform((list) => list ?? []),
+});
+
+const voiceReply = z.object({ result: z.enum(["ready", "preparing", "failed"]), why: free, voices: voiceList });
+
+const makeRefusal = z.enum(["busy", "other", "stale", "attaching", "notResumable"]);
+
+/** 新設: 解説動画を作る口の返り。足りない物や声の様子を持つ（流用しない: VideoReply は付ける手順の語） */
+export type MakeReply =
+  | { readonly kind: "started" | "recorded" }
+  | ({ readonly kind: "notReady" } & Omit<z.infer<typeof notReady>, "result">)
+  | ({ readonly kind: "voice" } & z.infer<typeof voiceReply>)
+  | { readonly kind: "refused"; readonly why: z.infer<typeof makeRefusal> }
+  | { readonly kind: "lost"; readonly result: "failed" | "refused" | "unreachable" };
+
+const MAKE_STATUS: ReadonlyMap<"started" | "recorded" | "failed" | "refused", readonly number[]> = new Map([
+  ["started", [202]],
+  ["recorded", [200]],
+  ["failed", [500]],
+  ["refused", GUARD_STATUS],
+]);
+
+/** 409 の本文は、足りない物の知らせか、断った理由の語 */
+function makeConflict(input: unknown): MakeReply | null {
+  const missing = notReady.safeParse(input).data;
+  if (missing !== undefined) {
+    return { kind: "notReady", needs: missing.needs, faults: missing.faults };
+  }
+  const why = makeRefusal.safeParse(replyBody.safeParse(input).data?.result).data;
+  return why === undefined ? null : { kind: "refused", why };
+}
+
+/** 解説動画を作る口の返りを確かめる唯一の口 */
+export function parseMakeReply(status: number, input: unknown): MakeReply {
+  const voice = status === 200 ? voiceReply.safeParse(input).data : undefined;
+  if (voice !== undefined) {
+    return { kind: "voice", ...voice };
+  }
+  const conflict = status === REFUSED_STATUS ? makeConflict(input) : null;
+  if (conflict !== null) {
+    return conflict;
+  }
+  const result = parseReply(MAKE_STATUS, status, input);
   return result === "failed" || result === "refused" ? { kind: "lost", result } : { kind: result };
 }

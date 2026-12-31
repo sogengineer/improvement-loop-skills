@@ -1,10 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Board, PullDetail, Pulls, Theme, ThemePulls } from "@/contract/loop-board.types";
+import { NO_MAKE } from "@/domain/make";
 import { type OpenDetail, openDetail, withDetail } from "@/domain/open-detail";
 import type { PullFetch } from "@/domain/poll-plan";
 import { pullTable, shownBoard } from "@/domain/pulls";
 import type { Scope } from "@/domain/route";
+import { NO_VIDEO } from "@/domain/video";
 import { doneView } from "@/domain/views/done.view";
 import { type PullLook, pullView } from "@/domain/views/pull.view";
 import {
@@ -16,6 +18,7 @@ import {
   NOW,
   openAfter,
   prWith,
+  pullsOf,
   pullWith,
   themeOf,
   themePullsOf,
@@ -243,5 +246,25 @@ describe("中身の解説動画の欄", () => {
     expect(found(false)).toEqual({ kind: "appOnly" });
     expect(found(true, opened(null))).toBeNull();
     expect(view(theme({}))?.video).toBeNull();
+  });
+});
+
+describe("解説動画を作る欄", () => {
+  it("作る側の状態を渡したときだけ、様子が届くと出る", () => {
+    const data: NonNullable<PullLook["make"]>["data"] = {
+      schema: 2,
+      status: "idle",
+      made: null,
+      next: null,
+      last: null,
+      voices: { engine: "", voices: [] },
+    };
+    const open = opened(detailed({ number: 1 }));
+    const given = { ...look, pulls: { ...pullsOf(), canMerge: false } };
+    expect(view(theme({}), open, given)?.make).toBeNull();
+    const make = { ...NO_MAKE, data };
+    expect(view(theme({}), open, { ...given, make, video: NO_VIDEO })?.make?.acts).toEqual(["ask", "customize"]);
+    expect(view(theme({}), opened(null), { ...given, make })?.make).toBeNull();
+    expect(view(theme({}), open, { ...look, make })?.make).toBeNull();
   });
 });

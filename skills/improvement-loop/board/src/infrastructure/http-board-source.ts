@@ -1,12 +1,14 @@
 import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
-import type { ChangeSink, VideoSink } from "@/application/ports/change-sink.port";
+import type { ChangeSink, MakeSink, VideoSink } from "@/application/ports/change-sink.port";
 import type { SteerSink } from "@/application/ports/steer-sink.port";
 import type { TalkCall, TalkSink } from "@/application/ports/talk-sink.port";
 import {
   parseChangeReply,
   parseConflicts,
   parseLoopBoard,
+  parseMake,
+  parseMakeReply,
   parsePulls,
   parseSendReply,
   parseSteerReply,
@@ -16,9 +18,25 @@ import {
   parseVideoJobs,
   parseVideoReply,
 } from "@/contract/loop-board.schema";
-import type { ChangeResult, SendResult, SteerResult, TalkReply, VideoReply } from "@/contract/loop-board.types";
+import type {
+  ChangeResult,
+  MakeReply,
+  SendResult,
+  SteerResult,
+  TalkReply,
+  VideoReply,
+} from "@/contract/loop-board.types";
 import type { Change } from "@/domain/changes";
-import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch, VideoFetch } from "@/domain/poll-plan";
+import type { MakeAsk } from "@/domain/make";
+import type {
+  BoardFetch,
+  ConflictsFetch,
+  DetailFetch,
+  MakeFetch,
+  PullFetch,
+  PullsFetch,
+  VideoFetch,
+} from "@/domain/poll-plan";
 import { type Item, ROUND_LANE } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
 import { type Addition, conditionsOf } from "@/domain/steering";
@@ -79,6 +97,9 @@ const fetchConflicts = (item: Item): Promise<ConflictsFetch> =>
 
 const fetchVideoJobs = (item: Item): Promise<VideoFetch> => read(withItem("video.json", item), parseVideoJobs);
 
+/** 声の一覧はエンジンに聞くことがあるので、PR の様子と同じだけ待つ */
+const fetchMake = (): Promise<MakeFetch> => read("make.json", parseMake, PULLS_TIMEOUT_MS);
+
 export const httpBoardSource: BoardSource = {
   fetchBoard,
   fetchTheme,
@@ -86,6 +107,7 @@ export const httpBoardSource: BoardSource = {
   fetchThemePulls,
   fetchConflicts,
   fetchVideoJobs,
+  fetchMake,
 };
 
 /** 配った index.html にサーバーが埋めた起動ごとの合言葉。無ければ画面からは送らない */
@@ -198,6 +220,7 @@ const videoBody = (ask: VideoAsk): object => ({
   number: ask.number,
   pick: ask.act === "attach" || ask.act === "cancel" ? ask.pick : "",
   ...(ask.act === "remove" ? { seen: ask.seen } : {}),
+  ...(ask.act === "chooseMade" ? { act: "choose-made", id: ask.id } : {}),
 });
 
 /** choose の返りは人がファイルを選び終えるまで来ないので、長く待つ */
@@ -209,7 +232,27 @@ const sendVideo = (ask: VideoAsk): Promise<VideoReply> =>
     parse: parseVideoReply,
   }).then((got) => (typeof got === "string" ? { kind: "lost", result: got } : got));
 
-export const httpChangeSink: ChangeSink & VideoSink = { send: sendChange, video: sendVideo };
+/** 解説動画を作る口の本文。欄の名前は配る側が受ける中身と同じで、知らない欄は断られる */
+function makeBody(ask: MakeAsk): object {
+  const { item, ...rest } = ask;
+  switch (rest.act) {
+    case "stop":
+      return { act: rest.act, id: rest.id };
+    default:
+      return { lane: item.lane, ...rest };
+  }
+}
+
+/** 頼む前の点検は3分まで掛かるので、会話と同じだけ待つ */
+const sendMake = (ask: MakeAsk): Promise<MakeReply> =>
+  deliver<MakeReply>({
+    url: inLanguage(withLoop("make", ask.item.loop)),
+    body: makeBody(ask),
+    timeout: TALK_TIMEOUT_MS,
+    parse: parseMakeReply,
+  }).then((got) => (typeof got === "string" ? { kind: "lost", result: got } : got));
+
+export const httpChangeSink: ChangeSink & VideoSink & MakeSink = { send: sendChange, video: sendVideo, make: sendMake };
 
 /** 追加の指定と次の周への要求の宛先と本文。欄の名前は配る側が受ける中身と同じで、知らない欄は断られる */
 function additionPost(addition: Addition): { readonly url: string; readonly body: object } {
