@@ -30,20 +30,104 @@ func TestRunRunsTheChosenChecksInTheTableOrder(t *testing.T) {
 	}
 }
 
-func TestRunStopsAtTheFirstFailureAndRecordsTheRest(t *testing.T) {
-	tl, runner, _ := testTool(t, newFakeWorktree())
-	runner.codes["run x"] = 3
-	if code := runMini(t, tl, []string{"src/a.ts"}, false); code != 3 {
+func chain(checks ...check) (plan, table) {
+	p := plan{mergeBase: "0123456789abcdef", occasion: occasionPR}
+	for _, c := range checks {
+		p.order = append(p.order, c.ID)
+	}
+	return p, table{checks: checks}
+}
+
+func TestRunRunsTheRestAfterAFailureAndListsEveryFailedCheck(t *testing.T) {
+	tl, runner, out := testTool(t, newFakeWorktree())
+	p, tb := chain(
+		check{ID: "A", Commands: []command{{Cwd: ".", Argv: []string{"a1"}}, {Cwd: ".", Argv: []string{"a2"}}}},
+		check{ID: "B", Commands: cmds("b")},
+		check{ID: "C", Commands: cmds("c")},
+	)
+	runner.codes["a1"], runner.codes["a2"], runner.codes["c"] = 3, 4, 5
+	runner.prints["a1"] = "first.go:1: 一つ目の違反\n"
+	runner.printsErrors["a2"] = "second.go:2: 二つ目の違反\n"
+	runner.prints["c"] = "## 落ちた検査\n失敗: ZZ（終了コード 9）\n\x1b[31mthird.go:3: 色付き\x1b[0m\n"
+	if code := tl.run(p, tb, "", false); code != 3 {
 		t.Fatalf("%d", code)
 	}
-	if len(runner.ran) != 1 {
-		t.Fatalf("最初の失敗で止まるはず: %v", runner.ran)
+	if got := strings.Join(runner.ran, "|"); got != "a1|a2|b|c" {
+		t.Fatalf("落ちても残りを流す: %s", got)
 	}
-	if line := runLines(t, tl)[0]; !strings.Contains(line, `"exit_code":3`) || !strings.Contains(line, `"not_reached":["P","Q"]`) {
-		t.Fatalf("回した記録に未到達の検査が残る: %s", line)
+	want := `
+## 落ちた検査
+
+失敗: A（終了コード 3）
+  $ (.) a1
+  first.go:1: 一つ目の違反
+  $ (.) a2
+  second.go:2: 二つ目の違反
+失敗: C（終了コード 5）
+  $ (.) c
+  ## 落ちた検査
+  失敗: ZZ（終了コード 9）
+  third.go:3: 色付き
+`
+	if list := out.String()[strings.LastIndex(out.String(), "\n## 落ちた検査\n"):]; list != want {
+		t.Fatalf("末尾の一覧:\n%s", list)
 	}
-	if countFiles(t, filepath.Join(tl.dir, "passed")) != 0 {
-		t.Fatalf("落ちた検査は控えない")
+	if line := runLines(t, tl)[0]; !strings.Contains(line, `"exit_code":3`) || !strings.Contains(line, `"ran":["A","B","C"]`) {
+		t.Fatalf("%s", line)
+	}
+	if countFiles(t, filepath.Join(tl.dir, "passed")) != 1 {
+		t.Fatalf("通った B だけを控える")
+	}
+}
+
+func TestRunExitsNonZeroWhereverTheFailureIs(t *testing.T) {
+	for _, broken := range []string{"a", "b", "c"} {
+		tl, runner, _ := testTool(t, newFakeWorktree())
+		p, tb := chain(check{ID: "A", Commands: cmds("a")}, check{ID: "B", Commands: cmds("b")}, check{ID: "C", Commands: cmds("c")})
+		runner.codes[broken] = 7
+		if code := tl.run(p, tb, "", false); code != 7 || len(runner.ran) != 3 {
+			t.Fatalf("%s が落ちる: %d %v", broken, code, runner.ran)
+		}
+	}
+}
+
+func TestRunHoldsTheChecksWhoseInputsAreMissingAndNeverCountsThemAsPassed(t *testing.T) {
+	const install = "corepack pnpm install --frozen-lockfile --offline"
+	cases := []struct {
+		broken         []string
+		ran, notReach  string
+		passedInRecord int
+	}{
+		{nil, "static|build|e2e|unit", `"not_reached":[]`, 4},
+		{[]string{"static"}, "static|" + install + "|build|e2e|unit", `"not_reached":[]`, 3},
+		{[]string{"static", install}, "static|" + install, `"not_reached":["B","E","V"]`, 0},
+		{[]string{"build"}, "static|build|unit", `"not_reached":["E"]`, 2},
+		{[]string{"static", "build"}, "static|" + install + "|build|unit", `"not_reached":["E"]`, 1},
+	}
+	for _, c := range cases {
+		tl, runner, out := testTool(t, newFakeWorktree())
+		p, tb := chain(
+			check{ID: "S", InstallsDeps: true, Commands: []command{{Cwd: "board", Argv: []string{"static"}}}},
+			check{ID: "B", UsesDeps: true, Commands: cmds("build")},
+			check{ID: "E", UsesDeps: true, Requires: "B", Commands: cmds("e2e")},
+			check{ID: "V", UsesDeps: true, Commands: cmds("unit")},
+		)
+		for _, argv := range c.broken {
+			runner.codes[argv] = 1
+		}
+		code := tl.run(p, tb, "", false)
+		if got := strings.Join(runner.ran, "|"); got != c.ran || (code == 0) != (c.broken == nil) {
+			t.Fatalf("%v: %d %s", c.broken, code, got)
+		}
+		if line := runLines(t, tl)[0]; !strings.Contains(line, c.notReach) {
+			t.Fatalf("%v: %s", c.broken, line)
+		}
+		if strings.Contains(c.notReach, `"E"`) && !strings.Contains(out.String(), "\n流していない: E（") {
+			t.Fatalf("%v: 訳が出ていない\n%s", c.broken, out.String())
+		}
+		if passed := countFiles(t, filepath.Join(tl.dir, "passed")); passed != c.passedInRecord {
+			t.Fatalf("%v: 控えは通った検査だけ: %d", c.broken, passed)
+		}
 	}
 }
 

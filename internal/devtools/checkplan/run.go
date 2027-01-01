@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -31,6 +32,7 @@ func round1(value float64) float64 {
 }
 
 func (t *tool) runCommands(c check, base string, extra []string) int {
+	first := 0
 	for i, cmd := range c.Commands {
 		argv := append([]string(nil), cmd.Argv...)
 		if len(extra) > 0 && i == len(c.Commands)-1 {
@@ -39,11 +41,16 @@ func (t *tool) runCommands(c check, base string, extra []string) int {
 		for j := range argv {
 			argv[j] = strings.ReplaceAll(argv[j], "{base}", base)
 		}
-		if code := t.runCommand(command{Cwd: cmd.Cwd, Argv: argv}, c.BuildsImage); code != 0 {
-			return code
+		ran := command{Cwd: cmd.Cwd, Argv: argv}
+		t.seen.reset()
+		if code := t.runCommand(ran, c.BuildsImage); code != 0 {
+			t.broke = append(t.broke, t.seen.excerpt(ran)...)
+			if first == 0 {
+				first = code
+			}
 		}
 	}
-	return 0
+	return first
 }
 
 func (t *tool) runOne(c check, d decision, p plan, base, chrome string, noSkip bool) (code int, note string, done outcome) {
@@ -83,8 +90,12 @@ func (t *tool) runOne(c check, d decision, p plan, base, chrome string, noSkip b
 func (t *tool) run(p plan, tb table, chrome string, noSkip bool) int {
 	started, begin := t.now().Format(stampLayout), t.mono()
 	checks := map[string]check{}
+	var installers []string
 	for _, c := range tb.checks {
 		checks[c.ID] = c
+		if c.InstallsDeps && slices.Contains(p.order, c.ID) {
+			installers = append(installers, c.ID)
+		}
 	}
 	base := p.base
 	if base == "" {
@@ -95,21 +106,35 @@ func (t *tool) run(p plan, tb table, chrome string, noSkip bool) int {
 	var rows [][2]string
 	var done []outcome
 	code := 0
+	var failed []failedCheck
+	var held []heldCheck
+	missing := map[string]bool{}
+	reinstall := reinstallOnce(checks, func(c command) int { return t.runCommand(c, false) })
 	for _, id := range p.order {
 		say(t.out, fmt.Sprintf("\n=== %s %s ===", id, checks[id].Label))
-		var note string
-		var one outcome
-		code, note, one = t.runOne(checks[id], decisions[id], p, base, chrome, noSkip)
+		if why := heldBy(checks[id], decisions[id].skip, missing, installers, reinstall); why != "" {
+			say(t.out, fmt.Sprintf("%s: 流していない（%s）", id, why))
+			missing[id] = true
+			held = append(held, heldCheck{check: id, why: why})
+			rows = append(rows, [2]string{id, "流していない（" + why + "）"})
+			continue
+		}
+		t.broke = nil
+		exit, note, one := t.runOne(checks[id], decisions[id], p, base, chrome, noSkip)
 		done = append(done, one)
 		rows = append(rows, [2]string{id, note})
-		if code != 0 {
-			break
+		if exit != 0 {
+			missing[id] = true
+			failed = append(failed, failedCheck{check: id, code: exit, lines: t.broke})
+			if code == 0 {
+				code = exit
+			}
 		}
 	}
 	t.recordChrome(tb, done, code, chrome)
 	t.appendRunEntry(p, tr, started, begin, code, done)
 	if code != 0 {
-		say(t.out, fmt.Sprintf("\n失敗: %s（終了コード %d）\n\n%s", done[len(done)-1].check, code, formatSummary(rows, tb)))
+		say(t.out, "\n"+formatSummary(rows, tb)+"\n"+formatFailures(failed, held))
 		return code
 	}
 	say(t.out, "\n"+formatSummary(rows, tb)+"\n選んだ検査はすべて通った（前の結果を使った検査は、前に通ったときと入力が同じもの）")

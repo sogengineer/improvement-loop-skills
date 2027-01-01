@@ -8,7 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -212,6 +214,24 @@ func TestCommandRunnerEchoesTheCommandAndReturnsTheExitCode(t *testing.T) {
 	out.Reset()
 	if code := run(command{Cwd: ".", Argv: []string{"/nonexistent-binary"}}, false); code != exitNotStarted || !strings.Contains(out.String(), "起動できない") {
 		t.Fatalf("%d %q", code, out.String())
+	}
+}
+
+func TestCommandRunnerReturnsWhileAGrandchildStillHoldsTheOutput(t *testing.T) {
+	var out, errs bytes.Buffer
+	keptOut, keptErrs := (&transcript{}).tee(&out, &errs)
+	code := commandRunner(t.TempDir(), keptOut, keptErrs)(command{Cwd: ".", Argv: []string{"sh", "-c", "sleep 60 & echo grandchild=$!"}}, false)
+	_, after, _ := strings.Cut(out.String(), "\ngrandchild=")
+	pid, err := strconv.Atoi(strings.TrimSpace(after))
+	if code != 0 || err != nil {
+		t.Fatalf("%d %q", code, out.String())
+	}
+	grandchild, err := os.FindProcess(pid)
+	if err != nil || grandchild.Signal(syscall.Signal(0)) != nil {
+		t.Fatalf("孫の終わりを待たずに戻る: %v", err)
+	}
+	if err := grandchild.Kill(); err != nil {
+		t.Fatal(err)
 	}
 }
 

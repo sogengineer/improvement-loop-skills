@@ -1,0 +1,16 @@
+## 落ちた検査
+
+失敗: GO1（終了コード 1）
+  $ (.) go run ./cmd/loopctl dev lintrun golangci run
+  a.go:3:1: 使っていない変数 (unused)
+  exit status 1
+失敗: U2（終了コード 2）
+  $ (.) go test ./internal/devtools/...
+  --- FAIL: TestSample (0.00s)
+  失敗: 出力の中の見出しに似た行
+  FAIL
+失敗: L4（終了コード 1）
+  $ (board) corepack pnpm run build
+  src/x.ts(1,1): error TS2304: Cannot find name 'y'.
+流していない: L5（L4 の成果が無い）
+流していない: L6（S1 の依存が入っていない）

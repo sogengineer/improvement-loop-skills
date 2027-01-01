@@ -180,7 +180,8 @@ func commandRunner(root string, out, errs io.Writer) func(c command, buildsImage
 			env = dockertarget.Environment()
 		}
 		say(out, fmt.Sprintf("$ (%s) %s", c.Cwd, strings.Join(argv, " ")))
-		cmd := exec.Command(argv[0], argv[1:]...)
+		// WHY: 出力が管になるので、孫が管を持ったまま残ると待ち続ける
+		cmd := bounded.Command(context.Background(), argv[0], argv[1:]...)
 		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = filepath.Join(root, c.Cwd), env, out, errs
 		err := cmd.Run()
 		var exit *exec.ExitError
