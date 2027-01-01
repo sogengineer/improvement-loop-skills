@@ -58,7 +58,7 @@ func failureList(out string) (message.Text, bool) {
 	share := max(failureKeep, (failureLinesMax-len(held))/len(failed)-1)
 	var ja, en []string
 	for _, f := range failed {
-		kept := f.lines[:min(len(f.lines), share)]
+		kept := keepTelling(f.lines, share)
 		ja = append(append(ja, f.ja), kept...)
 		en = append(append(en, f.en), kept...)
 	}
@@ -66,6 +66,32 @@ func failureList(out string) (message.Text, bool) {
 		ja, en = append(ja, h.ja), append(en, h.en)
 	}
 	return message.Rendered(strings.Join(ja, "\n"), strings.Join(en, "\n")), true
+}
+
+// WHY: 先頭から取ると、進行状況の行が長い検査は違反の行が依頼文から消える
+func keepTelling(lines []string, n int) []string {
+	if len(lines) <= n {
+		return lines
+	}
+	picked := map[int]bool{0: true} // WHY: 先頭はどのコマンドで落ちたかの行
+	for _, telling := range []*regexp.Regexp{placeLine, errorLine} {
+		for i, l := range lines {
+			if len(picked) < n && telling.MatchString(strings.TrimPrefix(l, excerptIndent)) {
+				picked[i] = true
+			}
+		}
+	}
+	// WHY: 知らない道具の違反は形で見分けられないので、残りは末尾から埋める
+	for i := len(lines) - 1; i > 0 && len(picked) < n; i-- {
+		picked[i] = true
+	}
+	var kept []string
+	for i, l := range lines {
+		if picked[i] {
+			kept = append(kept, l)
+		}
+	}
+	return kept
 }
 
 func heldEnglish(why string) string {

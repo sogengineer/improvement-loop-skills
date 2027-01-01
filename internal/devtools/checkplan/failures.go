@@ -73,7 +73,8 @@ func (s *transcript) excerpt(c command) []string {
 			telling = append(telling, l)
 		}
 	}
-	head := firstRunes(fmt.Sprintf("$ (%s) %s", c.Cwd, strings.Join(c.Argv, " ")), excerptRunes)
+	// WHY: 改行を含むコマンドの2行目以降は字下げされず、見出しと同じ字ならエンジンが検査を取り違える
+	head := firstRunes(strings.ReplaceAll(fmt.Sprintf("$ (%s) %s", c.Cwd, strings.Join(c.Argv, " ")), "\n", " "), excerptRunes)
 	return append(append([]string{head}, telling...), lines[tail:]...)
 }
 

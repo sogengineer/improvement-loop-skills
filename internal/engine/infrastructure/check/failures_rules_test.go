@@ -86,6 +86,29 @@ func TestManyLongFailuresKeepEveryCheckWithinTheLimit(t *testing.T) {
 	}
 }
 
+func TestViolationAfterProgressLinesStaysInThePrompt(t *testing.T) {
+	for _, violation := range []string{"x.go:3: 違反", "error: 違反", "形の決まらない違反"} {
+		out := []string{failureSection, ""}
+		for i := 0; i < 6; i++ {
+			out = append(out, fmt.Sprintf("失敗: C%d（終了コード 1）", i), "  $ (.) x")
+			for j := 0; j < 8; j++ {
+				out = append(out, fmt.Sprintf("  進行状況 %d", j))
+			}
+			out = append(out, fmt.Sprintf("  %s C%d", violation, i), "  FAIL")
+		}
+		for _, got := range bothPaths(t, strings.Join(out, "\n")+"\n") {
+			for _, l := range []message.Language{message.Japanese, message.English} {
+				text := got.In(l)
+				for i := 0; i < 6; i++ {
+					if !strings.Contains(text, fmt.Sprintf("  %s C%d\n", violation, i)) {
+						t.Fatalf("C%d の違反が無い:\n%s", i, text)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestOutputWithoutTheFailureSectionKeepsTheSharedExcerpt(t *testing.T) {
 	out := "a\nFAIL x\n  " + failureSection + "\n" + strings.Repeat("ok\n", excerptTail) + "tail\n"
 	for _, text := range []string{out, failureSection + "\n\n流していない: L5（L4 の成果が無い）\n"} {

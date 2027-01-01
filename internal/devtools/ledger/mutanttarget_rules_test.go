@@ -48,8 +48,9 @@ func mutantTargetProblems(root string) []string {
 }
 
 func TestEveryMutantTargetIsFoundExactlyOnce(t *testing.T) {
-	if problems := mutantTargetProblems(filepath.Join("..", "..", "..")); len(problems) > 0 {
-		t.Fatalf("性質の変異の当て先が外れている:\n%s", strings.Join(problems, "\n"))
+	// WHY: まとめて1つで出すと2行目以降にファイル名と行が付かず、検査の抜粋から変異の名が落ちる
+	for _, p := range mutantTargetProblems(filepath.Join("..", "..", "..")) {
+		t.Errorf("性質の変異の当て先が外れている: %s", p)
 	}
 }
 

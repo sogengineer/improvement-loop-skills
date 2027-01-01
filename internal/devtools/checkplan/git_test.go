@@ -12,6 +12,9 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
+
+	"github.com/sogengineer/improvement-loop-skills/internal/platform/infrastructure/bounded"
 )
 
 func git(t *testing.T, root string, args ...string) {
@@ -220,11 +223,18 @@ func TestCommandRunnerEchoesTheCommandAndReturnsTheExitCode(t *testing.T) {
 func TestCommandRunnerReturnsWhileAGrandchildStillHoldsTheOutput(t *testing.T) {
 	var out, errs bytes.Buffer
 	keptOut, keptErrs := (&transcript{}).tee(&out, &errs)
-	code := commandRunner(t.TempDir(), keptOut, keptErrs)(command{Cwd: ".", Argv: []string{"sh", "-c", "sleep 60 & echo grandchild=$!"}}, false)
-	_, after, _ := strings.Cut(out.String(), "\ngrandchild=")
-	pid, err := strconv.Atoi(strings.TrimSpace(after))
-	if code != 0 || err != nil {
-		t.Fatalf("%d %q", code, out.String())
+	root := t.TempDir()
+	var wait time.Duration
+	// WHY: 出力は閉じる前に写し切れるとは限らないので、孫の番号はファイルから読む
+	run := commandRunner(root, keptOut, keptErrs, func(c *bounded.Cmd) { wait, c.WaitDelay = c.WaitDelay, time.Nanosecond })
+	code := run(command{Cwd: ".", Argv: []string{"sh", "-c", "sleep 60 & echo $! > grandchild"}}, false)
+	written, err := os.ReadFile(filepath.Join(root, "grandchild"))
+	if err != nil || code != 0 || wait <= 0 {
+		t.Fatalf("%d %v %v %q", code, wait, err, out.String())
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(written)))
+	if err != nil {
+		t.Fatal(err)
 	}
 	grandchild, err := os.FindProcess(pid)
 	if err != nil || grandchild.Signal(syscall.Signal(0)) != nil {

@@ -157,7 +157,8 @@ func goSources(root string) func(packages ...string) ([]string, error) {
 	}
 }
 
-func commandRunner(root string, out, errs io.Writer) func(c command, buildsImage bool) int {
+// WHY: tune が無いと、孫に管を渡す試験が本番の待ち時間を実時間で待ち、全部通る検査が延びる
+func commandRunner(root string, out, errs io.Writer, tune ...func(*bounded.Cmd)) func(c command, buildsImage bool) int {
 	return func(c command, buildsImage bool) int {
 		argv := append([]string(nil), c.Argv...)
 		var env []string
@@ -183,6 +184,9 @@ func commandRunner(root string, out, errs io.Writer) func(c command, buildsImage
 		// WHY: 出力が管になるので、孫が管を持ったまま残ると待ち続ける
 		cmd := bounded.Command(context.Background(), argv[0], argv[1:]...)
 		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = filepath.Join(root, c.Cwd), env, out, errs
+		for _, f := range tune {
+			f(cmd)
+		}
 		err := cmd.Run()
 		var exit *exec.ExitError
 		switch {

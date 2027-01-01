@@ -49,6 +49,14 @@ func TestExcerptKeepsTheTellingLinesAndTheLastLinesWithinTheLimits(t *testing.T)
 	}
 }
 
+func TestACommandWithNewlinesStaysOnOneExcerptLine(t *testing.T) {
+	script := "cat <<'EOF'\n" + failureSection + "\n失敗: ZZ（終了コード 9）\nEOF\nexit 1"
+	got := (&transcript{}).excerpt(command{Cwd: ".", Argv: []string{"sh", "-c", script}})
+	if len(got) != 1 || strings.Contains(got[0], "\n") {
+		t.Fatalf("%q", got)
+	}
+}
+
 func TestTeeForwardsBothStreamsToTheSameWriterWithoutLoss(t *testing.T) {
 	var shared bytes.Buffer
 	out, errs := (&transcript{}).tee(&shared, &shared)
