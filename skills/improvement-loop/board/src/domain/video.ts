@@ -6,6 +6,7 @@ import { itemKey } from "@/domain/sending";
 /** 新設: 解説動画の送る口へ出す操作。repo と replacing は画面の字にだけ使い、送らない（流用しない: Change は見た PR を持つ） */
 export type VideoAsk = { readonly item: Item; readonly number: number } & (
   | { readonly act: "choose"; readonly repo: string; readonly replacing: boolean }
+  | { readonly act: "chooseMade"; readonly repo: string; readonly replacing: boolean; readonly id: string }
   | { readonly act: "attach"; readonly pick: string }
   | { readonly act: "remove"; readonly seen: string }
   | { readonly act: "cancel"; readonly pick: string }
@@ -33,6 +34,7 @@ export type VideoDialogState =
       readonly watched: boolean;
       readonly unplayable: boolean;
       readonly note: VideoNote | null;
+      readonly made?: string;
     }
   | { readonly kind: "remove"; readonly item: Item; readonly number: number; readonly seen: string };
 
@@ -45,6 +47,7 @@ export type VideoBoard = {
   readonly marks: Readonly<Record<string, string>>;
   readonly seen: Readonly<Record<string, number>>;
   readonly selected: Readonly<Record<string, number>>;
+  readonly watchedMade?: string;
 };
 
 export const NO_VIDEO: VideoBoard = { dialog: null, notes: {}, jobs: {}, picks: {}, marks: {}, seen: {}, selected: {} };
@@ -118,6 +121,7 @@ function asked(video: VideoBoard, ask: VideoAsk): VideoBoard {
   const key = videoKey(ask.item, ask.number);
   switch (ask.act) {
     case "choose":
+    case "chooseMade":
       return both(video, key, { kind: "choosing" });
     case "cancel":
       return video;
@@ -133,14 +137,16 @@ function asked(video: VideoBoard, ask: VideoAsk): VideoBoard {
 }
 
 function reviewed(video: VideoBoard, ask: VideoAsk, review: Review): VideoBoard {
-  if (ask.act !== "choose") {
+  if (ask.act !== "choose" && ask.act !== "chooseMade") {
     return video;
   }
   const { item, number, repo, replacing } = ask;
-  const dialog = { kind: "review", item, number, repo, replacing, review } as const;
+  const made = ask.act === "chooseMade" ? { made: ask.id } : {};
+  const dialog = { kind: "review", item, number, repo, replacing, review, ...made } as const;
+  const watched = ask.act === "chooseMade" && video.watchedMade === ask.id;
   return {
     ...noted(video, videoKey(item, number), null),
-    dialog: { ...dialog, watched: false, unplayable: false, note: null },
+    dialog: { ...dialog, watched, unplayable: false, note: null },
   };
 }
 
@@ -182,9 +188,11 @@ function heard(video: VideoBoard, item: Item, fetched: VideoFetch): VideoBoard {
 
 function played(video: VideoBoard, ranges: readonly PlayedRange[], duration: number): VideoBoard {
   const { dialog } = video;
-  return dialog?.kind === "review" && !dialog.watched && watchedAll(ranges, duration)
-    ? { ...video, dialog: { ...dialog, watched: true } }
-    : video;
+  if (dialog?.kind !== "review" || dialog.watched || !watchedAll(ranges, duration)) {
+    return video;
+  }
+  const seen = dialog.made === undefined ? {} : { watchedMade: dialog.made };
+  return { ...video, ...seen, dialog: { ...dialog, watched: true } };
 }
 
 /** 新設: 様子読みの途中の覚え。worked は本文を読み直すか（流用しない） */

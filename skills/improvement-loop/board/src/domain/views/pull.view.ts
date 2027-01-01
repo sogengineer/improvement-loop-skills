@@ -1,6 +1,7 @@
 import type { Board, BodyPart, FreeText, Pull, PullDetail, Pulls, Theme } from "@/contract/loop-board.types";
 import type { Changes } from "@/domain/changes";
 import { type Moment, momentOf } from "@/domain/durations";
+import type { MakeBoard } from "@/domain/make";
 import { isMerging } from "@/domain/merging";
 import type { OpenDetail } from "@/domain/open-detail";
 import type { LoadKind } from "@/domain/poll-plan";
@@ -12,6 +13,7 @@ import { itemKey } from "@/domain/sending";
 import { solvePlan } from "@/domain/solve";
 import { NO_VIDEO, type VideoBoard } from "@/domain/video";
 import { type LoopTitle, loopTitle } from "@/domain/views/loop-title.view";
+import { type MakeView, makeView } from "@/domain/views/make.view";
 import { type PullActing, pullActing } from "@/domain/views/pull-acts.view";
 import { type VideoView, videoView } from "@/domain/views/video.view";
 
@@ -53,6 +55,7 @@ export type PullView = {
   readonly links: readonly PrRef[];
   readonly solve: { readonly item: Item; readonly soon: boolean } | null;
   readonly video: VideoView | null;
+  readonly make: MakeView | null;
   readonly pulls:
     | Waiting
     | {
@@ -70,6 +73,7 @@ export type PullLook = {
   readonly pullsLoad: LoadKind;
   readonly changes: Changes;
   readonly video?: VideoBoard;
+  readonly make?: MakeBoard;
   readonly now: number;
   readonly offset: number;
 };
@@ -165,6 +169,23 @@ function solveOf(
   return { item, soon: solvePlan(board, item, shown).kind === "soon" };
 }
 
+function madeFor(board: Board, held: Held, open: OpenDetail, look: PullLook): MakeView | null {
+  if (look.make === undefined) {
+    return null;
+  }
+  return makeView({
+    item: open.item,
+    theme: held.theme,
+    loops: board.loops.filter((loop) => loop.kind === "read"),
+    app: look.pulls?.canMerge ?? null,
+    pulls: open.pulls?.data?.pulls ?? [],
+    candidates: open.theme.data?.candidates ?? [],
+    video: look.video ?? NO_VIDEO,
+    make: look.make,
+    now: look.now,
+  });
+}
+
 /** 開いている要求が無いか、見つからなければ null */
 export function pullView(board: Board, scope: Scope, open: OpenDetail | null, look: PullLook): PullView | null {
   const held = open === null ? null : themeAt(board, open.item);
@@ -193,6 +214,7 @@ export function pullView(board: Board, scope: Scope, open: OpenDetail | null, lo
       pulls: open.pulls?.data?.pulls ?? [],
       video: look.video ?? NO_VIDEO,
     }),
+    make: madeFor(board, held, open, look),
     pulls: pullsOf(open, theme, look, shown),
     ...pullActing(held, open, look, shown),
   };

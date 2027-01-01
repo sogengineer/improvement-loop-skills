@@ -11,6 +11,7 @@ import {
   modesForgotten,
 } from "@/domain/changes";
 import type { Language } from "@/domain/language";
+import { type MakeAction, type MakeBoard, makeLeft, makeReduced, NO_MAKE } from "@/domain/make";
 import { mergeables, picksKept } from "@/domain/merging";
 import { type OpenDetail, openDetail, reopened, withDetail } from "@/domain/open-detail";
 import type { BoardFetch, ConflictsFetch, ItemDetail, LoadKind, PollOutcome, PullsFetch } from "@/domain/poll-plan";
@@ -98,6 +99,7 @@ export type ScreenState = {
   readonly canceling: QueuedRequest | null;
   readonly talk: TalkState;
   readonly video: VideoBoard;
+  readonly make: MakeBoard;
   readonly language: Language;
 };
 
@@ -145,6 +147,7 @@ export type ScreenAction =
   | SteerAction
   | TalkAction
   | VideoAction
+  | MakeAction
   | { readonly type: "sent"; readonly loop: string; readonly request: SendRequest }
   | {
       readonly type: "replied";
@@ -190,6 +193,7 @@ export function initialState(
     canceling: null,
     talk: NOTHING_SAID,
     video: NO_VIDEO,
+    make: NO_MAKE,
     language,
   };
 }
@@ -279,6 +283,7 @@ function moved(state: ScreenState, route: Route): ScreenState {
     confirming: null,
     solving: before === after && state.route.view === route.view ? state.solving : null,
     lastItem: state.route.item ?? state.lastItem,
+    make: before === after ? state.make : makeLeft(state.make),
     sending: stayed ? state.sending : forgotten(state.sending, state.board, before === after ? null : before),
   };
 }
@@ -489,6 +494,12 @@ function applied(state: ScreenState, action: ScreenAction): ScreenState {
     case "videoRemoveAsked":
     case "videoClosed":
       return videoed(state, action);
+    case "makeHeard":
+    case "makeAsked":
+    case "makeReplied":
+    case "makeEdited":
+    case "makeDialog":
+      return { ...state, make: makeReduced(state.make, action) };
     case "sent":
       return { ...state, sending: sent(state.sending, action.loop, action.request) };
     case "replied":

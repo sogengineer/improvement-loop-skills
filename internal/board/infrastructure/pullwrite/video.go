@@ -220,13 +220,18 @@ func wordAt(file io.ReaderAt, in mp4Box, at int64) string {
 }
 
 // WHY: 元の名は使わない。上げた物の名から、手元のファイルの名が見える
-func (videoFiles) Copy(path string) (string, error) {
+func (videoFiles) Copy(path, into string) (string, error) {
 	from, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = from.Close() }() // WHY: 読むだけなので閉じる失敗は結果を変えない
-	dir, err := os.MkdirTemp("", "loop-video-*")
+	if into != "" {
+		if err := os.MkdirAll(into, 0o700); err != nil {
+			return "", err
+		}
+	}
+	dir, err := os.MkdirTemp(into, "loop-video-*")
 	if err != nil {
 		return "", err
 	}

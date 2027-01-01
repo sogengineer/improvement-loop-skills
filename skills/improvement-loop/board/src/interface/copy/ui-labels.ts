@@ -1,6 +1,15 @@
-import type { ApproveMode, Handoff, HandoffGroup, StepId, TalkLost, VideoRefusal } from "@/contract/loop-board.types";
+import type {
+  ApproveMode,
+  Handoff,
+  HandoffGroup,
+  MakeRefusal,
+  StepId,
+  TalkLost,
+  VideoRefusal,
+} from "@/contract/loop-board.types";
 import type { ChangeFailure } from "@/domain/changes";
 import { type Day, type Moment, type Span, tenThousands } from "@/domain/durations";
+import type { KnownFault, OrderField, Origin } from "@/domain/make-order";
 import type { MarkKind } from "@/domain/marks";
 import type { LoadKind } from "@/domain/poll-plan";
 import type { ScopeState } from "@/domain/scope";
@@ -12,6 +21,7 @@ import type { DidView, HandoffView, Source, StationNote, StopName } from "@/doma
 import type { Ago, HeadView, Line, PillView, ViewLink } from "@/domain/views/head.view";
 import type { ColumnId, Eta, Foot, Place, QueuedCard, WorkCard } from "@/domain/views/kanban.view";
 import type { LoopTitle } from "@/domain/views/loop-title.view";
+import type { FailureKind } from "@/domain/views/make.view";
 import type { MergeAskRow, MergeLeft, MergeNote } from "@/domain/views/merge.view";
 import type { NavStatus } from "@/domain/views/nav.view";
 import type { PullFacts, PullView } from "@/domain/views/pull.view";
@@ -1217,6 +1227,236 @@ export function videoResultText(status: Extract<VideoStatus, { kind: "result" }>
 
 export const videoSizeText = (bytes: number): string => `${Math.max(bytes / 1048576, 0.1).toFixed(1)}MB`;
 
+export const MAKE = {
+  heading: "解説動画",
+  ask: "作ってもらう",
+  customize: "細かく注文する",
+  reorder: "注文を変えて作り直す",
+  reselect: "声を選び直して作り直す",
+  continue: "続きを作る",
+  stop: "作り直しをやめる",
+  drop: "消す",
+  dropWorking: "やめる",
+  attach: "見て付ける",
+  open: "動画のある PR を開く",
+  cost: "Claude の使用量を使います。4人以上の会社では、Remotion の有料の契約が要ります。",
+  allAuto: "全部おまかせです。決めたことは、できた動画に添えます。",
+  restAuto: "ほかはおまかせです。決めたことは、できた動画に添えます。",
+  orderSummary: "この動画の注文",
+  auto: "おまかせ",
+  none: "無し",
+  working: "作っています",
+  remaking: "作り直しています。前の動画は見るだけです。",
+  asksNothing: "できるまで何も聞きません。閉じても続きます。",
+  madeReady: "動画ができました",
+  headMoved: "作り始めた後に PR が変わりました。いまの中身と違うことがあります。",
+  stopped: "動画作りが途中で止まりました",
+  remakeStopped: "作り直しが途中で止まりました",
+  holdsOne: "持てる動画は1本です。付けるか消すと、この PR の動画を作れます。",
+  closed: "閉じられた PR には付けられません。",
+  left: "付けられる要求から外れたので付けられません。",
+  player: "できた動画",
+  unchecked: "確かめていないこと",
+  asked: "頼んだこと",
+  did: "したこと",
+  why: "理由",
+  play: "ここから再生",
+  orderTitle: "動画の注文",
+  remakeTitle: "注文を変えて作り直しますか",
+  openOnly: "変えたい所だけ開いてください。",
+  remakeWorking: "作り直すと、いままでの分は消えて、始めから作ります。",
+  remakeMade: "始めから作り直します。いまの動画は、次の動画ができるまで残ります。",
+  more: "もっと決める",
+  submit: "この注文で作ってもらう",
+  resubmit: "この注文で作り直す",
+  keepMaking: "作り直さない",
+  everythingAuto: "全部おまかせにする",
+  close: "閉じる",
+  reset: "おまかせに戻す",
+  otherWho: "ほかの人",
+  message: "伝えたいこと（60字まで）",
+  usePr: "PR の概要を使う",
+  prSummary: "PR の概要",
+  include: "3つまで。PR の受け入れの条件から選べます。",
+  addInclude: "ほかに入れること",
+  addKnows: "知っている言葉",
+  addAvoid: "触れない言葉",
+  titleInput: "題。1字も変えずに使います（14〜24字）",
+  example: "具体例（1つ）",
+  note: "ほかの注文",
+  voiceList: "声",
+  speed: "話す速さ",
+  noVoices: "声の一覧がまだありません。",
+  loadVoices: "声を読み込む",
+  listen: "聞く",
+  preparing: "準備しています",
+  sampleFailed: "サンプルを作れません。動画は頼めます。",
+  sample: "声のサンプル",
+  needsTitle: "動画を作るのに、足りない物があります",
+  kept: "注文は残しています。",
+  recheck: "もう一度確かめる",
+  dropTitle: "この動画を消しますか",
+  dropBody: "この動画のために作ったファイルを全部消します。元には戻せません。注文は残り、PR の本文は変わりません。",
+  dropKeep: "消さずに戻る",
+  dropAct: "消す",
+  stopTitle: "作り直しをやめますか",
+  stopBody: "作りかけだけを消します。前の動画は残ります。",
+  stopKeep: "やめずに戻る",
+  stopAct: "作り直しをやめる",
+  attachStoppedTitle: "作り直しをやめて付けますか",
+  attachStoppedBody: "作りかけは消えます。前の動画を見直す窓が、続けて開きます。",
+  attachStoppedAct: "やめて付ける",
+} as const;
+
+export const MAKE_ORIGINS: Readonly<Record<Origin, string>> = {
+  previous: "前回と同じ",
+  pr: "PR から",
+  chosen: "決めた",
+  auto: "おまかせ",
+};
+
+export const MAKE_FIELDS: Readonly<Record<OrderField, string>> = {
+  who: "見る人",
+  knows: "見る人が知っていること",
+  message: "いちばん伝えたいこと",
+  include: "必ず入れること",
+  avoid: "触れないこと",
+  title: "題",
+  voice: "声と速さ",
+  speed: "速さ",
+  example: "具体例",
+  note: "ほかの注文",
+};
+
+export const MAKE_WHO: readonly string[] = [
+  "この PR をレビューする開発者",
+  "このリポジトリを初めて見る開発者",
+  "アプリを使う人（コードは読まない）",
+];
+
+export const MAKE_SPEEDS: readonly { readonly value: number; readonly label: string }[] = [
+  { value: 0.9, label: "ゆっくり" },
+  { value: 1, label: "ふつう" },
+  { value: 1.1, label: "はやめ" },
+];
+
+export const MAKE_STEPS: readonly [string, string, string, string] = [
+  "PR を読んで台本を書く",
+  "声を作る",
+  "絵を描く",
+  "書き出して確かめる",
+];
+
+export const MAKE_STEP_STATES = { done: "済み", now: "いま", later: "これから" } as const;
+
+export function makeFailureText(kind: FailureKind): string {
+  switch (kind) {
+    case "order_invalid":
+      return "注文の形が合いません。";
+    case "requirement_missing":
+      return "作るのに要る物が足りません。";
+    case "voice_engine_down":
+      return "声のエンジンにつながりません。";
+    case "voice_unavailable":
+      return "注文の声が、いまの声のエンジンにありません。";
+    case "material_insufficient":
+      return "PR の中身が足りず、作れませんでした。";
+    case "check_failed":
+      return "出来上がりの確かめに通りませんでした。";
+    case "too_large":
+      return "動画が 10MB に収まりません。";
+    case "internal":
+      return "作る途中で失敗しました。";
+    case "no_result":
+      return "結果が残らずに終わりました。";
+    case "mismatch":
+      return "注文と違う物ができたので止めました。";
+    case "quota":
+      return "Claude の使用量の上限に達しました。";
+    case "timeout":
+      return "時間の上限を超えました。";
+  }
+}
+
+export const MAKE_REFUSALS: Readonly<Record<MakeRefusal, string>> = {
+  busy: "いま動画を作っているので、始められません。",
+  other: "ほかの PR の動画があります。",
+  stale: "画面が古くなっていました。もう一度確かめてください。",
+  attaching: "付けている間は、消したり作り直したりできません。",
+  notResumable: "続きからは作れません。注文を変えて作り直してください。",
+};
+
+const MAKE_NEEDS: Readonly<Record<string, string>> = {
+  "github-token": "GitHub の認証の変数",
+  wakarium: "wakarium 0.6.0 以上",
+  sandbox: "Mac の隔離の仕組み",
+  claude: "claude の起動の文",
+  token: "動画を作る用の Claude の認証",
+  disk: "ディスクの空き",
+  node: "Node.js",
+  pnpm: "pnpm",
+  ffmpeg: "ffmpeg",
+  ffprobe: "ffprobe",
+  browser: "描画用のブラウザ",
+  engine: "声のエンジン",
+};
+export const needName = (name: string): string => MAKE_NEEDS[name] ?? name;
+
+const MADE_FIELDS: Readonly<Record<string, string>> = {
+  "audience.who": "見る人",
+  "audience.knows": "見る人が知っていること",
+  message: "いちばん伝えたいこと",
+  include: "必ず入れること",
+  avoid: "触れないこと",
+  title: "題",
+  voice: "声",
+  speed: "速さ",
+  example: "具体例",
+  note: "ほかの注文",
+  length: "長さ",
+  pictures: "絵を出さない名前",
+};
+export const madeFieldName = (field: string): string => MADE_FIELDS[field] ?? "ほかに決めたこと";
+
+export const makeMinutesText = (minutes: number): string => `${String(minutes)}分たちました`;
+export const makeOtherText = (repo: string, number: number): string =>
+  `${repo} #${String(number)} の動画が、まだ付いていません。`;
+export const makeNotesText = (differences: number, decided: number): string =>
+  `注文と違う所 ${String(differences)}件・おまかせで決めたこと ${String(decided)}件`;
+export const makeScenesText = (count: number): string => `場面の一覧（${String(count)}）`;
+export const makeTitleCountText = (count: number): string => `${String(count)}字（14〜24字）`;
+export const makeFaultsText = (count: number): string => `合わない注文が${String(count)}つあります。直すと頼めます。`;
+
+/** 直せない理由を、その欄で直せる言葉にする */
+export function makeFaultText(fault: KnownFault): string {
+  switch (fault.kind) {
+    case "includeMany":
+      return "必ず入れることは3つまでです。1つ外してください。";
+    case "titleLength":
+      return "題は14〜24字にしてください。";
+    case "titleSplit":
+      return "題を2行に分けられません。言葉を直してください。";
+    case "titleBracket":
+      return "題に括弧書きは使えません。括弧を外してください。";
+    case "titleList":
+      return "題に箇条書きの記号は使えません。文にしてください。";
+    case "titleCode":
+      return "題にコードの断片は使えません。役目を言葉で書いてください。";
+    case "titleNumber":
+      return "題の数が長いか、多すぎます。丸めるか1つにしてください。";
+    case "titlePronoun":
+      return "題の「こちら」「〜側」などは、何のことか分かりません。名前で書いてください。";
+    case "tooLong":
+      return `${MAKE_FIELDS[fault.field]}は${String(fault.max)}字までです。短くしてください。`;
+    case "tooMany":
+      return `${MAKE_FIELDS[fault.field]}は${String(fault.max)}個までです。減らしてください。`;
+    case "avoided":
+      return `触れない言葉「${fault.word}」が、${MAKE_FIELDS[fault.field]}にも入っています。どちらかを直してください。`;
+    case "voiceGone":
+      return "選んだ声がいまの声のエンジンにありません。選び直してください。";
+  }
+}
+
 export const JA = {
   UI,
   VIEW_NAMES,
@@ -1334,4 +1574,22 @@ export const JA = {
   VIDEO_REFUSALS,
   videoResultText,
   videoSizeText,
+  MAKE,
+  MAKE_ORIGINS,
+  MAKE_FIELDS,
+  MAKE_WHO,
+  MAKE_SPEEDS,
+  MAKE_STEPS,
+  MAKE_STEP_STATES,
+  makeFailureText,
+  MAKE_REFUSALS,
+  needName,
+  madeFieldName,
+  makeMinutesText,
+  makeOtherText,
+  makeNotesText,
+  makeScenesText,
+  makeTitleCountText,
+  makeFaultsText,
+  makeFaultText,
 };

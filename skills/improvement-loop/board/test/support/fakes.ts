@@ -1,6 +1,6 @@
 import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
-import type { ChangeSink, VideoSink } from "@/application/ports/change-sink.port";
+import type { ChangeSink, MakeSink, VideoSink } from "@/application/ports/change-sink.port";
 import type { Clock } from "@/application/ports/clock.port";
 import type { LanguageChoice } from "@/application/ports/language.port";
 import type { Location } from "@/application/ports/location.port";
@@ -8,11 +8,27 @@ import type { AlertNote, AlertText, Notifier } from "@/application/ports/notifie
 import type { Prefs } from "@/application/ports/prefs.port";
 import type { SteerSink } from "@/application/ports/steer-sink.port";
 import type { TalkSink } from "@/application/ports/talk-sink.port";
-import type { ChangeResult, SendResult, SteerResult, TalkReply, VideoReply } from "@/contract/loop-board.types";
+import type {
+  ChangeResult,
+  MakeReply,
+  SendResult,
+  SteerResult,
+  TalkReply,
+  VideoReply,
+} from "@/contract/loop-board.types";
 import type { AlertPermission } from "@/domain/alert-permission";
 import type { Change } from "@/domain/changes";
 import type { Language } from "@/domain/language";
-import type { BoardFetch, ConflictsFetch, DetailFetch, PullFetch, PullsFetch, VideoFetch } from "@/domain/poll-plan";
+import type { MakeAsk } from "@/domain/make";
+import type {
+  BoardFetch,
+  ConflictsFetch,
+  DetailFetch,
+  MakeFetch,
+  PullFetch,
+  PullsFetch,
+  VideoFetch,
+} from "@/domain/poll-plan";
 import type { Item } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
 import type { Addition } from "@/domain/steering";
@@ -47,7 +63,9 @@ export function fakeSource(
   themePulls: PullFetch = { kind: "failed" },
   conflicts: ConflictsFetch = { kind: "failed" },
   videos: readonly VideoFetch[] = [],
+  makes: MakeFetch = { kind: "failed" },
 ): BoardSource & {
+  readonly made: () => number;
   readonly videosFor: Item[];
   readonly asked: () => number;
   readonly themed: Item[];
@@ -61,7 +79,13 @@ export function fakeSource(
   const pulledFor: Item[] = [];
   const conflictsFor: Item[] = [];
   const videosFor: Item[] = [];
+  let madeReads = 0;
   return {
+    made: () => madeReads,
+    fetchMake: () => {
+      madeReads += 1;
+      return Promise.resolve(makes);
+    },
     videosFor,
     fetchVideoJobs: (item) => {
       videosFor.push(item);
@@ -264,12 +288,21 @@ export function fakeAnswerSink(
 export function fakeChangeSink(
   reply: ChangeResult | Promise<ChangeResult> = "recorded",
   videoReply: (ask: VideoAsk) => Promise<VideoReply> = () => Promise.resolve({ kind: "recorded" }),
-): ChangeSink & VideoSink & { readonly sent: Change[]; readonly videoAsked: VideoAsk[] } {
+  makeReply: (ask: MakeAsk) => Promise<MakeReply> = () => Promise.resolve({ kind: "recorded" }),
+): ChangeSink &
+  VideoSink &
+  MakeSink & { readonly sent: Change[]; readonly videoAsked: VideoAsk[]; readonly makeAsked: MakeAsk[] } {
+  const makeAsked: MakeAsk[] = [];
   const sent: Change[] = [];
   const videoAsked: VideoAsk[] = [];
   return {
     sent,
     videoAsked,
+    makeAsked,
+    make: (ask) => {
+      makeAsked.push(ask);
+      return makeReply(ask);
+    },
     video: (ask) => {
       videoAsked.push(ask);
       return videoReply(ask);

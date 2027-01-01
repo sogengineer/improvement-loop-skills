@@ -2,10 +2,12 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { type ReactNode, useId, useRef } from "react";
+import type { MakeBoard } from "@/domain/make";
 import type { PrView, PullView } from "@/domain/views/pull.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { GITHUB_ICON, OFFLINE_ICON, PREV_ICON } from "@/interface/copy/ui-icons";
 import { DetailNotice } from "@/interface/parts/DetailNotice";
+import { type MakeMoves, MakePanel } from "@/interface/parts/MakePanel";
 import { PrBody } from "@/interface/parts/PrBody";
 import { Prose } from "@/interface/parts/Prose";
 import { type PullActionsProps, PullFoot, PullTools } from "@/interface/parts/PullActions";
@@ -18,6 +20,9 @@ import { VideoActions, type VideoActionsProps } from "@/interface/parts/VideoAct
 /** 新設: 中身のボタンから出る操作と、選択の欄が出ているか（流用しない） */
 type PaneMoves = Pick<PullActionsProps, "picking" | "onChange" | "onAsk" | "onSolve"> &
   Pick<VideoActionsProps, "onVideo" | "onVideoScreen">;
+
+/** 新設: 解説動画を作る欄に要る、描く間の値（流用しない） */
+type Making = { readonly make: MakeBoard; readonly makeMoves: MakeMoves };
 
 const prKey = ({ repo, number }: { readonly repo: string | null; readonly number: number }): string =>
   `${String(repo)}#${String(number)}`;
@@ -163,17 +168,38 @@ function Pulls({ pulls, acts }: Pick<PullView, "pulls" | "acts">): ReactNode {
   );
 }
 
-function Contents({
-  view,
-  onVideo,
-  onVideoScreen,
-}: Pick<VideoActionsProps, "onVideo" | "onVideoScreen"> & { readonly view: PullView }): ReactNode {
+type VideoProps = Pick<VideoActionsProps, "onVideo" | "onVideoScreen"> & Making & { readonly view: PullView };
+
+/** 作る欄があれば、手元の MP4 を付ける操作もその中に入れる */
+function Video({ view, make, makeMoves, onVideo, onVideoScreen }: VideoProps): ReactNode {
+  const actions = view.video !== null && (
+    <VideoActions view={view.video} onVideo={onVideo} onVideoScreen={onVideoScreen} embedded={view.make !== null} />
+  );
+  if (view.make === null) {
+    return actions;
+  }
+  return (
+    <MakePanel
+      view={view.make}
+      make={make}
+      video={view.video}
+      moves={makeMoves}
+      onVideo={onVideo}
+      onVideoScreen={onVideoScreen}
+    >
+      {actions}
+    </MakePanel>
+  );
+}
+
+function Contents(props: VideoProps): ReactNode {
+  const { view } = props;
   const { UI } = useCopy();
   return (
     <>
       <Why why={view.why} />
       <PullFactList view={view} />
-      {view.video !== null && <VideoActions view={view.video} onVideo={onVideo} onVideoScreen={onVideoScreen} />}
+      <Video {...props} />
       {view.state === "going" && (
         <div>
           <p>{UI.going}</p>
@@ -189,8 +215,10 @@ function Contents({
 export function PullPane({
   view,
   list,
+  make,
+  makeMoves,
   ...moves
-}: PaneMoves & { readonly view: PullView | null; readonly list: string }): ReactNode {
+}: PaneMoves & Making & { readonly view: PullView | null; readonly list: string }): ReactNode {
   const { UI } = useCopy();
   const why = useId();
   const key = view?.key ?? "";
@@ -214,7 +242,14 @@ export function PullPane({
       ) : (
         <>
           <Head view={view} why={why} onChange={moves.onChange} />
-          <Contents key={view.key} view={view} onVideo={moves.onVideo} onVideoScreen={moves.onVideoScreen} />
+          <Contents
+            key={view.key}
+            view={view}
+            make={make}
+            makeMoves={makeMoves}
+            onVideo={moves.onVideo}
+            onVideoScreen={moves.onVideoScreen}
+          />
           <PullFoot
             acts={view.acts}
             solve={view.solve}

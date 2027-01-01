@@ -21,6 +21,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/boardrecord"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/command"
+	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/makework"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/pullwrite"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/source"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/interface/boardhttp"
@@ -76,6 +77,13 @@ func run(args []string) int {
 			}
 			return command.Own{Path: path, Log: log, Language: language}.Run(args...)
 		},
+	}
+	server.Studio = func() (*makework.Studio, error) {
+		path, err := locate()
+		if err != nil {
+			return nil, err
+		}
+		return makework.NewStudio(path)
 	}
 	server.Flow = &pullflow.Flow{
 		GitHub: pullwrite.New(github, log, language), Record: boardrecord.New(), Theme: server.Held,

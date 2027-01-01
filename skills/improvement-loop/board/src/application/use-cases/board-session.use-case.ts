@@ -1,6 +1,6 @@
 import type { AnswerSink } from "@/application/ports/answer-sink.port";
 import type { BoardSource } from "@/application/ports/board-source.port";
-import type { ChangeSink, VideoSink } from "@/application/ports/change-sink.port";
+import type { ChangeSink, MakeSink, VideoSink } from "@/application/ports/change-sink.port";
 import type { Clock } from "@/application/ports/clock.port";
 import type { LanguageChoice } from "@/application/ports/language.port";
 import type { Location } from "@/application/ports/location.port";
@@ -12,8 +12,10 @@ import { initialState, type ScreenAction, type ScreenState } from "@/application
 import { addSteering } from "@/application/use-cases/add-steering.use-case";
 import { sendVideo, type VideoFlights, watchVideo } from "@/application/use-cases/attach-video.use-case";
 import { changePulls } from "@/application/use-cases/change-pulls.use-case";
+import { type MakeDeps, readMake, sendMake } from "@/application/use-cases/make-video.use-case";
 import {
   boardAgain,
+  type ReadOrder,
   type Reads,
   readOnce,
   readOrder,
@@ -27,6 +29,7 @@ import { turnWatcher } from "@/application/use-cases/turn-alerts.use-case";
 import type { SendResult } from "@/contract/loop-board.types";
 import type { Change } from "@/domain/changes";
 import type { Language } from "@/domain/language";
+import type { MakeAsk } from "@/domain/make";
 import { isMerging } from "@/domain/merging";
 import { type OpenDetail, openDetail } from "@/domain/open-detail";
 import type { ItemDetail } from "@/domain/poll-plan";
@@ -44,7 +47,7 @@ export type BoardPorts = {
   readonly notifier: Notifier;
   readonly urlHash: Location;
   readonly answers: AnswerSink;
-  readonly changes: ChangeSink & VideoSink;
+  readonly changes: ChangeSink & VideoSink & MakeSink;
   readonly steers: SteerSink;
   readonly talks: TalkSink;
   readonly language: LanguageChoice;
@@ -71,6 +74,7 @@ export type BoardSession = {
   readonly readConflicts: (dispatch: (action: ScreenAction) => void, item: Item) => void;
   readonly video: (dispatch: (action: ScreenAction) => void, ask: VideoAsk) => void;
   readonly watchVideo: (dispatch: (action: ScreenAction) => void, item: Item) => void;
+  readonly make: (dispatch: (action: ScreenAction) => void, ask: MakeAsk) => void;
   readonly reload: () => void;
   readonly keepDrafts: (drafts: SendingState["drafts"]) => void;
   readonly keepClosed: (ids: readonly string[]) => void;
@@ -89,7 +93,12 @@ async function ticking(clock: Clock, tick: (now: number) => void, stopped: () =>
 }
 
 /** 新設: 始めた後と前で替わる値（中身の読みと、手順の止め方）と、読みの順番（流用しない） */
-type Running = { opened: () => OpenDetail | null; halt: () => void; readonly reads: Reads };
+type Running = {
+  opened: () => OpenDetail | null;
+  halt: () => void;
+  readonly reads: Reads;
+  readonly makes: ReadOrder;
+};
 
 /** 始める前は URL だけから開く。完了の一覧の一番上は、状態を持つ画面が始めてから分かる */
 function idle(ports: BoardPorts): Running {
@@ -100,7 +109,27 @@ function idle(ports: BoardPorts): Running {
     },
     halt: () => undefined,
     reads: { board: readOrder(), theme: readOrder(), pull: readOrder(), pulls: readOrder() },
+    makes: readOrder(),
   };
+}
+
+const makeDeps = (ports: BoardPorts, running: Running): MakeDeps => {
+  const { changes: sink, source, clock } = ports;
+  return { sink, source, clock, order: running.makes };
+};
+
+/** 解説動画の様子は、PR の欄を出している間だけ PR の様子の間合いで読む */
+function showMake(
+  ports: BoardPorts,
+  running: Running,
+  dispatch: (action: ScreenAction) => void,
+  open: OpenDetail | null,
+): void {
+  if (open !== null && open.pulls !== null) {
+    readMake(makeDeps(ports, running), dispatch).catch(() => {
+      running.halt();
+    });
+  }
 }
 
 /** 開く要求か画面が替わったときに、次の回を待たずに中身を取る */
@@ -120,6 +149,7 @@ function read(
   };
   readTheme(ports.source, open, running.reads.theme).then(show).catch(halt);
   if (ports.urlHash.visible()) {
+    showMake(ports, running, dispatch, open);
     readPull(ports.source, open, running.reads.pull).then(show).catch(halt);
   }
 }
@@ -183,6 +213,7 @@ function start(
     merging: () => isMerging(current().pulls),
     report: (fetched) => {
       dispatch({ type: "pulled", fetched });
+      showMake(ports, running, dispatch, running.opened());
     },
     detailed: (detail) => {
       dispatch({ type: "detailed", detail });
@@ -284,9 +315,13 @@ export function boardSession(ports: BoardPorts): BoardSession {
   const flying: Flights = new Map();
   const videos: VideoFlights = { sending: new Set(), watching: new Map() };
   const running = idle(ports);
-  const videoDeps = () => {
+  const making: Set<string> = new Set();
+  const videoDeps = (dispatch: (action: ScreenAction) => void) => {
     const { changes: sink, source, clock } = ports;
-    return { sink, source, clock, reads: running.reads, opened: () => running.opened() };
+    const finished = () => {
+      showMake(ports, running, dispatch, running.opened());
+    };
+    return { sink, source, clock, reads: running.reads, opened: () => running.opened(), finished };
   };
   return {
     opening: () => {
@@ -337,10 +372,16 @@ export function boardSession(ports: BoardPorts): BoardSession {
       readConflicts(ports, dispatch, item);
     },
     video: (dispatch, ask) => {
-      sendVideo(videoDeps(), videos, dispatch, ask);
+      sendVideo(videoDeps(dispatch), videos, dispatch, ask);
+    },
+    make: (dispatch, ask) => {
+      const attach = (follow: VideoAsk): void => {
+        sendVideo(videoDeps(dispatch), videos, dispatch, follow);
+      };
+      sendMake(makeDeps(ports, running), making, dispatch, ask, attach);
     },
     watchVideo: (dispatch, item) => {
-      watchVideo(videoDeps(), videos, dispatch, item, false).catch(() => {
+      watchVideo(videoDeps(dispatch), videos, dispatch, item, false).catch(() => {
         running.halt();
       });
     },

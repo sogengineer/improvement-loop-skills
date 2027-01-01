@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -15,6 +15,37 @@ const FEEDS: Readonly<Record<string, string>> = {
   "/pulls.json": "open.pulls.json",
   "/pull.json": "open.pull.json",
   "/conflict.json": "open.conflict.json",
+  "/make.json": "ready.make.json",
+};
+const MAKE_FEED = "test/fixtures/ready.make.json";
+const MAKE_WINDOWS = [
+  "mkidle",
+  "mkmade",
+  "mkworking",
+  "mkstopped",
+  "mkother",
+  "mkorder",
+  "mkclash",
+  "mkdrop",
+  "mkneeds",
+  "mkreview",
+] as const;
+const MAKE_POSTS: Readonly<Record<string, readonly [number, object]>> = {
+  "/make": [
+    409,
+    {
+      result: "not_ready",
+      needs: [
+        {
+          name: "engine",
+          fix: "声のエンジンを起こすか、~/.config/improvement-loop/board.json の voiceEngine に起こし方を書く",
+        },
+        { name: "browser", fix: "Chrome Headless Shell を手元に置き、filmBrowser に場所を書く" },
+      ],
+      faults: [],
+    },
+  ],
+  "/video": [200, { pick: "p1", name: "video.mp4", size: 7_900_000, public: true }],
 };
 const ENDED_FEED = "scene6.board.json";
 const NAV_OPEN_MAX = 1264;
@@ -52,6 +83,7 @@ const windowKind = z.enum([
   "ended",
   "broken",
   "reply",
+  ...MAKE_WINDOWS,
 ]);
 const windowSchema = windowKind.optional();
 const WINDOW_WIDTHS = [1440, 390];
@@ -167,7 +199,10 @@ function shotsOf(width: number, routes: readonly string[], windowWidths: readonl
           .filter((route) => route.includes("item=") && !route.includes("view="))
           .map((route) => ({ route, nav: false, window: "reply" as const }))
       : [];
-  return [...opened, ...windows, ...lost, ...replies];
+  const making: readonly Shot[] = windowWidths.includes(width)
+    ? item.flatMap((route) => MAKE_WINDOWS.map((window) => ({ route, nav: false, window })))
+    : [];
+  return [...opened, ...windows, ...lost, ...replies, ...making];
 }
 
 const MIME: Readonly<Record<string, string>> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
@@ -180,6 +215,18 @@ const MEASURE = `<script>setTimeout(() => {
   if (asked.has("ask")) document.querySelector(".lb-done-every")?.click();
   if (asked.has("modes")) document.querySelector(".lb-modes-open")?.click();
 }, 2000);
+setTimeout(() => {
+  const asked = new URLSearchParams(location.search);
+  const act = (at) => document.querySelectorAll(".lb-make > .lb-video-acts > button")[at]?.click();
+  if (asked.has("mkorder") || asked.has("mkclash")) act(1);
+  if (asked.has("mkneeds") || asked.has("mkreview")) act(0);
+  if (asked.has("mkdrop")) document.querySelector(".lb-make > .lb-video-acts > .lb-danger")?.click();
+}, 2300);
+setTimeout(() => {
+  const asked = new URLSearchParams(location.search);
+  if (!asked.has("mkorder") && !asked.has("mkclash")) return;
+  for (const one of document.querySelectorAll(".lb-make-dialog [aria-expanded=false]")) one.click();
+}, 2600);
 setTimeout(() => {
   const asked = new URLSearchParams(location.search);
   if (asked.has("ask")) document.querySelector(".lb-pick-bar button:last-of-type")?.click();
@@ -200,7 +247,8 @@ setTimeout(() => {
     + ".lb-merge-note, .lb-merge-note *, .lb-pick-bar, .lb-pick-bar *, .lb-pull-actions, .lb-pull-actions *, "
     + ".lb-pull-foot, .lb-pull-foot *, "
     + ".lb-pull-why, .lb-ask, .lb-ask *, .lb-modes, .lb-modes *, "
-    + ".lb-steer, .lb-steer *:not(.lb-steer-picked *), .lb-notice, .lb-notice *";
+    + ".lb-steer, .lb-steer *:not(.lb-steer-picked *), .lb-notice, .lb-notice *, "
+    + ".lb-make, .lb-make *:not(audio, video), .lb-video-ask, .lb-video-ask *:not(video)";
   const all = [...document.querySelectorAll(spots)];
   const widthOf = (e) => (e.matches("[data-light]") ? e.firstElementChild : e).scrollWidth;
   const out = all.filter((e) => e.clientWidth > 1 && widthOf(e) > e.clientWidth + 1)
@@ -274,6 +322,14 @@ setTimeout(() => {
     && (!asked.has("solve") || seen(".lb-solve .lb-spot"))
     && (!asked.has("foot") || (seen(".lb-pull-foot .lb-solve-open") && document.querySelectorAll(".lb-pull-body a").length >= ${String(LINKS)}))
     && (!asked.has("pick") || seen(".lb-steer-option"))
+    && (!(asked.has("mkorder") || asked.has("mkclash")) || document.querySelectorAll(".lb-make-dialog .lb-make-field").length === 9)
+    && (!asked.has("mkclash") || seen(".lb-make-dialog .lb-make-field [role=alert]"))
+    && (!asked.has("mkdrop") || seen(".lb-confirm .lb-danger"))
+    && (!asked.has("mkneeds") || seen(".lb-ask .lb-make-list > li"))
+    && (!asked.has("mkreview") || seen(".lb-video-ask .lb-make-summary"))
+    && (!asked.has("mkmade") || seen(".lb-make .lb-video-player"))
+    && (!asked.has("mkworking") || seen(".lb-make-steps > li"))
+    && (!(asked.has("mkidle") || asked.has("mkstopped") || asked.has("mkother")) || seen(".lb-make > .lb-video-acts"))
     && (!asked.has("talk") || (seen(".lb-talk-now-body") && seen(".lb-steer-swap") && document.querySelectorAll(".lb-talk-log article").length === 5));
   if (ready !== null) {
     const heights = [["", "false"], ["あ", "false"], ["あ", "true"]].map(([said, some]) => {
@@ -388,13 +444,46 @@ const REFUSED: Readonly<Partial<Record<z.infer<typeof windowKind>, string>>> = {
 
 /** 終わった周の回だけ、全部がマージ済みの見本を配る */
 const feedOf = (path: string, window: Shot["window"], language: Language): string | undefined => {
+  if (path === "/make.json") {
+    return MAKE_FEED;
+  }
   const name = path === "/board.json" && window === "ended" ? ENDED_FEED : FEEDS[path];
   return name === undefined ? undefined : fixtureOf(name, language);
 };
 
+const LONG_WORD = "折れたレシートの合計も読み取れますか".repeat(3);
+
+const sampleSchema = z.looseObject({ made: z.looseObject({ order: z.looseObject({}) }) });
+
+/** 回ごとに、様子の見本を欄の形に替える。PR は開いている中身の見本に合わせる */
+function makeBody(body: string, window: Shot["window"]): string {
+  const sample = sampleSchema.parse(JSON.parse(body));
+  const made = { ...sample.made, number: 226 };
+  const next = { ...made, id: "n1", notes: null };
+  const idle = { status: "idle", made: null, next: null, last: null };
+  const failure = { kind: "voice_unavailable", field: "voice", message: LONG_WORD, resumable: false };
+  const shapes: Readonly<Partial<Record<string, object>>> = {
+    mkidle: idle,
+    mkorder: idle,
+    mkneeds: idle,
+    mkclash: { ...idle, last: { ...made, order: { ...made.order, title: "短い題" } } },
+    mkworking: {
+      status: "working",
+      made: null,
+      next: { ...next, progress: { step: "voice", startedAt: Date.now() - 720_000 } },
+    },
+    mkstopped: { status: "stopped", made: null, next: { ...next, failure } },
+    mkother: { made: { ...made, number: 999 } },
+  };
+  return JSON.stringify({ ...sample, made, last: made, ...shapes[window ?? ""] });
+}
+
 /** EDITS に無い回は、見本のまま配る */
 function feedBody(feed: string, path: string, window: Shot["window"], language: Language): string {
   const body = readFileSync(feed, "utf8");
+  if (path === "/make.json") {
+    return makeBody(body, window);
+  }
   if (window === "ask") {
     return path.startsWith("/pull") ? mergeableText(body) : body;
   }
@@ -404,7 +493,8 @@ function feedBody(feed: string, path: string, window: Shot["window"], language: 
 /** 測る言語は、Chrome の言語によらず保存で決める。追加の指定と送れる引き出しだけ、送る欄の出る頭にする */
 function headOf({ route, window }: Shot, language: Language): string {
   const kept = `<script>localStorage.setItem("loop-board-language", "${language}")</script>`;
-  if (!route.includes("view=steer") && window !== "reply") {
+  const sends = window === "reply" || window === "mkneeds" || window === "mkreview";
+  if (!route.includes("view=steer") && !sends) {
     return `<head>${kept}`;
   }
   return (window === "talk" ? ANSWER_META + keptTalk(route, language) : ANSWER_META) + kept;
@@ -421,6 +511,23 @@ function plannedShots(language: Language): readonly { readonly width: number; re
     ...widths.flatMap((width) => shotsOf(width, routes, windowWidths).map((shot) => ({ width, shot }))),
     ...progress,
   ];
+}
+
+/** 断る回の読みと、解説動画の欄から送る操作には、決めた返りを返して終える */
+function answered(
+  { method, path }: { readonly method: string | undefined; readonly path: string },
+  window: Shot["window"],
+  res: ServerResponse,
+): boolean {
+  if (window !== undefined && REFUSED[window] === path) {
+    res.writeHead(503).end();
+    return true;
+  }
+  const posted = method === "POST" ? MAKE_POSTS[path] : undefined;
+  if (posted !== undefined) {
+    res.writeHead(posted[0], { "content-type": "application/json" }).end(JSON.stringify(posted[1]));
+  }
+  return posted !== undefined;
 }
 
 /** 1つの言語で全部の画面を順に測り、収まらなかった画面を返す */
@@ -460,9 +567,10 @@ async function main(): Promise<number> {
       res.end(body);
     };
     const feed = feedOf(path, opening, language);
-    if (opening !== undefined && REFUSED[opening] === path) {
-      res.writeHead(503).end();
-    } else if (feed !== undefined) {
+    if (answered({ method: req.method, path }, opening, res)) {
+      return;
+    }
+    if (feed !== undefined) {
       send("application/json", feedBody(feed, path, opening, language));
     } else if (path === "/frame") {
       const shot = askedShot(query);

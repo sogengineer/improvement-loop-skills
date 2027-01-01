@@ -28,7 +28,7 @@ func videoCopy(t *testing.T) string {
 	if err != nil || size != 17 || string(start) != "\x00\x00\x00\x18ftypisom" {
 		t.Fatal(size, start, err)
 	}
-	to, err := files.Copy(from)
+	to, err := files.Copy(from, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,8 +59,20 @@ func TestAFolderOrAMissingFileIsNotAVideo(t *testing.T) {
 			t.Error(path)
 		}
 	}
-	if _, err := files.Copy(filepath.Join(t.TempDir(), "none")); err == nil {
+	if _, err := files.Copy(filepath.Join(t.TempDir(), "none"), ""); err == nil {
 		t.Error("無いファイルを写した")
+	}
+}
+
+func TestACopyIntoAFolderStaysInside(t *testing.T) {
+	from := videoCopy(t)
+	into := filepath.Join(t.TempDir(), "job", "copy")
+	to, err := NewVideoFiles().Copy(from, into)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := filepath.Rel(into, to); err != nil || !filepath.IsLocal(rel) {
+		t.Fatal("写しが指定の場所の外", to)
 	}
 }
 

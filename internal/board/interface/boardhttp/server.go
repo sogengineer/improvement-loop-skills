@@ -21,6 +21,7 @@ import (
 
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
+	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/makework"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
@@ -37,8 +38,10 @@ type Server struct {
 	// WHY: nil の起動（ブラウザ版）では、動画の口を開けない
 	Video     *pullflow.VideoFlow
 	PickVideo func() (string, error)
-	Now       func() domain.Instant
-	Log       io.Writer
+	// WHY: アプリは環境を重ねた後でないと状態の場所と loopctl が決まらないので、要求のたびに作る
+	Studio func() (*makework.Studio, error)
+	Now    func() domain.Instant
+	Log    io.Writer
 	// WHY: 出力に書く知らせの言語。空なら日本語
 	Language message.Language
 	mu       sync.Mutex
@@ -46,6 +49,7 @@ type Server struct {
 	merges   chan struct{}
 	videos   chan func(context.Context)
 	picks    map[string]videoTarget
+	heard    sync.Map
 }
 
 type keptLoop struct {
@@ -130,22 +134,12 @@ func (s *Server) web(h http.Handler) *http.Server {
 func (s *Server) handler(g guard) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		guardHeaders(w.Header())
-		if code := g.refuse(r); code != 0 {
+		if code := s.refusal(g, r); code != 0 {
 			s.reply(w, code, refused)
 			return
 		}
 		allow, write := []string{http.MethodGet, http.MethodHead}, false
-		posts := []string{answerPath, instructPath, restartPath, steerPath, requestPath, talkPath}
-		if s.Open != nil {
-			posts = append(posts, openPath)
-		}
-		if s.Flow != nil {
-			posts = append(posts, pullPath, mergePath, settingsPath)
-		}
-		if s.Video != nil {
-			posts = append(posts, videoPath)
-		}
-		if slices.Contains(posts, r.URL.Path) {
+		if slices.Contains(s.posts(), r.URL.Path) {
 			allow, write = []string{http.MethodPost}, true
 		}
 		if !slices.Contains(allow, r.Method) {
@@ -166,12 +160,31 @@ func (s *Server) handler(g guard) http.HandlerFunc {
 			s.json(w, code, value)
 		case s.Video != nil && (path == videoStatusPath || path == videoFilePath):
 			s.videoRead(w, r)
+		case s.Studio != nil && slices.Contains(makeReads, path):
+			s.makeRead(w, r, g)
 		case path == "/" || path == "/index.html":
 			s.index(w, g)
 		default:
 			s.file(w, r)
 		}
 	}
+}
+
+func (s *Server) posts() []string {
+	posts := []string{answerPath, instructPath, restartPath, steerPath, requestPath, talkPath}
+	if s.Open != nil {
+		posts = append(posts, openPath)
+	}
+	if s.Flow != nil {
+		posts = append(posts, pullPath, mergePath, settingsPath)
+	}
+	if s.Video != nil {
+		posts = append(posts, videoPath)
+	}
+	if s.Studio != nil {
+		posts = append(posts, makePath)
+	}
+	return posts
 }
 
 // WHY: レーンの名はループをまたいで重なる。合う key が無いときに1つ目へ送ると、別のループに答えが入る
@@ -229,6 +242,8 @@ func (s *Server) write(r *http.Request, g guard) (int, any) {
 	case openPath, pullPath, mergePath, settingsPath:
 		code, word := s.change(path, key, body)
 		return code, said(word)
+	case makePath:
+		return s.makeWrite(r.Context(), key, body, languageOf(r))
 	}
 	loop, ok := s.loopOf(key)
 	if !ok {

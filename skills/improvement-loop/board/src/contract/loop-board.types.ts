@@ -3,9 +3,12 @@ import type {
   boardSchema,
   ChangeResult,
   conflictsSchema,
+  MakeReply,
+  makeSchema,
   ParsedBoard,
   ParsedConflicts,
   ParsedDetail,
+  ParsedMake,
   ParsedPulls,
   ParsedThemePulls,
   ParsedVideoJobs,
@@ -25,9 +28,11 @@ export type { FreeText } from "./free-text";
 export type { BodyPart } from "./pr-body";
 export type {
   ChangeResult,
+  MakeReply,
   ParsedBoard,
   ParsedConflicts,
   ParsedDetail,
+  ParsedMake,
   ParsedPulls,
   ParsedThemePulls,
   ParsedVideoJobs,
@@ -63,3 +68,10 @@ export type MergeBatch = NonNullable<Pulls["merging"]>;
 export type MergeResult = MergeBatch["items"][number]["result"];
 /** 新設: 一覧の口と詳しい口の、どちらの PR にもある欄（流用しない: ループとレーンは一覧だけが持つ） */
 export type Pull = Omit<Pulls["pulls"][number], "loop" | "lane">;
+export type Make = z.infer<typeof makeSchema>;
+export type MakeJob = NonNullable<Make["made"]>;
+export type MakeOrder = MakeJob["order"];
+export type MakeVoice = Make["voices"]["voices"][number];
+export type MakeNeed = Extract<MakeReply, { kind: "notReady" }>["needs"][number];
+export type MakeFault = Extract<MakeReply, { kind: "notReady" }>["faults"][number];
+export type MakeRefusal = Extract<MakeReply, { kind: "refused" }>["why"];

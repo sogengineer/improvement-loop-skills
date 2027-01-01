@@ -14,6 +14,7 @@ export type VideoActionsProps = {
   readonly view: VideoView;
   readonly onVideo: DoneMoves["onVideo"];
   readonly onVideoScreen: DoneMoves["onVideoScreen"];
+  readonly embedded?: boolean;
 };
 
 type Panel = Extract<VideoView, { kind: "panel" }>;
@@ -151,20 +152,28 @@ function Body({ view }: { readonly view: Panel }): ReactNode {
   }
 }
 
-/** 解説動画を付ける・差し替える・外す欄。ブラウザ版は、できる所を1文で出す */
-export function VideoActions({ view, onVideo, onVideoScreen }: VideoActionsProps): ReactNode {
+/** 解説動画を付ける・差し替える・外す欄。embedded は作る欄の中で、見出しと PR の選びを重ねない */
+export function VideoActions({ view, onVideo, onVideoScreen, embedded = false }: VideoActionsProps): ReactNode {
   const { VIDEO } = useCopy();
   if (view.kind === "appOnly") {
     return <p className="lb-pull-why">{VIDEO.appOnly}</p>;
+  }
+  const parts = (
+    <>
+      <Body view={view} />
+      <Buttons view={view} onVideo={onVideo} onVideoScreen={onVideoScreen} />
+      {view.status !== null && <VideoNoteLine status={view.status} />}
+      <After view={view} onVideo={onVideo} />
+    </>
+  );
+  if (embedded) {
+    return parts;
   }
   return (
     <section className="lb-video">
       <h3>{VIDEO.heading}</h3>
       {view.choices.length > 0 && <Picker view={view} onVideoScreen={onVideoScreen} />}
-      <Body view={view} />
-      <Buttons view={view} onVideo={onVideo} onVideoScreen={onVideoScreen} />
-      {view.status !== null && <VideoNoteLine status={view.status} />}
-      <After view={view} onVideo={onVideo} />
+      {parts}
     </section>
   );
 }

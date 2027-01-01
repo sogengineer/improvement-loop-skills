@@ -10,6 +10,7 @@ import {
   httpTalkSink,
   openOutside,
 } from "@/infrastructure/http-board-source";
+import readyMake from "../fixtures/ready.make.json";
 import { RAW, rawConflicts, rawDetail, rawPulls } from "../support/boards";
 
 type Call = { readonly url: string; readonly init: RequestInit };
@@ -411,5 +412,53 @@ describe("解説動画の口", () => {
     stubToken("t");
     stubFetch(() => Promise.reject(new Error("x")));
     expect(await httpChangeSink.video(ask)).toEqual({ kind: "lost", result: "unreachable" });
+  });
+});
+
+const bodyOf = (calls: readonly Call[]): unknown => {
+  const body = calls[0]?.init.body;
+  return typeof body === "string" ? JSON.parse(body) : null;
+};
+
+describe("解説動画を作る口", () => {
+  const item = { loop: "a b", lane: "r1/a" };
+  const sent = async (ask: Parameters<typeof httpChangeSink.make>[0]): Promise<unknown[]> => {
+    stubToken("t");
+    const calls = stubFetch(() => Promise.resolve(respond(202, { result: "started" })));
+    await httpChangeSink.make(ask);
+    return [calls[0]?.url, bodyOf(calls)];
+  };
+
+  it("様子をキャッシュを使わずに取る", async () => {
+    const calls = stubFetch(() => Promise.resolve(respond(200, readyMake)));
+    expect((await httpBoardSource.fetchMake()).kind).toBe("ok");
+    expect(calls.map((c) => c.url)).toEqual(["make.json"]);
+  });
+
+  it("受ける欄だけを送る。やめるは番号だけで、続けて付ける操作は送らない", async () => {
+    const follow = { act: "chooseMade", item, number: 1, repo: "o/r", replacing: false, id: "m" } as const;
+    expect(await sent({ act: "stop", item, id: "n", follow })).toEqual(["make?loop=a%20b", { act: "stop", id: "n" }]);
+    expect(await sent({ act: "sample", item, speaker: "3", speed: 1 })).toEqual([
+      "make?loop=a%20b",
+      { lane: "r1/a", act: "sample", speaker: "3", speed: 1 },
+    ]);
+  });
+
+  it("できた動画を載せる操作は、番号を付けて付ける口へ送る", async () => {
+    stubToken("t");
+    const calls = stubFetch(() => Promise.resolve(respond(409, { result: "stale" })));
+    await httpChangeSink.video({ act: "chooseMade", item, number: 1, repo: "o/r", replacing: false, id: "m" });
+    expect(bodyOf(calls)).toEqual({
+      lane: "r1/a",
+      act: "choose-made",
+      number: 1,
+      pick: "",
+      id: "m",
+    });
+  });
+
+  it("合言葉が無ければ送らずに断りにする", async () => {
+    stubToken(null);
+    expect(await httpChangeSink.make({ act: "voices", item })).toEqual({ kind: "lost", result: "refused" });
   });
 });

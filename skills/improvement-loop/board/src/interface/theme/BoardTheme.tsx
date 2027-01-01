@@ -11,6 +11,7 @@ import "./shell.css";
 import "./kanban.css";
 import "./done.css";
 import "./video.css";
+import "./make.css";
 import "./merge.css";
 import "./solve.css";
 import "./steer.css";

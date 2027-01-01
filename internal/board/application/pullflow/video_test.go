@@ -98,6 +98,7 @@ type fakeVideoFiles struct {
 	broken  bool
 	dropped []string
 	copies  int
+	into    string
 	// WHY: 元のファイルと写しで違う中身を返し、確かめた後の差し替えを起こす
 	grown, cut bool
 }
@@ -114,8 +115,9 @@ func (s *fakeVideoFiles) Inspect(path string) (int64, []byte, error) {
 	return s.size, []byte(s.start), nil
 }
 
-func (s *fakeVideoFiles) Copy(string) (string, error) {
+func (s *fakeVideoFiles) Copy(_, dir string) (string, error) {
 	s.copies++
+	s.into = dir
 	return fmt.Sprintf("/tmp/c%d/video-%d.mp4", s.copies, s.copies), nil
 }
 

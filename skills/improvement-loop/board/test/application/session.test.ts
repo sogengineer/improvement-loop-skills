@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { type ScreenAction, type ScreenState, screenReducer } from "@/application/screen-state";
 import { type BoardPorts, boardSession } from "@/application/use-cases/board-session.use-case";
 import { readOrder } from "@/application/use-cases/poll-board.use-case";
+import { FreeText } from "@/contract/free-text";
+import { parseMake } from "@/contract/loop-board.schema";
 import { detailKey, openDetail } from "@/domain/open-detail";
 import { POLL_BASE_MS } from "@/domain/poll-delay";
 import type { BoardFetch, DetailFetch, PullFetch, PullsFetch } from "@/domain/poll-plan";
 import { formatRoute } from "@/domain/route";
 import type { SendRequest } from "@/domain/sending";
+import readyMake from "../fixtures/ready.make.json";
 import { boardOf, detailOf, loopOf, NOW, themePullsOf } from "../support/boards";
 import {
   FAKE_ALERT_TEXT,
@@ -778,5 +781,63 @@ describe("解説動画の手順", () => {
     }, item);
     await settle();
     expect(given.source.videosFor).toHaveLength(1);
+  });
+});
+
+describe("解説動画の様子", () => {
+  const open = `#item=a&in=k&view=done`;
+
+  it("完了の画面で要求を開いている間だけ読み、付けた後と作る操作の後も読み直す", async () => {
+    const given = ports();
+    const source = fakeSource([], undefined, undefined, undefined, undefined, [{ kind: "ok", jobs: [] }]);
+    const session = boardSession({ ...given, source, urlHash: fakeLocation(open) });
+    const actions: ScreenAction[] = [];
+    const dispatch = (action: ScreenAction): void => {
+      actions.push(action);
+    };
+    const item = { loop: "k", lane: "a" };
+    session.read(dispatch, openDetail(item, true));
+    session.read(dispatch, openDetail(item, false));
+    expect(source.made()).toBe(1);
+    session.make(dispatch, { act: "stop", item, id: "n" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    session.make(dispatch, {
+      act: "stop",
+      item,
+      id: "n",
+      follow: { act: "chooseMade", item, number: 1, repo: "o/r", replacing: false, id: "m" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(source.made()).toBe(3);
+    expect(actions.map((action) => action.type)).toContain("videoAsked");
+  });
+
+  it("付ける作業が終わると読み直し、入れる所で投げても止まる", async () => {
+    const given = ports();
+    const item = { loop: "k", lane: "a" };
+    const job = {
+      number: 1,
+      turn: 1,
+      act: "attach",
+      result: "",
+      others: "",
+      refused: "",
+      said: new FreeText(""),
+    } as const;
+    const jobs = [true, false].map((working) => ({ kind: "ok" as const, jobs: [{ ...job, working }] }));
+    const made = parseMake(readyMake);
+    const source = fakeSource([], undefined, undefined, undefined, undefined, jobs, made);
+    const session = boardSession({ ...given, source, urlHash: fakeLocation(open) });
+    let heard = 0;
+    const dispatch = (action: ScreenAction): void => {
+      if (action.type === "makeHeard") {
+        heard += 1;
+        throw new Error("x");
+      }
+    };
+    session.watchVideo(dispatch, item);
+    session.read(dispatch, openDetail(item, true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(heard).toBeGreaterThan(0);
   });
 });

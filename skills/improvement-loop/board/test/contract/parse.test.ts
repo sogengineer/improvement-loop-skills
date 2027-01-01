@@ -5,6 +5,8 @@ import {
   parseChangeReply,
   parseConflicts,
   parseLoopBoard,
+  parseMake,
+  parseMakeReply,
   parsePulls,
   parseSendReply,
   parseSteerDrafts,
@@ -16,6 +18,7 @@ import {
   parseVideoJobs,
   parseVideoReply,
 } from "@/contract/loop-board.schema";
+import readyMake from "../fixtures/ready.make.json";
 import {
   boardOf,
   detailOf,
@@ -30,6 +33,7 @@ import {
   rawRunningRound,
   runningRound,
   themePullsOf,
+  themePullsWith,
 } from "../support/boards";
 
 /** 自由文を字に戻して、JSON の見本と比べられる形にする */
@@ -211,7 +215,8 @@ describe("theme.json の契約", () => {
 
   for (const name of ["returned", "asking"] as const) {
     it(`${name}: 読めて、全部の欄が残る`, () => {
-      expect(plain(detailOf(name))).toEqual(rawDetail(name));
+      const raw = rawDetail(name);
+      expect(plain(detailOf(name))).toEqual({ ...raw, candidates: raw["criteria"] });
     });
   }
 
@@ -549,5 +554,70 @@ describe("会話の口の返り", () => {
     for (const broken of [null, [1], "x"]) {
       expect(parseTalks(broken)).toEqual({});
     }
+  });
+});
+
+describe("make.json の契約", () => {
+  const made = (over: Readonly<Record<string, unknown>> = {}) => parseMake({ ...readyMake, ...over });
+
+  it("できた動画の注文・違う所・決めたこと・場面を読む", () => {
+    const read = made();
+    expect(read.kind === "ok" ? read.make.made?.notes?.scenes?.map((scene) => scene.start_sec) : null).toEqual([
+      0, 65.5,
+    ]);
+  });
+
+  it("版の違いと形の違いを分け、エージェントが崩した並びと声の無い一覧は無いことにする", () => {
+    expect(made({ schema: 3 }).kind).toBe("newerSchema");
+    expect(made({ status: "mystery" }).kind).toBe("badShape");
+    const notes = { decisions: 1, differences: null, scenes: [{}], unchecked: null };
+    const read = made({ made: { ...readyMake.made, notes }, voices: { engine: "", voices: null } });
+    expect(read.kind === "ok" ? [read.make.made?.notes, read.make.voices.voices] : null).toEqual([
+      { decisions: null, differences: null, scenes: null, unchecked: null },
+      [],
+    ]);
+  });
+});
+
+describe("解説動画を作る口の返り", () => {
+  const voices = { engine: "E", voices: [] };
+
+  it("番号と本文が合うときだけ受ける", () => {
+    expect(parseMakeReply(202, { result: "started" })).toEqual({ kind: "started" });
+    expect(parseMakeReply(200, { result: "recorded" })).toEqual({ kind: "recorded" });
+    expect(parseMakeReply(200, { result: "preparing", why: "", voices })).toMatchObject({ kind: "voice" });
+    expect(parseMakeReply(409, { result: "busy" })).toEqual({ kind: "refused", why: "busy" });
+    expect(parseMakeReply(409, { result: "mystery" })).toEqual({ kind: "lost", result: "failed" });
+    expect(parseMakeReply(500, { result: "failed" })).toEqual({ kind: "lost", result: "failed" });
+    expect(parseMakeReply(403, null)).toEqual({ kind: "lost", result: "refused" });
+  });
+
+  it("足りない物と注文の誤りを持つ", () => {
+    const needs = [{ name: "ffmpeg", fix: "入れる" }];
+    expect(parseMakeReply(409, { result: "not_ready", needs, faults: null })).toEqual({
+      kind: "notReady",
+      needs,
+      faults: [],
+    });
+    const read = parseMakeReply(409, { result: "not_ready", needs: [], faults: [{ field: "title", message: "長い" }] });
+    expect(read.kind === "notReady" ? read.faults.map((fault) => fault.field) : null).toEqual(["title"]);
+  });
+
+  it("できた動画を載せる口の断りは、付ける手順の語に寄せる", () => {
+    expect(parseVideoReply(409, { result: "stale" })).toEqual({ kind: "refused", why: "changed" });
+    expect(parseVideoReply(409, { result: "attaching" })).toEqual({ kind: "refused", why: "busy" });
+    expect(parseVideoReply(409, {})).toEqual({ kind: "lost", result: "failed" });
+  });
+});
+
+describe("PR の概要の初めの文", () => {
+  const summary = (body: string): string => themePullsWith({ body }).pulls[0]?.summary ?? "";
+
+  it("見出し・図・コメントを飛ばして、初めの文だけを取る", () => {
+    const body = "<!-- m -->\n## 概要\n\n```mermaid\ngraph\n```\n- **一覧**を速くする。次の文";
+    expect(summary(body)).toBe("一覧を速くする。");
+    expect(summary("Faster list. More.")).toBe("Faster list.");
+    expect(summary("v1.2 の一覧")).toBe("v1.2 の一覧");
+    expect(summary("## 見出しだけ")).toBe("");
   });
 });

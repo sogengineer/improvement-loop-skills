@@ -1,10 +1,14 @@
 import { Button } from "@astryxdesign/core/Button";
-import { type ReactNode, type SyntheticEvent, useId } from "react";
+import { type ReactNode, type RefObject, type SyntheticEvent, useId, useRef } from "react";
+import type { MakeJob } from "@/contract/loop-board.types";
 import { canAttach, type PlayedRange, type VideoDialogState } from "@/domain/video";
+import { madeNotes } from "@/domain/views/make.view";
 import { useCopy } from "@/interface/app/CopyContext";
 import { BoardDialog } from "@/interface/parts/BoardDialog";
 import { ConfirmDialog } from "@/interface/parts/ConfirmDialog";
 import type { DoneMoves } from "@/interface/parts/DoneList";
+import { MadeNotes } from "@/interface/parts/MadeNotes";
+import { MadeScenes } from "@/interface/parts/MadeScenes";
 import { Prose } from "@/interface/parts/Prose";
 import { VideoNoteLine } from "@/interface/parts/VideoActions";
 
@@ -16,7 +20,14 @@ const rangesOf = ({ played }: HTMLVideoElement): readonly PlayedRange[] =>
   Array.from({ length: played.length }, (_, i): PlayedRange => [played.start(i), played.end(i)]);
 
 /** 見終えたかは再生した範囲で決めるので、動いた・止まった・終わったのたびに知らせる */
-function Player({ dialog, onVideoScreen }: { readonly dialog: Review } & Pick<Moves, "onVideoScreen">): ReactNode {
+function Player({
+  dialog,
+  onVideoScreen,
+  player,
+}: { readonly dialog: Review; readonly player: RefObject<HTMLVideoElement | null> } & Pick<
+  Moves,
+  "onVideoScreen"
+>): ReactNode {
   const { VIDEO } = useCopy();
   const report = ({ currentTarget }: SyntheticEvent<HTMLVideoElement>): void => {
     onVideoScreen({ type: "videoPlayed", ranges: rangesOf(currentTarget), duration: currentTarget.duration });
@@ -24,7 +35,9 @@ function Player({ dialog, onVideoScreen }: { readonly dialog: Review } & Pick<Mo
   return (
     <video
       key={dialog.review.pick}
+      ref={player}
       className="lb-video-player"
+      {...(dialog.made === undefined ? {} : { "data-wide": "" })}
       controls
       preload="metadata"
       src={`video.mp4?pick=${encodeURIComponent(dialog.review.pick)}`}
@@ -119,21 +132,46 @@ function Waiting({ dialog, id }: { readonly dialog: Review; readonly id: string 
   );
 }
 
+/** 作った動画の見直しには、違う所・決めたこと・場面の一覧を添える */
+function Notes({
+  dialog,
+  made,
+  player,
+}: {
+  readonly dialog: Review;
+  readonly made: MakeJob | null;
+  readonly player: RefObject<HTMLVideoElement | null>;
+}): ReactNode {
+  if (made === null || dialog.made !== made.id) {
+    return null;
+  }
+  const notes = madeNotes(made);
+  return (
+    <>
+      <MadeNotes notes={notes} />
+      <MadeScenes scenes={notes.scenes} player={player} />
+    </>
+  );
+}
+
 function Ask({
   dialog,
+  made,
   onVideo,
   onVideoScreen,
   onClose,
-}: Moves & { readonly dialog: Review; readonly onClose: () => void }): ReactNode {
+}: Moves & { readonly dialog: Review; readonly made: MakeJob | null; readonly onClose: () => void }): ReactNode {
   const { VIDEO } = useCopy();
   const why = useId();
+  const player = useRef<HTMLVideoElement>(null);
   return (
     <div className="lb-confirm lb-ask lb-video-ask">
       <h2>{dialog.replacing ? VIDEO.replaceTitle : VIDEO.attachTitle}</h2>
       <Facts dialog={dialog} />
       <p>{VIDEO.keepsFile}</p>
       <Waiting dialog={dialog} id={why} />
-      <Player dialog={dialog} onVideoScreen={onVideoScreen} />
+      <Player dialog={dialog} onVideoScreen={onVideoScreen} player={player} />
+      <Notes dialog={dialog} made={made} player={player} />
       {dialog.note !== null && (
         <VideoNoteLine
           status={dialog.note.kind === "sending" ? { kind: "working", act: dialog.note.act } : dialog.note}
@@ -147,9 +185,10 @@ function Ask({
 /** 解説動画の確かめの窓。付ける前の見直しと、本文から外す前の確かめ */
 export function VideoDialog({
   dialog,
+  made,
   onVideo,
   onVideoScreen,
-}: Moves & { readonly dialog: VideoDialogState | null }): ReactNode {
+}: Moves & { readonly dialog: VideoDialogState | null; readonly made: MakeJob | null }): ReactNode {
   const { VIDEO } = useCopy();
   const review = dialog?.kind === "review" ? dialog : null;
   const close = (): void => {
@@ -172,7 +211,9 @@ export function VideoDialog({
         role="alertdialog"
         aria-label={review?.replacing === true ? VIDEO.replaceTitle : VIDEO.attachTitle}
       >
-        {review !== null && <Ask dialog={review} onVideo={onVideo} onVideoScreen={onVideoScreen} onClose={close} />}
+        {review !== null && (
+          <Ask dialog={review} made={made} onVideo={onVideo} onVideoScreen={onVideoScreen} onClose={close} />
+        )}
       </BoardDialog>
       <ConfirmDialog
         isOpen={dialog?.kind === "remove"}

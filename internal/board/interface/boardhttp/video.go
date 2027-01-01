@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,8 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/boardview"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/application/pullflow"
 	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/pulls"
+	"github.com/sogengineer/improvement-loop-skills/internal/board/domain/videomake"
+	"github.com/sogengineer/improvement-loop-skills/internal/board/infrastructure/makework"
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
@@ -28,8 +31,9 @@ const (
 	videoQueued   = 64
 	videoCanceled = "canceled"
 
-	videoChoose = "choose"
-	videoCancel = "cancel"
+	videoChoose     = "choose"
+	videoChooseMade = "choose-made"
+	videoCancel     = "cancel"
 )
 
 // WHY: ファイルの場所の欄を持たせない。受けると手元のどのファイルも上げられる
@@ -39,6 +43,7 @@ type videoAsked struct {
 	Number int    `json:"number"`
 	Pick   string `json:"pick"`
 	Seen   string `json:"seen"`
+	ID     string `json:"id"`
 }
 
 type videoTarget struct {
@@ -73,6 +78,11 @@ func (s *Server) video(loop boardview.LoopSource, body []byte, language message.
 	switch asked.Act {
 	case videoChoose:
 		return s.chooseVideo(target)
+	case videoChooseMade:
+		if s.Studio == nil {
+			break
+		}
+		return s.chooseMade(target, asked.ID)
 	case string(pullflow.VideoAttach):
 		// WHY: 選びと違う PR の番号を通すと、画面に出した PR と別の PR に付く
 		if !s.pickedFor(asked.Pick, target) {
@@ -129,17 +139,22 @@ func (s *Server) chooseVideo(target videoTarget) (int, any) {
 	if path == "" {
 		return http.StatusOK, said(videoCanceled)
 	}
-	review, why := s.Video.Choose(target.repo, target.number, path)
-	if why != pulls.VideoAccepted {
-		return videoRefused(why)
+	return s.chosen(target)(s.Video.Choose(target.repo, target.number, path))
+}
+
+func (s *Server) chosen(target videoTarget) func(pullflow.VideoReview, pulls.VideoRefusal) (int, any) {
+	return func(review pullflow.VideoReview, why pulls.VideoRefusal) (int, any) {
+		if why != pulls.VideoAccepted {
+			return videoRefused(why)
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.picks == nil {
+			s.picks = map[string]videoTarget{}
+		}
+		s.picks[review.Pick] = target
+		return http.StatusOK, review
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.picks == nil {
-		s.picks = map[string]videoTarget{}
-	}
-	s.picks[review.Pick] = target
-	return http.StatusOK, review
 }
 
 func (s *Server) pickedFor(pick string, target videoTarget) bool {
@@ -227,6 +242,11 @@ func (s *Server) videoFile(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, http.StatusNotFound, refused)
 		return
 	}
+	s.media(w, r, path, "video/mp4")
+}
+
+// WHY: ServeContent が範囲つきの読みに答える。スマホの再生と場面への移動はこれを使う
+func (s *Server) media(w http.ResponseWriter, r *http.Request, path, kind string) {
 	f, err := os.Open(path)
 	if err != nil {
 		s.sayError(err)
@@ -236,7 +256,52 @@ func (s *Server) videoFile(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		_ = f.Close() // WHY: 読むだけのファイル。閉じる誤りで失う物は無い
 	}()
-	w.Header().Set("Content-Type", "video/mp4")
+	w.Header().Set("Content-Type", kind)
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// WHY: 番号の動画がこの PR の物でないと、別の PR に付く。写すのは付けるロックを持つ間だけ
+func (s *Server) chooseMade(target videoTarget, id string) (int, any) {
+	studio, err := s.Studio()
+	if err != nil {
+		return s.makeFailed(err)
+	}
+	if !s.holdsPull(studio, id, target) {
+		return http.StatusConflict, said(string(videomake.RefusedStale))
+	}
+	held, done, why, err := studio.Flow.Attach(id)
+	switch {
+	case err != nil:
+		return s.makeFailed(err)
+	case why != videomake.Accepted:
+		return http.StatusConflict, said(string(why))
+	}
+	defer s.settle(done, false)
+	made := pullflow.VideoMade{Dir: filepath.Join(held.Dir, "copy"), Head: held.Head, Hold: s.holdMade(studio, id)}
+	return s.chosen(target)(s.Video.ChooseMade(target.repo, target.number, held.Video, made))
+}
+
+func (s *Server) holdMade(studio *makework.Studio, id string) func() (func(bool), pulls.VideoRefusal) {
+	return func() (func(bool), pulls.VideoRefusal) {
+		_, done, why, err := studio.Flow.Attach(id)
+		switch {
+		case err != nil:
+			s.sayError(err)
+		case why == videomake.RefusedStale:
+			return nil, pulls.VideoNoPick
+		case why == videomake.Accepted:
+			return func(attached bool) {
+				s.settle(done, attached)
+				s.sweepEngine(studio)
+			}, pulls.VideoAccepted
+		}
+		return nil, pulls.VideoBusy
+	}
+}
+
+func (s *Server) settle(done func(bool) error, attached bool) {
+	if err := done(attached); err != nil {
+		s.sayError(err)
+	}
 }

@@ -2,6 +2,7 @@ import type {
   ParsedBoard,
   ParsedConflicts,
   ParsedDetail,
+  ParsedMake,
   ParsedPulls,
   ParsedThemePulls,
   ParsedVideoJobs,
@@ -25,6 +26,9 @@ export type PullFetch = ParsedThemePulls | { readonly kind: "failed" };
 
 /** 新設: video.json を取りに行った結果（流用しない: 中身の形が違う） */
 export type VideoFetch = ParsedVideoJobs | { readonly kind: "failed" };
+
+/** 新設: make.json を取りに行った結果（流用しない: 中身の形が違う） */
+export type MakeFetch = ParsedMake | { readonly kind: "failed" };
 
 /** 新設: conflict.json を取りに行った結果（流用しない: 中身の形が違う） */
 export type ConflictsFetch = ParsedConflicts | { readonly kind: "failed" };

@@ -53,7 +53,11 @@ func (f *VideoFlow) attach(ctx context.Context, pick *videoPick, heading string)
 	if refused := f.refusalBeforeUpload(pick, before); refused != pulls.VideoAccepted {
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: refused}
 	}
-	body, ok := pulls.WithVideo(before.Text(), before.Head(), heading, filepath.Base(pick.file))
+	head := pick.made.Head
+	if head == "" {
+		head = before.Head()
+	}
+	body, ok := pulls.WithVideo(before.Text(), head, heading, filepath.Base(pick.file))
 	if !ok {
 		return VideoJob{Result: pulls.VideoUnchanged, Refused: pulls.VideoMarksBad}
 	}

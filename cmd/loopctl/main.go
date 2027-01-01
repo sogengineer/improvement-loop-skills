@@ -36,6 +36,7 @@ func commands() map[string]command {
 		"status":   runStatus,
 		"steer":    runSteer,
 		"step":     runStep,
+		"video":    boardcli.Video,
 	}
 }
 
