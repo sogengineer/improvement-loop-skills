@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/reply"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/wrap/shape"
@@ -144,7 +145,8 @@ func (e *Engine) ticket(p progress.Progress, s step.Start, lane domain.Lane) Tic
 	model, seat := e.opts.Models[id], SeatMain
 	if id == domain.StepReview {
 		seat = SeatIndependent
-		if lane.LastEnd() == domain.UsageLimit && lane.Seat() == SeatIndependent && e.opts.Fallback != "" {
+		// WHY: 「もう一度」は再スケジュールの数を0に戻すので、数を見ないと前の上限の続きで代わりの席になる
+		if lane.LastEnd() == domain.UsageLimit && lane.Seat() == SeatIndependent && e.opts.Fallback != "" && lane.Rescheduled() > 0 || e.silent(lane) {
 			model, seat = e.opts.Fallback, SeatFallback
 		}
 	}
@@ -236,13 +238,17 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 		return entryOf(end.WithNote(v.Why()).WithMovedTree(v.MovedTree())), nil
 	case domain.UsageLimit, domain.ProviderDown:
 		switch {
-		case out.Reason == domain.UsageLimit && e.replaceable(run, issued):
+		case e.replaceable(run, issued):
 			wake = stamp.At()
 		case wake == 0:
 			wake = stamp.At().Add(domain.DefaultLimits().Wait())
 		}
 		return entryOf(domain.NewDeferredEntry(stamp, run, out.Reason, wake)), nil
 	case domain.ReplyRefused:
+		// WHY: 読めない返事まで形の断りにすると、壊れた CLI を同じ席で起こし直し続けて人に上がる
+		if e.replaceable(run, issued) && out.Reply != "" && !reply.ExtractReadable(out.Reply) {
+			break
+		}
 		return entryOf(domain.NewReapedEntry(stamp, run, domain.ReplyRefused, false).WithNote(strings.Join(out.Refusal, "\n"))), nil
 	case domain.PermissionDenied:
 		return entryOf(domain.NewReapedEntry(stamp, run, domain.PermissionDenied, false).WithNote(strings.Join(out.Denied, "\n"))), nil
@@ -253,6 +259,22 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 // WHY: 独立レビューの席に限らないと、代わりの席も上限のとき、待たずに起こし直し続ける
 func (e *Engine) replaceable(run domain.Run, issued domain.Entry) bool {
 	return run.Step() == domain.StepReview && issued.Seat() == SeatIndependent && e.opts.Fallback != ""
+}
+
+// WHY: 通過判定と「もう一度」で試行と再スケジュールの数が0に戻るので、次の回は元の席から始まる
+func (e *Engine) silent(lane domain.Lane) bool {
+	if e.opts.Fallback == "" || lane.TriesAt(domain.StepReview)+lane.Rescheduled() == 0 {
+		return false
+	}
+	switch lane.LastEnd() {
+	case domain.NoReply, domain.LeaseExpired, domain.ProviderDown, domain.PermissionDenied:
+		return lane.Seat() == SeatIndependent || lane.Seat() == SeatFallback
+	case domain.ReplyRefused, domain.RunnerGone:
+		return lane.Seat() == SeatFallback
+	case domain.UsageLimit, domain.ReplyRecorded:
+		return false
+	}
+	return false
 }
 
 func entryOf(e domain.Entry) *domain.Entry {

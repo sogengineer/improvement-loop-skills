@@ -188,3 +188,19 @@ func TestEngineStepsTakeCollectedFieldsAsShapeOnly(t *testing.T) {
 		t.Errorf("欄が全部エンジンの集める物なので、空でも受ける: %v", problems)
 	}
 }
+
+func TestAReplyIsReadableOnlyWhenAJSONObjectCanBeTakenOut(t *testing.T) {
+	for reply, want := range map[string]bool{
+		"返事の本文だけ":                             false,
+		"<loop-result>{}</loop-result>":       false,
+		"```loop-result\n{\"review\":\n```":   false,
+		"```loop-result\n[1]\n```":            false,
+		"```loop-result\n{\"review\":1}\n```": true,
+		fenced(`{"unknown":true}`):            true,
+		"":                                    false,
+	} {
+		if got := ExtractReadable(reply); got != want {
+			t.Errorf("%q: %v（期待 %v）", reply, got, want)
+		}
+	}
+}
