@@ -39,7 +39,7 @@ description: "実装ブランチの差分を、別系統の CLI（例: codex を
 ## 手順
 
 1. 下の「依頼文の作り方」で依頼文を作り、`<reports-dir>/review/prompt-<theme>.md` に保存する。
-2. worktree（ブランチ `<branch>`）で `<second-opinion-command>` を1回起こす（例: `<second-opinion-command> "$(cat <reports-dir>/review/prompt-<theme>.md)" > <reports-dir>/review/r<N>-second-<theme>-<k>.md`）。
+2. worktree（ブランチ `<branch>`）で `<second-opinion-command>` を1回起こす（待ち方と返答が無いときは「別系統が使えないとき」。例: `<second-opinion-command> "$(cat <reports-dir>/review/prompt-<theme>.md)" > <reports-dir>/review/r<N>-second-<theme>-<k>.md`）。
 3. 指摘を `references/review-summary.md` の形で `<reports-dir>/r<N>-review-summary-<theme>.md` に突き合わせる。
    - 独立性は `別系統`。深刻度は報告を引き写さず、一次情報を読んで自分で決める。
    - 「種類」の列と「テーマごとの判定」の節は「なし」と書く。
@@ -56,7 +56,18 @@ description: "実装ブランチの差分を、別系統の CLI（例: codex を
 
 ## 別系統が使えないとき
 
-第二意見ごとに新しいセッション（サブエージェント）を1つ起こし、同じ依頼文を渡す。依頼文の冒頭の「このリポジトリ」の後ろに、差分のある worktree の絶対パスを書き足す（起こした場所が担当に伝わらないため）。返答は起こす側が出力先に保存する。独立性を「同モデル別セッション」とし、PR に「別系統でない」と書き、切り替えたことを報告に書く。
+`<second-opinion-command>` は、再レビューも含めて毎回裏で起こし、待つのは20分まで。次のどれかなら、Claude の Fable に替える。
+
+- コマンドが無い・起動できない
+- 0以外で終わった
+- 出力が空
+- 20分を過ぎた（自分が起こしたプロセスだけを止める）
+
+替え方:
+
+- 新しいサブエージェント（モデル `fable`）に、同じ依頼文を1回だけ渡す。依頼文の冒頭の「このリポジトリ」の後ろに、差分のある worktree の絶対パスを書き足す（起こした場所が伝わらないため）。返答は起こす側が出力先に保存する。そのレビューでは元の CLI を起こし直さない。
+- 突き合わせと報告に、Fable に替えたこと・訳（上のどれか）・Fable が見たことを書き、独立性を `同モデル別セッション` とする。PR には「別系統でない」とも書く。
+- Fable も20分までに返答しない（エラー・空を含む）ときは、替え直さず、独立レビューが取れなかったと突き合わせと報告に書いて、利用者に聞く。
 
 ## 依頼文の作り方
 
