@@ -26,7 +26,7 @@ func silenceEnd(t *testing.T, e *Engine, f *fakeFiles, entries []domain.Entry, t
 		token := rec.Lane(tk.Lane).Token() + 1
 		stamp := domain.NewStamp(f.now(), tk.Round, tk.Lane, token)
 		return append(entries, domain.NewIssuedEntry(stamp, tk.Run, stamp.At().Add(domain.Minute)).WithSeat(tk.Model, tk.Seat),
-			domain.NewSpawnedEntry(stamp, domain.NewGroup(9, "s")), domain.NewReapedEntry(stamp, tk.Run, reason, false))
+			domain.NewSpawnedEntry(stamp, domain.NewGroup(9, "s")), e.HandOver(domain.NewReapedEntry(stamp, tk.Run, reason, false), tk.Seat))
 	}
 	return runTicket(t, e, f, entries, tk, func(o shape.Order) shape.Outcome {
 		out := shape.Outcome{Lane: o.Lane, Token: o.Token, Step: o.Step, Reason: reason, Usage: domain.NewMissingUsage("not_reported")}
@@ -138,4 +138,47 @@ func TestAnUnreadableReplyIsANoReplyOnlyOnTheIndependentSeatWithAFallback(t *tes
 			t.Errorf("%+v: 終了理由 %s・note %q・次の席 %s", c, last.Reason(), last.Note(), next.Seat)
 		}
 	}
+}
+
+// WHY: 指摘で戻すと試行の数が残るので、次の回の返答なしも数えると代わりの席が起きる前に上限に着く
+func TestASilentReviewAfterFindingsStillHandsOverToTheFallbackSeat(t *testing.T) {
+	for _, reason := range silenceOnly() {
+		t.Run(string(reason), func(t *testing.T) {
+			f := newFakeFiles()
+			e := engineWith(f, "fable")
+			entries := toReview(t, e, f)
+			for round := 1; round <= 3; round++ {
+				entries = silenceToReview(t, e, f, entries)
+				var tk Ticket
+				entries, tk = silenceNext(t, e, f, entries)
+				if tk.Seat != SeatIndependent || tk.Model != "codex" {
+					t.Fatalf("%d 回目の最初の席 %s・%s", round, tk.Seat, tk.Model)
+				}
+				entries = silenceEnd(t, e, f, entries, tk, reason, "")
+				var escalated bool
+				if entries, escalated = silenceEscalate(f, entries); escalated {
+					t.Fatalf("%d 回目: 代わりの席が起きる前に人に上がる %s", round, entries[len(entries)-1].Cause())
+				}
+				entries, tk = silenceNext(t, e, f, entries)
+				if tk.Seat != SeatFallback {
+					t.Fatalf("%d 回目で代わりの席へ移らない %s", round, tk.Seat)
+				}
+				entries = runTicket(t, e, f, entries, tk, silenceWithFinding)
+			}
+		})
+	}
+}
+
+// WHY: 指摘で戻した後は実装と検査を通してから、次の独立レビューの券が出る
+func silenceToReview(t *testing.T, e *Engine, f *fakeFiles, entries []domain.Entry) []domain.Entry {
+	t.Helper()
+	for i := 0; i < 10; i++ {
+		tickets := mustTickets(t, e, entries)
+		if len(tickets) != 1 || tickets[0].Run.Step() == domain.StepReview {
+			return entries
+		}
+		entries = runTicket(t, e, f, entries, tickets[0], happy)
+	}
+	t.Fatal("次の独立レビューが起きない")
+	return nil
 }

@@ -205,7 +205,8 @@ func (e *Engine) recordOutcome(entries []domain.Entry, lane string, token int64,
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return append(made, e.withFetchNote(end.WithSeat(issued.Model(), issued.Seat()).WithUsage(e.usageOf(out, *issued)))), nil
+	ended := e.HandOver(end.WithSeat(issued.Model(), issued.Seat()).WithUsage(e.usageOf(out, *issued)), issued.Seat())
+	return append(made, e.withFetchNote(ended)), nil
 }
 
 func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcome, wake domain.Instant, entries []domain.Entry) (*domain.Entry, error) {
@@ -259,6 +260,19 @@ func (e *Engine) ended(stamp domain.Stamp, issued domain.Entry, out shape.Outcom
 // WHY: 独立レビューの席に限らないと、代わりの席も上限のとき、待たずに起こし直し続ける
 func (e *Engine) replaceable(run domain.Run, issued domain.Entry) bool {
 	return run.Step() == domain.StepReview && issued.Seat() == SeatIndependent && e.opts.Fallback != ""
+}
+
+// WHY: 代わりの席へ移る返答なしを試行に数えると、指摘で戻した後の1回の失敗で上限に着き、代わりの席が起きない
+func (e *Engine) HandOver(end domain.Entry, seat string) domain.Entry {
+	if end.Outcome() != domain.Reaped || end.Occupied() || !e.replaceable(end.Run(), end.WithSeat(end.Model(), seat)) {
+		return end
+	}
+	if r := end.Reason(); r != domain.NoReply && r != domain.LeaseExpired && r != domain.PermissionDenied {
+		return end
+	}
+	stamp := domain.NewStamp(end.At(), end.Round(), end.Lane(), end.Token())
+	return domain.NewDeferredEntry(stamp, end.Run(), end.Reason(), end.At()).
+		WithSeat(end.Model(), end.Seat()).WithUsage(end.Usage()).WithNote(end.Note())
 }
 
 // WHY: 通過判定と「もう一度」で試行と再スケジュールの数が0に戻るので、次の回は元の席から始まる

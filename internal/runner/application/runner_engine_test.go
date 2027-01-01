@@ -74,6 +74,8 @@ func (e worldEngine) Follow(_ context.Context, _ []domain.Entry, _ domain.Instan
 	return engine.Follow{Over: over}
 }
 
+func (e worldEngine) HandOver(end domain.Entry, _ string) domain.Entry { return end }
+
 func (e worldEngine) Order(t engine.Ticket, _ int64, _ domain.Instant) (string, string, error) {
 	if err := e.w.call(); err != nil {
 		return "", "", err
