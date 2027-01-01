@@ -45,18 +45,22 @@ func FixFindings(entries []domain.Entry, lane string) []FixFinding {
 
 // WHY: id は回ごとに付け直され、行は直しでずれるので、指すファイルで同じ指摘を見分ける
 func lowStreak(f result.Finding, earlier [][]result.Finding) int {
-	at := places(f.Location)
-	same := func(g result.Finding) bool {
-		return g.Weight() == severityLow && slices.ContainsFunc(places(g.Location), func(p string) bool { return slices.Contains(at, p) })
-	}
-	n := 1
-	for _, review := range earlier {
-		if !slices.ContainsFunc(review, same) {
-			break
+	longest := 0
+	// WHY: 場所をまとめて照合すると、別々のファイルの回を継ぎ足して、続いた回数を多く数える
+	for _, file := range places(f.Location) {
+		same := func(g result.Finding) bool {
+			return g.Weight() == severityLow && slices.Contains(places(g.Location), file)
 		}
-		n++
+		n := 1
+		for _, review := range earlier {
+			if !slices.ContainsFunc(review, same) {
+				break
+			}
+			n++
+		}
+		longest = max(longest, n)
 	}
-	return n
+	return longest
 }
 
 func places(location string) []string {

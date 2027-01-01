@@ -4,8 +4,11 @@ package engine
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"pgregory.net/rapid"
 
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/application/result"
 	"github.com/sogengineer/improvement-loop-skills/internal/engine/domain/step"
@@ -57,6 +60,7 @@ func TestOnlyALowThatKeepsComingOnTheSameFileIsHandedToTheFix(t *testing.T) {
 		"行のずれ":         {[][]result.Finding{one("pkg/a.go:10"), one("pkg/a.go:42-50")}, 2},
 		"複数の場所の1つが重なる": {[][]result.Finding{one("x.go:1・a.go:3"), one("a.go:9、y.go")}, 2},
 		"別のファイル":       {[][]result.Finding{one("a.go:1"), one("b.go:1")}, 0},
+		"別のファイルを継がない":  {[][]result.Finding{one("a.go:1"), one("b.go:2"), one("a.go:3・b.go:3")}, 2},
 		"ファイルの無い同じ字":   {[][]result.Finding{one("依頼文の見出し"), one("依頼文の見出し")}, 2},
 		"場所が空":         {[][]result.Finding{one(""), one("")}, 0},
 	} {
@@ -73,4 +77,36 @@ func TestOnlyALowThatKeepsComingOnTheSameFileIsHandedToTheFix(t *testing.T) {
 	if brief := returnedFix(fixEntries(t, one("a.go:1"), one("a.go:2"), one("a.go:3"))); !strings.Contains(brief, "- f1（low。同じファイルへの低の指摘が 3 回続いた）a.go:3: 軽い穴\n  証拠: 証拠") {
 		t.Errorf("続いた回数の行: %q", brief)
 	}
+}
+
+func TestTheStreakIsTheLongestRunOfOneFile(t *testing.T) {
+	files := []string{"a.go", "b.go", "c.go"}
+	rapid.Check(t, func(rt *rapid.T) {
+		set := rapid.SliceOfNDistinct(rapid.SampledFrom(files), 1, len(files), rapid.ID[string])
+		sets := rapid.SliceOfN(set, 1, 6).Draw(rt, "回")
+		reviews := make([][]result.Finding, len(sets))
+		for i, s := range sets {
+			reviews[i] = []result.Finding{fixLow(strings.Join(s, "・"))}
+		}
+		want := 0
+		for _, file := range sets[len(sets)-1] {
+			run := 0
+			for _, s := range sets {
+				if run++; !slices.Contains(s, file) {
+					run = 0
+				}
+			}
+			want = max(want, run)
+		}
+		if want < 2 {
+			want = 0
+		}
+		got := 0
+		if list := FixFindings(fixEntries(t, reviews...), movedThemeLane); len(list) > 0 {
+			got = list[0].Streak
+		}
+		if got != want {
+			rt.Fatalf("続き %d（%d のはず）: %v", got, want, sets)
+		}
+	})
 }
