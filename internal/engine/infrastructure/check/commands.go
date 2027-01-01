@@ -89,7 +89,11 @@ func (c *checks) runCommand(ctx context.Context, cwd, name, command string) (boo
 	return c.timed(cmd, message.New("%s を回せない", "Cannot run %s", name), func(code int) error {
 		all := out.String() + "\n" + errOut.String()
 		c.keep(name, all)
-		return message.Errorf("%s が落ちた（終了コード %w）: %s", "%s failed (exit code %w): %s", name, wrap.CheckExitError(code), Excerpt(all))
+		why, ok := failureList(out.String())
+		if !ok {
+			why = message.Rendered(Excerpt(all), Excerpt(all))
+		}
+		return message.Errorf("%s が落ちた（終了コード %w）: %s", "%s failed (exit code %w): %s", name, wrap.CheckExitError(code), why)
 	})
 }
 

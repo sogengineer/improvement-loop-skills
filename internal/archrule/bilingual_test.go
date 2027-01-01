@@ -50,6 +50,7 @@ var bilingualPlaces = []string{
 	"internal/engine/application/wrap/room.go",
 	"internal/engine/infrastructure/check/room.go",
 	"internal/engine/infrastructure/check/whole.go",
+	"internal/engine/infrastructure/check/failures.go",
 	"internal/engine/domain/step/judge.go",
 	"internal/engine/domain/step/reason.go",
 	"internal/i18n/",
@@ -111,6 +112,9 @@ var bilingualFixed = map[string][]string{
 	"internal/engine/domain/step/judge.go": {"候補の洗い出し", "市場の調べ", "成長施策の要求票", "PR の前の検査が落ちた", "CI が落ちた", "引用のずれた前提がある"},
 	// WHY: 記録の行をこの頭の字で読み分ける
 	"internal/engine/application/wrap/precheck.go": {"PR の前の検査が落ちた:"},
+
+	// WHY: 検査の道具が出す日本語の字を読み分ける型で、人に出す文は英語を別に組む
+	"internal/engine/infrastructure/check/failures.go": {"## 落ちた検査", "流していない:", `^(.+?)（(.+) の成果が無い）$`, `^(.+?)（(.+) の依存が入っていない）$`},
 }
 
 var (
