@@ -39,7 +39,7 @@ func TurnText(e domain.Entry, l message.Language) string {
 	}
 	return oneLine(message.New("エスカレーション %s: worktree の居残りが消えない（終了理由 %s）",
 		"Escalation %s: processes left in the worktree do not go away (termination reason %s)",
-		string(domain.Occupied), string(e.Reason())).In(l))
+		string(domain.Occupied), string(e.Reason())).In(l) + " " + e.Note())
 }
 
 // WHY: 追うのをやめた文は字の一致で見分けるので、記録は日本語のまま、出すときだけ英語にする

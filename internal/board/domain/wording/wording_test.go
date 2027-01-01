@@ -38,6 +38,25 @@ func TestEveryRecordValueHasAName(t *testing.T) {
 	}
 }
 
+func TestWhatIsLeftFollowsTheOccupiedExplanationOnly(t *testing.T) {
+	for l, want := range map[message.Language]string{
+		message.Japanese: "前の実行のプログラムが、作業の場所で動いたままです。",
+		message.English:  "A program from the previous run is still running in the workspace.",
+	} {
+		stuck := wording.NewStuck(domain.Occupied, domain.StepCheck, "", 1, false)
+		if got := stuck.WithNote("").What(l); got != want {
+			t.Errorf("残りの無い古い記録の文が変わった: %q", got)
+		}
+		if got := stuck.WithNote("7:node").What(l); got != want+" 7:node" {
+			t.Errorf("残りが説明の後ろに出ない: %q", got)
+		}
+		other := wording.NewStuck(domain.TokenLimit, domain.StepCheck, "", 1, false)
+		if other.WithNote("7:node").What(l) != other.What(l) {
+			t.Errorf("残りでないエスカレーションの説明に、記録の字を足した")
+		}
+	}
+}
+
 func TestModelsAndUnknownValues(t *testing.T) {
 	for name, want := range map[string]string{"claude-opus-4-8": "Opus", "sonnet": "Sonnet", "Haiku": "Haiku", "fable": "Fable", "codex": "Codex", "": "名前の無いモデル", "gpt": "名前の無いモデル"} {
 		if got := wording.ModelName(wording.Model(name), ja); got != want {

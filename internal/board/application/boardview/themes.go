@@ -316,7 +316,7 @@ func (s folded) turn(lane string, question bool) Turn {
 		out.Kind, out.Question = "question", questionOf(last, quit, s.snap.Language)
 		return out
 	}
-	out.Kind, out.Escalation = "escalation", s.escalation(lane, quit)
+	out.Kind, out.Escalation = "escalation", s.escalation(lane, quit, last.Note())
 	return out
 }
 
@@ -333,14 +333,14 @@ func questionOf(e domain.Entry, quit string, l message.Language) *Question {
 	return out
 }
 
-func (s folded) escalation(lane, quit string) *Escalation {
+func (s folded) escalation(lane, quit, note string) *Escalation {
 	l := s.rec.Lane(lane)
 	of, _ := s.p.Theme(l.Round(), l.Theme())
 	ready := slices.ContainsFunc(s.collect(of).entries, func(e domain.Entry) bool {
 		r, ok := result.Decode(e.StepResult())
 		return ok && r.Publish != nil && r.Publish.State == prOpen
 	})
-	stuck := wording.NewStuck(l.Cause(), l.Run().Step(), l.LastEnd(), l.Tries(), ready)
+	stuck := wording.NewStuck(l.Cause(), l.Run().Step(), l.LastEnd(), l.Tries(), ready).WithNote(note)
 	said := s.snap.Language
 	return &Escalation{Title: stuck.Title(said), What: stuck.What(said), Retry: stuck.Retry(said), Tries: l.Tries(), Quit: quit}
 }

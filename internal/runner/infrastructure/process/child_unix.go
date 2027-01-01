@@ -31,6 +31,7 @@ type child struct {
 	output   string
 	report   string
 	end      *application.ChildEnd
+	reaped   bool
 	language message.Language
 }
 
@@ -69,12 +70,15 @@ func (c *child) Ended() (application.ChildEnd, bool) {
 //
 //declscope:shared
 func (c *child) reap() bool {
-	if processZombie(c.pid) {
-		_ = syscall.Kill(-c.pid, syscall.SIGKILL) // WHY: 孫が居なければ ESRCH。回収の成否で終わりを決める
+	// WHY: 回収待ちと見えないまま回収すると、見た後に終わった子の組が止まらずに残る
+	if c.reaped || !processZombie(c.pid) {
+		return c.reaped
 	}
+	_ = syscall.Kill(-c.pid, syscall.SIGKILL) // WHY: 孫が居なければ ESRCH。回収の成否で終わりを決める
 	var ws syscall.WaitStatus
 	got, err := syscall.Wait4(c.pid, &ws, syscall.WNOHANG, nil)
-	return got == c.pid || errors.Is(err, syscall.ECHILD)
+	c.reaped = got == c.pid || errors.Is(err, syscall.ECHILD)
+	return c.reaped
 }
 
 func childTail(path string) string {

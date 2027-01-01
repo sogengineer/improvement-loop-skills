@@ -3,12 +3,37 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 
 	"pgregory.net/rapid"
 
+	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 	"github.com/sogengineer/improvement-loop-skills/internal/record/domain"
 )
+
+func TestTheTurnTextTellsWhatIsLeftAndOldRowsReadTheSame(t *testing.T) {
+	run := domain.NewRun(domain.StepDesign, domain.NewTarget("t", ""), 1)
+	ended := domain.NewReapedEntry(domain.NewStamp(1, 1, "r1/t", 1), run, domain.LeaseExpired, true)
+	escalated := domain.NewEscalatedEntry(domain.NewStamp(1, 1, "r1/t", 0), domain.Occupied, "", 0)
+	old := map[message.Language]string{
+		message.Japanese: "エスカレーション occupied: worktree の居残りが消えない（終了理由 lease_expired）",
+		message.English:  "Escalation occupied: processes left in the worktree do not go away (termination reason lease_expired)",
+	}
+	for l, want := range old {
+		if got := TurnText(ended, l); got != want {
+			t.Errorf("残りの無い古い行の文が変わった（%s）: %q", l, got)
+		}
+		if got := TurnText(escalated, l); got != "Escalation occupied" && got != "エスカレーション occupied" {
+			t.Errorf("残りの無い古い行の文が変わった（%s）: %q", l, got)
+		}
+		for _, e := range []domain.Entry{ended, escalated} {
+			if got := TurnText(e.WithNote("7:node"), l); !strings.Contains(got, "7:node") {
+				t.Errorf("残りが文に出ない（%s）: %q", l, got)
+			}
+		}
+	}
+}
 
 func TestEveryRowThatHandsALaneToTheHumanIsYourTurn(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {

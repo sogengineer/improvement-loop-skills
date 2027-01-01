@@ -31,6 +31,24 @@ func TestAFinishedLoopAsksForNothing(t *testing.T) {
 	}
 }
 
+func TestTheBoardTellsWhatIsLeftInTheWorktree(t *testing.T) {
+	for _, note := range []string{"", "残っている: 7:node"} {
+		r := newRecord(t, 1)
+		r.intake("r1", "甲")
+		if !r.add(domain.NewEscalatedEntry(r.stamp("r1/甲", 0), domain.Occupied, "", 0).WithNote(note)) {
+			t.Fatal("エスカレーションを積めない")
+		}
+		turns := themeOf(t, r.view(boardview.Snapshot{Held: true}), "甲").Turns
+		want := "前の実行のプログラムが、作業の場所で動いたままです。"
+		if note != "" {
+			want += " " + note
+		}
+		if len(turns) != 1 || turns[0].Escalation == nil || turns[0].Escalation.What != want {
+			t.Fatalf("残り %q の説明が違う: %+v", note, turns)
+		}
+	}
+}
+
 func TestEarlierRoundKeepsAThemeThatAwaitsTheHuman(t *testing.T) {
 	r := newRecord(t, 2)
 	r.intake("r1", "問うた", "済んだ")

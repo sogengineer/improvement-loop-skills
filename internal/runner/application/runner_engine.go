@@ -126,10 +126,11 @@ func (r *Runner) engineTake(rec domain.Record, lane domain.Lane, t engine.Ticket
 func (r *Runner) engineIssue(rec domain.Record, lane domain.Lane, t engine.Ticket, slot io.Closer) (domain.Record, error) {
 	now, token := r.ports.Clock.Now(), lane.Token()+1
 	if stay, err := r.ports.Occupancy.Occupants(t.Dirs); err != nil || len(stay) > 0 {
-		r.say(message.New("起こす前の worktree に居残りがある・確かめられない: %s %s %v",
-			"Before launching, processes are left in the worktree or it cannot be checked: %s %s %v",
-			lane.Name(), strings.Join(stay, message.New("、", ", ").In(r.ports.Language)), err))
-		return r.appendKeep(rec, domain.NewEscalatedEntry(runnerLane(lane, now), domain.Occupied, lane.LastEnd(), 0))
+		note := r.stayNote(stay, err)
+		if r.stayOn(lane.Name(), lane.LastEnd(), note) {
+			return rec, nil
+		}
+		return r.appendKeep(rec, domain.NewEscalatedEntry(runnerLane(lane, now), domain.Occupied, lane.LastEnd(), 0).WithNote(note))
 	}
 	stamp := domain.NewStamp(now, t.Round, lane.Name(), token)
 	lease := r.limits.LeaseUntil(now, t.Run.Step())
