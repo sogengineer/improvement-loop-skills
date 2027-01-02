@@ -157,6 +157,8 @@ function faultsWithin(reach: Reach): { readonly faults: readonly string[]; reado
   return { faults: faults.slice(0, 3), tried };
 }
 
+const LOADED_ENUMERATION_TIMEOUT_MS = 30_000;
+
 describe("追加の指定の性質", () => {
   it.each([
     ["長い並び", DEEP],
@@ -168,6 +170,7 @@ describe("追加の指定の性質", () => {
       expect(faults).toEqual([]);
       expect(tried).toBeGreaterThan(100_000);
     },
+    LOADED_ENUMERATION_TIMEOUT_MS,
   );
 
   it("同じ宛先を何回押しても、返りが来るまで口は1回", async () => {

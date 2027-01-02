@@ -121,6 +121,9 @@ func failedLine(out, errOut string) string {
 
 // WHY: checkplan は日本語の表を前後に出すので、英語では落ちた検査の道具の出力だけを抜き出す
 func failedText(out, errOut string) message.Text {
+	if list, ok := failureList(out); ok {
+		return list
+	}
 	ja, en := failedLine(out, errOut), Excerpt(out+"\n"+errOut)
 	lines := strings.Split(out, "\n")
 	for i, l := range lines {

@@ -4,6 +4,7 @@ package checkplan
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,13 +60,17 @@ func (w *fakeWorktree) headID() (string, bool) { return w.head, w.head != "" }
 func (w *fakeWorktree) headLabel() string      { return w.head }
 
 type fakeRunner struct {
-	ran   []string
-	codes map[string]int
+	ran                  []string
+	codes                map[string]int
+	prints, printsErrors map[string]string
+	out, errs            io.Writer
 }
 
 func (r *fakeRunner) run(c command, _ bool) int {
 	argv := strings.Join(c.Argv, " ")
 	r.ran = append(r.ran, argv)
+	_, _ = io.WriteString(r.out, r.prints[argv])        // WHY: メモリへの書き足しは誤りを返さない
+	_, _ = io.WriteString(r.errs, r.printsErrors[argv]) // WHY: メモリへの書き足しは誤りを返さない
 	return r.codes[argv]
 }
 
@@ -73,12 +78,14 @@ func testTool(t *testing.T, wt worktree) (*tool, *fakeRunner, *bytes.Buffer) {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	out := &bytes.Buffer{}
-	runner := &fakeRunner{codes: map[string]int{}}
-	return &tool{
+	runner := &fakeRunner{codes: map[string]int{}, prints: map[string]string{}, printsErrors: map[string]string{}}
+	tl := &tool{
 		root: "/w/theme", wt: wt, dir: t.TempDir(), now: clock.Now, start: clock.Now(),
 		toolchain: func() []any { return []any{[]any{"go", "go1.21"}} }, sources: func(...string) ([]string, error) { return []string{"go.mod"}, nil },
 		runCommand: runner.run, out: out, errs: out,
-	}, runner, out
+	}
+	runner.out, runner.errs = tl.seen.tee(out, out)
+	return tl, runner, out
 }
 
 func countFiles(t *testing.T, dir string) int {

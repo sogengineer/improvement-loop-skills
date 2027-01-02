@@ -94,6 +94,8 @@ go run ./cmd/loopctl dev gen --check
 
 不安定なテスト（同じ木で落ちて、後で通ったテスト）は、`tools/flaky-quarantine.json` に記録して隔離する。上限は件数5・14日（仮の値）。`quarantine detect` が `runs.jsonl` から出し、`quarantine add --check <検査> --test <テストの名> --request <直す要求の見出し>` が上限の内なら足す。上限を超えるときは足さずに終了コード1で終わるので、検査を落としたままエスカレーションする。隔離を外すのは、その要求が閉じたとき（記載を消す）。
 
+検査が落ちたときのエージェントへの依頼文には、`checkplan run` の出力の「## 落ちた検査」にある検査が全部入る。長いときは検査ごとに均等に切り、どの検査も違反の行を残す。この節が無い出力は、出力全体の抜粋になる。字の形は `internal/devtools/checkplan/testdata/failures.txt` が正本で、道具とエンジンの試験が同じ見本を読むので、字を変えるときは両方を直す。
+
 ### Go の lint
 
 Go のファイル（`.go`・`go.mod`）か Go の lint（`tools/gorules/`・`.golangci.yml`）を変えたときは、検査 GO1 を回す。コマンドは検査の表の GO1 と同じで、次の6本。

@@ -13,11 +13,11 @@ const tinyTable = `{"version": 1, "base_default": "main",
             {"id": "B", "label": "検査B", "commands": [{"cwd": ".", "argv": ["sh", "-c", "echo base={base}; exit 7"]}]}],
  "table": {"UNMATCHED": "all", "S": ["A", "B"]}, "triggers": {}}`
 
-func TestRunReusesAPassedCheckAndStopsAtAFailure(t *testing.T) {
+func TestRunReusesAPassedCheckAndListsAFailure(t *testing.T) {
 	w := newWorld(t, tinyTable)
 	writeFile(t, w.repo, "src/a.ts", "changed\n")
 	first := w.runGo(t, "run", "--base", "main")
-	for _, part := range []string{"=== A 検査A ===", "A: 前に通った控えが無い", "=== B 検査B ===", "base=main", "失敗: B（終了コード 7）", "[exit 7]"} {
+	for _, part := range []string{"=== A 検査A ===", "A: 前に通った控えが無い", "=== B 検査B ===", "base=main", "## 落ちた検査\n\n失敗: B（終了コード 7）\n  $ (.) sh -c echo base=main; exit 7\n  base=main", "[exit 7]"} {
 		if !strings.Contains(first, part) {
 			t.Fatalf("%q が無い\n%s", part, first)
 		}
