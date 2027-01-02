@@ -17,6 +17,7 @@ type EnginePort interface {
 	Tickets(entries []domain.Entry, now domain.Instant) ([]engine.Ticket, error)
 	Order(t engine.Ticket, token int64, leaseUntil domain.Instant) (orderPath, resultPath string, err error)
 	Record(ctx context.Context, entries []domain.Entry, lane string, token int64, resultPath string) ([]domain.Entry, error)
+	HandOver(end domain.Entry, seat string) domain.Entry
 	Follow(ctx context.Context, entries []domain.Entry, now domain.Instant) engine.Follow
 }
 

@@ -109,6 +109,28 @@
         "internal/runner/application/runner_engine.go"
       ],
       "origin": "ループ全体の待ちの間に起こさないことを止める不変条件が無く、待ちの間に代えた単位を準備へ戻すモデルが実装と違っていた"
+    },
+    {
+      "id": "P-SOF-20",
+      "claim": "独立レビューが返答なし（起動できない・0以外の終了・読めない返事・時間切れ・つながらない・操作の断り）で終わると次の試行は代わりの席で起き、返答なしだけなら席の替わりは1回までで、どの終わり方の並びも有限回で通過判定か人に着き、次の回と「もう一度」の後は独立レビューの席から始まる",
+      "kind": "core",
+      "test": "internal/engine/application/engine/fallback_silence_property_test.go::TestLedgerPSof20",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/engine/engine.go"
+      ],
+      "origin": "返事の無い別系統の CLI を同じ席で起こし直し続け、代わりの席が使えるのに人に上がっていた"
+    },
+    {
+      "id": "P-SOF-21",
+      "claim": "PR の本文の訳は、独立レビューが代わりの席へ移ったときの終了理由と合い、移っていない理由は書かない",
+      "kind": "core",
+      "test": "internal/engine/application/engine/fallback_silence_property_test.go::TestLedgerPSof21",
+      "min_cases": 100,
+      "guards": [
+        "internal/engine/application/engine/brief_inputs.go"
+      ],
+      "origin": "返答なしで代えた回にも、PR の本文が使用量の上限のためと書く"
     }
   ]
 }

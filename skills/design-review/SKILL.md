@@ -67,7 +67,7 @@ description: "（単体で使うスキル。改善ループ [[improvement-loop]]
 
 1. 次を並列に起こす。
    - 論理と法務の担当（1回の指示でまとめて）。
-   - 第二意見: 依頼文（`references/brief-review-second.md`）を `<reports-dir>/briefs/r<N>-brief-review-second.md` に保存し、`<project-dir>` で1回起こして標準出力を保存する（例: `<second-opinion-command> "$(cat <reports-dir>/briefs/r<N>-brief-review-second.md)" > <reports-dir>/r<N>-review-second.md`）。0以外で終わった・出力が空なら「別系統が使えないとき」に移る。設計書が書き上がった初回だけで起こし、収束確認・法務のやり直しでは起こさない。
+   - 第二意見: 依頼文（`references/brief-review-second.md`）を `<reports-dir>/briefs/r<N>-brief-review-second.md` に保存し、`<project-dir>` で1回起こして標準出力を保存する（例: `<second-opinion-command> "$(cat <reports-dir>/briefs/r<N>-brief-review-second.md)" > <reports-dir>/r<N>-review-second.md`）。待ち方と返答が無いときは「別系統が使えないとき」。設計書が書き上がった初回だけで起こし、収束確認・法務のやり直しでは起こさない。
    - 起こした側の要件・設計意図のレビュー（要件・既存の設計判断と食い違わないか、要件とぶつかりうる候補を実装案に入れていないか）。独立性は `選んだ本人` と書く。
 2. 出揃ったら `references/review-summary.md` の形で突き合わせる。
    - 出方: 設計の初回の4本は `一致`／`単発`（コードの第二意見は1周なので付けない）。片方でしか出なかった指摘も残す。
@@ -88,7 +88,18 @@ description: "（単体で使うスキル。改善ループ [[improvement-loop]]
 
 ## 別系統が使えないとき
 
-新しいセッション（サブエージェント）を1つ起こし、同じ依頼文で第二意見を頼む（[[diff-second-opinion]] と同じ）。返答は起こした側が `<reports-dir>/r<N>-review-second.md` に保存する。独立性を `同モデル別セッション` とし、切り替えたことを突き合わせの末尾と報告に書く。
+`<second-opinion-command>` は裏で起こし、待つのは20分まで。次のどれかなら、Claude の Fable に替える。
+
+- コマンドが無い・起動できない
+- 0以外で終わった
+- 出力が空
+- 20分を過ぎた（自分が起こしたプロセスだけを止める）
+
+替え方:
+
+- 新しいサブエージェント（モデル `fable`）に、同じ依頼文を1回だけ渡す。返答は起こした側が `<reports-dir>/r<N>-review-second.md` に保存する。元の CLI は起こし直さない。
+- 突き合わせの末尾と報告に、Fable に替えたこと・訳（上のどれか）・Fable が見たことを書き、独立性を `同モデル別セッション` とする。
+- Fable も20分までに返答しない（エラー・空を含む）ときは、替え直さず、独立レビューが取れなかったと突き合わせの末尾と報告に書いて、利用者に聞く。
 
 ## 依頼文の作り方
 

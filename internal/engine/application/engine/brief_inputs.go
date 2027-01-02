@@ -23,8 +23,20 @@ func (b Briefs) documents(id domain.StepID, in wrap.BriefInputs) string {
 		return adoptedRequest(in.Entries, o.Round, o.Theme) + b.originals(in.Entries, o.Round, o.Theme) + defectReports(in.Entries, progress.ThemeLane(o.Round, o.Theme))
 	case domain.StepRetro:
 		return FiguresTableIn(in.Entries, o.Round, nil, b.language)
+	case domain.StepReview:
+		return adoptedRequest(in.Entries, o.Round, o.Theme) + "\n" + designSummary(in.Entries, progress.ThemeLane(o.Round, o.Theme)) + leaseEnd(o.LeaseUntil)
 	}
 	return adoptedRequest(in.Entries, o.Round, o.Theme) + "\n" + designSummary(in.Entries, progress.ThemeLane(o.Round, o.Theme))
+}
+
+// WHY: 分より下を切り上げると、リースより後の時刻を伝えることになる
+func leaseEnd(until domain.Instant) string {
+	if until == 0 {
+		return ""
+	}
+	const perHour, perDay = 60, 24 * 60
+	minutes := int64(until) / int64(domain.Minute) % perDay
+	return fmt.Sprintf("\n- リースの終わり: %02d:%02d（UTC）", minutes/perHour, minutes%perHour)
 }
 
 func retroRequests(entries []domain.Entry, round int) string {
@@ -184,7 +196,9 @@ func fallbackNote(entries []domain.Entry, round int, lane string) string {
 // WHY: 始まりの行だけで数えると、起こせなかった独立レビューまで代わりの席で取ったと本文に書く
 func fallbackText(l message.Language, entries []domain.Entry, round int, lane string) string {
 	issued := map[int64]domain.Entry{}
+	moved := movedBy(entries, round, lane)
 	var seats []string
+	var whys []message.Text
 	for _, e := range entries {
 		if e.Lane() != lane || e.Round() != round {
 			continue
@@ -197,6 +211,9 @@ func fallbackText(l message.Language, entries []domain.Entry, round int, lane st
 		case domain.Spawned:
 			if i, ok := issued[e.Token()]; ok {
 				seats = append(seats, i.Model())
+				if why := movedWhy(moved[e.Token()]); !slices.Contains(whys, why) {
+					whys = append(whys, why)
+				}
 				delete(issued, e.Token())
 			}
 		}
@@ -208,8 +225,50 @@ func fallbackText(l message.Language, entries []domain.Entry, round int, lane st
 	if l == message.English {
 		level = "another session of the same model"
 	}
-	return message.New("独立レビューは、使用量の上限のため代わりの席（%s）で取った回があります。このため独立性は「%s」の水準です。",
-		"Some independent reviews ran on the fallback seat (%s) because of the usage limit, so their independence is only at the level of \"%s\".", seats[len(seats)-1], level).In(l)
+	return message.New("独立レビューは、%[1]s代わりの席（%[2]s）で取った回があります。このため独立性は「%[3]s」の水準です。",
+		"Some independent reviews ran on the fallback seat (%[2]s) %[1]s, so their independence is only at the level of \"%[3]s\".", joinedWhys(whys), seats[len(seats)-1], level).In(l)
+}
+
+// WHY: 終わりの行の席は空のことがあるので、元の席の終わりかは始まりの行から番号で引く
+func movedBy(entries []domain.Entry, round int, lane string) map[int64]domain.Reason {
+	out, independent := map[int64]domain.Reason{}, map[int64]bool{}
+	var last domain.Reason
+	for _, e := range entries {
+		if e.Round() != round || e.Lane() != lane {
+			continue
+		}
+		switch {
+		case e.Kind() == domain.Issued:
+			independent[e.Token()] = e.Run().Step() == domain.StepReview && e.Seat() == SeatIndependent
+			out[e.Token()] = last
+		case e.Kind() == domain.RunEnded && independent[e.Token()]:
+			last = e.Reason()
+		}
+	}
+	return out
+}
+
+func movedWhy(r domain.Reason) message.Text {
+	switch r {
+	case domain.NoReply:
+		return message.New("別系統の CLI から読める返答が無かったため", "because the other CLI gave no readable reply")
+	case domain.LeaseExpired:
+		return message.New("別系統の CLI が時間内に終わらなかったため", "because the other CLI did not finish in time")
+	case domain.ProviderDown:
+		return message.New("別系統の CLI がつながらなかったため", "because the other CLI could not connect")
+	case domain.PermissionDenied:
+		return message.New("別系統の CLI が操作を断られ、返答が無かったため", "because the other CLI was denied an operation and gave no reply")
+	case domain.UsageLimit, domain.ReplyRecorded, domain.ReplyRefused, domain.RunnerGone:
+	}
+	return message.New("使用量の上限のため", "because of the usage limit")
+}
+
+func joinedWhys(whys []message.Text) message.Text {
+	ja, en := make([]string, 0, len(whys)), make([]string, 0, len(whys))
+	for _, w := range whys {
+		ja, en = append(ja, w.In(message.Japanese)), append(en, w.In(message.English))
+	}
+	return message.Rendered(strings.Join(ja, "、"), strings.Join(en, " and "))
 }
 
 const sameModelNote = "同モデル別セッション"
