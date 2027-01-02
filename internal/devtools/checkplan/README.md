@@ -20,6 +20,13 @@
 - Docker の向き先（`tlacheck/dockertarget`）は小さなパッケージに分けました。checkplan と tlacheck の両方が使い、tlacheck は checkplan を参照するので、import の輪を作らないためです。
 - `plan`・`run` の `--stage check｜pr` は Python と同じ名前を残しました（コードの識別子では `occasion`）。
 
+## 検査が落ちたとき（`run`）
+
+- 落ちても、選んだ残りの検査と、同じ検査の残りのコマンドを流します。終了コードは最初に落ちた検査の物です。
+- 前の検査の成果（組み立てた物・入れた依存）が無い検査は流さず、「流していない」と訳を出します。通ったとは数えません。
+- 依存を入れる検査が落ちたときは、`corepack pnpm install --frozen-lockfile --offline` を1回だけ流し、通れば依存を使う検査も流します。
+- 出力の最後の「## 落ちた検査」に、落ちた検査の全部と違反の抜粋が並びます。この字の形は `testdata/failures.txt` が正本で、エンジンが読みます。
+
 ## Python と同じ判定になる確かめ方
 
 | 確かめ | 中身 |

@@ -66,7 +66,9 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	t := &tool{root: abs, wt: NewGit(abs), dir: storeDir(abs), now: clock.Now, toolchain: hostToolchain(), sources: goSources(abs),
-		runCommand: commandRunner(abs, stdout, stderr), out: stdout, errs: stderr}
+		out: stdout, errs: stderr}
+	keptOut, keptErrs := t.seen.tee(stdout, stderr)
+	t.runCommand = commandRunner(abs, keptOut, keptErrs)
 	t.start = t.now()
 	return run(t, tb, rest)
 }
