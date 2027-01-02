@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -13,7 +14,12 @@ import (
 	runnerdomain "github.com/sogengineer/improvement-loop-skills/internal/runner/domain"
 )
 
-const runnerPoll = domain.Minute / 30
+const (
+	runnerPoll = domain.Minute / 30
+	// WHY: 長くすると、消えない残りを人が知るのも、止めた後にランナーが終わるのも同じだけ遅れる
+	runnerStayWait  = domain.Minute
+	runnerStayShown = 5
+)
 
 type RunnerPorts struct {
 	Record    record.RecordPort
@@ -41,6 +47,12 @@ const (
 	RunnerDrained   RunnerStop = "drained"
 )
 
+// WHY: waiting は空き待ちの有無だけで時刻と終了理由を持てず、兼ねると空き待ちのログの出し分けが壊れる
+type runnerStay struct {
+	since  domain.Instant
+	reason domain.Reason
+}
+
 // WHY: このメモリは排他していないので、回りの流れ1本の外から触ると競合する
 type Runner struct {
 	ports     RunnerPorts
@@ -53,11 +65,12 @@ type Runner struct {
 	downWhy   string
 	stalled   string
 	waiting   map[string]bool
+	stays     map[string]runnerStay
 	checked   bool
 }
 
 func NewRunner(ports RunnerPorts, limits domain.Limits) *Runner {
-	return &Runner{ports: ports, limits: limits, poll: runnerPoll, mine: map[string]Child{}, results: map[string]string{}, waiting: map[string]bool{}, quiet: true}
+	return &Runner{ports: ports, limits: limits, poll: runnerPoll, mine: map[string]Child{}, results: map[string]string{}, waiting: map[string]bool{}, stays: map[string]runnerStay{}, quiet: true}
 }
 
 func (r *Runner) WithPoll(poll domain.Span) *Runner {
@@ -225,10 +238,55 @@ func (r *Runner) noteStall(rec domain.Record) {
 	}
 }
 
+// WHY: 控えを行を書いた後も残すと、「もう一度」の後に古い時刻で数えて、見直さずに人に上げる
+func (r *Runner) stayOn(name string, reason domain.Reason, note string) bool {
+	now := r.ports.Clock.Now()
+	stay, looking := r.stays[name]
+	switch {
+	case !looking:
+		r.stays[name] = runnerStay{since: now, reason: reason}
+		r.say(message.New("worktree の残りを見直す: %s %s", "Looking again for what is left in the worktree: %s %s", name, note))
+	case now.Since(stay.since) >= runnerStayWait:
+		r.say(message.New("worktree の残りが消えないので人に上げる: %s %s",
+			"What is left in the worktree does not go away, so a person is called: %s %s", name, note))
+		return false
+	}
+	return true
+}
+
+// WHY: OS の誤りは worktree の場所を含むので、そのまま添えると通知と画面にフォルダの場所が出る
+func (r *Runner) stayNote(stay []string, errs ...error) string {
+	l := r.ports.Language
+	if len(stay) > 0 {
+		shown := strings.Join(stay[:min(len(stay), runnerStayShown)], message.New("、", ", ").In(l))
+		if more := len(stay) - runnerStayShown; more > 0 {
+			shown += message.New("、ほか %d 個", ", and %d more", more).In(l)
+		}
+		return message.New("残っている: %s", "Still running: %s", shown).In(l)
+	}
+	var why []string
+	for _, err := range errs {
+		if err == nil {
+			continue
+		}
+		text := message.FromError(err).In(l)
+		var path *fs.PathError
+		if errors.As(err, &path) {
+			text = strings.ReplaceAll(text, path.Path, "…")
+		}
+		why = append(why, text)
+	}
+	return message.New("残りを確かめられない: %s", "Cannot check what is left: %s", strings.Join(why, " / ")).In(l)
+}
+
 // WHY: リースより先に終了を見る。逆にすると、時間切れの後に書いた返答を読まずに捨てる
 func (r *Runner) watch(ctx context.Context, rec domain.Record, lane domain.Lane) (domain.Record, error) {
 	if !lane.Open() {
 		return rec, nil
+	}
+	// WHY: 終了を先に見ると、自分が止めた子を「ふつうに終わった」と読み、時間切れが消える
+	if stay, looking := r.stays[lane.Name()]; looking {
+		return r.reap(rec, lane, stay.reason)
 	}
 	child, mine := r.mine[lane.Name()]
 	if rec.Halted() || !mine || child.Token() != lane.Token() {
@@ -278,13 +336,14 @@ func (r *Runner) reap(rec domain.Record, lane domain.Lane, reason domain.Reason)
 	}
 	stay, err := r.ports.Occupancy.Occupants(lane.Dirs())
 	occupied := unstopped != nil || err != nil || len(stay) > 0
+	var note string
 	if occupied {
-		r.say(message.New("worktree に居残りがある・確かめられない・子の組が止まったか確かめられない: %s %s %v %v",
-			"Processes are left in the worktree, or that or the stop of the child process group cannot be confirmed: %s %s %v %v",
-			lane.Name(), strings.Join(stay, message.New("、", ", ").In(r.ports.Language)), err, unstopped))
+		if note = r.stayNote(stay, err, unstopped); r.stayOn(lane.Name(), reason, note) {
+			return rec, nil
+		}
 	}
 	stamp := domain.NewStamp(r.ports.Clock.Now(), lane.Round(), lane.Name(), lane.Token())
-	end := domain.NewReapedEntry(stamp, lane.Run(), reason, occupied).WithSeat(lane.Model(), "").WithUsage(usage)
+	end := domain.NewReapedEntry(stamp, lane.Run(), reason, occupied).WithSeat(lane.Model(), "").WithUsage(usage).WithNote(note)
 	next, err := r.append(r.ports.Engine.HandOver(end, lane.Seat()))
 	r.forget(lane)
 	return runnerKeep(rec, next, err)
@@ -300,6 +359,7 @@ func (r *Runner) append(e domain.Entry) (domain.Record, error) {
 	if err != nil {
 		return next, message.Errorf("ランナーの記録に書けない（%s %s）: %w", "The runner cannot write to the record (%s %s): %w", e.Kind(), e.Lane(), err)
 	}
+	delete(r.stays, e.Lane())
 	r.notify(e)
 	return next, nil
 }

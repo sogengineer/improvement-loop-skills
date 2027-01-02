@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"testing"
+	"time"
 
 	"pgregory.net/rapid"
 
@@ -150,8 +151,22 @@ func TestOccupantsAreAskedOnlyWithASlotAndARefusalGivesItBack(t *testing.T) {
 		if _, err := r.Round(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if a, b := s.w.rec.Lane("a"), s.w.rec.Lane("b"); a.State() != domain.Escalated || a.Token() != 0 || !b.Open() {
+		if a, b := s.w.rec.Lane("a"), s.w.rec.Lane("b"); a.State() != domain.Pending || a.Token() != 0 || !b.Open() {
 			t.Fatalf("居残りで断った後に空きが戻らず、次が始まらない: a %s 番号 %d・b %s", a.State(), a.Token(), b.State())
+		}
+		pgid, p, ok := s.w.pick(func(p *worldProc) bool { return p.lane == "b" && p.released })
+		if !ok {
+			t.Fatal("起こした子がいない")
+		}
+		s.of(p).freed, s.w.steps["b"] = true, 0
+		s.w.exited[p.started] = application.ChildEnd{}
+		delete(s.w.procs, pgid)
+		s.w.now = s.w.now.Add(time.Minute)
+		if _, err := r.Round(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if a := s.w.rec.Lane("a"); a.State() != domain.Escalated || a.Token() != 0 {
+			t.Fatalf("空きが戻って1分を過ぎた後に、残りのあるレーンが起きずに人に上がらない: %s 番号 %d", a.State(), a.Token())
 		}
 	})
 }

@@ -107,6 +107,12 @@ type Stuck struct {
 	reason domain.Reason
 	tries  int
 	ready  bool
+	note   string
+}
+
+func (s Stuck) WithNote(note string) Stuck {
+	s.note = note
+	return s
 }
 
 // WHY: ready は draft を外した PR。取り違えると、直らない「もう一度」を勧める
@@ -134,6 +140,8 @@ func (s Stuck) What(l message.Language) string {
 			"Attempts: %d. This PR is no longer a draft, so the loop won't change it.", s.tries).In(l)
 	case s.cause == domain.LimitReached:
 		return message.New("%d回試しました。%s", "Attempts: %d. %s", s.tries, reasons[s.reason]).In(l)
+	case s.cause == domain.Occupied && s.note != "":
+		return escalations[s.cause].what.In(l) + " " + s.note
 	}
 	return escalations[s.cause].what.In(l)
 }

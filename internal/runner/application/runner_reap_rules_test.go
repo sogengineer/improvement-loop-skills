@@ -4,7 +4,9 @@ package application_test
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"pgregory.net/rapid"
 
@@ -31,6 +33,8 @@ func TestAnUnconfirmedStopEscalatesInsteadOfStartingAgain(t *testing.T) {
 		if w.coin() {
 			w.now = w.now.Add(2 * worldLease)
 		}
+		r, _ = w.round(r)
+		w.now = w.now.Add(time.Minute)
 		w.round(r)
 		kids := 0
 		for _, p := range w.procs {
@@ -38,7 +42,7 @@ func TestAnUnconfirmedStopEscalatesInsteadOfStartingAgain(t *testing.T) {
 				kids++
 			}
 		}
-		if l := w.rec.Lane("a"); l.State() != domain.Escalated || l.Cause() != domain.Occupied || kids != 1 {
+		if l := w.rec.Lane("a"); l.State() != domain.Escalated || l.Cause() != domain.Occupied || kids != 1 || !strings.Contains(l.LastNote(), "確かめられない") {
 			t.Fatalf("前の子の組が止まったか確かめられないのに、エスカレーションにしない・また起こした: %s %q 番号 %d 組 %d", l.State(), l.Cause(), l.Token(), kids)
 		}
 	})
