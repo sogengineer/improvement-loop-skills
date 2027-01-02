@@ -62,6 +62,16 @@ func TestCheckKeepsTheAgentFieldsAndDecodesTheStep(t *testing.T) {
 	}
 }
 
+func TestCheckTakesAFindingWithAndWithoutTheCriterionItFails(t *testing.T) {
+	step, problems := Check(domain.StepReview, fenced(`{"review":{"findings":[`+checkFinding("f1")+`,{"id":"f2","severity":"low","location":"a.go:2","evidence":"e","text":"t","criterion":"c1"}]}}`))
+	if len(problems) > 0 {
+		t.Fatalf("断られた: %v", problems)
+	}
+	if got := step.Review.Findings; got[0].Criterion != "" || got[1].Criterion != "c1" {
+		t.Errorf("条件の ID が写っていない: %+v", got)
+	}
+}
+
 func TestCheckTakesTheRemediatedPull(t *testing.T) {
 	step, problems := Check(domain.StepIntake, fenced(`{"intake":{"requests":[{"id":"r","title":"t","source":"human","score":1,"verdict":"adopt","theme":"u","branch":"add-u","why":"w","remediates":7}]}}`))
 	if len(problems) > 0 || step.Intake == nil || step.Intake.Requests[0].Remediates != 7 {

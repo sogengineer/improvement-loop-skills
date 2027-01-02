@@ -20,6 +20,7 @@ const (
 	verdictMet   = "met"
 	severityHigh = "high"
 	severityMid  = "medium"
+	severityLow  = "low"
 )
 
 func encodeResult(r *result.Step) (string, error) {
@@ -168,16 +169,19 @@ func slicesOf(d *result.Design) []progress.Slice {
 }
 
 func reviewFacts(r *result.Review) step.Facts {
-	high, medium := 0, 0
+	high, medium, named := 0, 0, 0
 	for _, f := range r.Findings {
-		switch f.Severity {
+		if f.Names() {
+			named++
+		}
+		switch f.Weight() {
 		case severityHigh:
 			high++
 		case severityMid:
 			medium++
 		}
 	}
-	return step.NewReviewFacts(high, medium)
+	return step.NewReviewFacts(high, medium).WithNamed(named)
 }
 
 // WHY: 証拠の無い「満たす」を数えると、確かめていない条件で受け入れが通る

@@ -117,7 +117,7 @@ func (s *sending) review(v *result.Review) {
 	s.count += len(v.Findings)
 	for _, f := range v.Findings {
 		kind := "minor"
-		switch f.Severity {
+		switch f.Weight() {
 		case severityHigh:
 			kind = "severe"
 		case severityMedium:

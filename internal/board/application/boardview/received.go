@@ -177,10 +177,8 @@ func fixLines(entries []domain.Entry, lane string, back domain.StepID, design *r
 		refused, cut := failLines(res.Publish.Refused)
 		return refusedLines(refused, res.Publish.Refused, l), cut
 	case res.Review != nil:
-		for _, f := range res.Review.Findings {
-			if f.Severity != severityLow {
-				lines = append(lines, f.Text)
-			}
+		for _, f := range engine.FixFindings(entries, lane) {
+			lines = append(lines, f.Text)
 		}
 	case res.Accept != nil:
 		// WHY: 依頼文に載るのは「満たさない」の判定だけ。確かめ漏れまで並べると、渡していない物を受け取ったと言う
