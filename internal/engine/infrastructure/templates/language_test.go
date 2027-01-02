@@ -59,7 +59,7 @@ var japaneseBriefs = map[domain.StepID]string{
 	domain.StepIntake:    "f70738c1d1af5a2deb385cb9bf025291cfac2246883713eb253f4432cff7eb8d",
 	domain.StepDesign:    "57fb43fb14f6417d71a8382ae4bc3b94cc6507c691f65a4725ce1233f7a3a27e",
 	domain.StepImplement: "79d3448f23c25524aa0e798322fd63fb36a8eb8cf92dbcb7b7691375eefd58b5",
-	domain.StepReview:    "ca0ab67c52d1b3f50f89e7e4f65b1925e2319a9936e0ace7d1c5a1cfc2f4b4ac",
+	domain.StepReview:    "f30f93d3ad4f397f87edcbf4af6e78f2c8217f3247dcf56909555f020fdd5f40",
 	domain.StepAccept:    "343afad10f503ef9119487d6c62fd112abc576f13876de2b8e384964ebbab13a",
 	domain.StepRetro:     "ce7475dd1367b08672fe119c348c696d7e0114a89e61a2b33d6b98ca4fbfadb7",
 }

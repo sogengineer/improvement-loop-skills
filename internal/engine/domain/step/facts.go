@@ -36,6 +36,7 @@ type Facts struct {
 	passed       bool
 	high         int
 	medium       int
+	named        int
 	met          []string
 	unmet        int
 	conflict     bool
@@ -78,6 +79,12 @@ func NewAcceptFacts(met []string, unmet int) Facts {
 
 func NewPublishFacts(state string, headMatches bool, tree, refused string, conflict bool) Facts {
 	return Facts{step: domain.StepPublish, state: state, headMatches: headMatches, tree: tree, refused: refused, refusal: message.Rendered(refused, refused), conflict: conflict}
+}
+
+// WHY: 呼ばなければ0。名指しの指摘は high か medium にも数えたうえで渡す
+func (f Facts) WithNamed(n int) Facts {
+	f.named = n
+	return f
 }
 
 func (f Facts) WithGuardRefused(reasons []string) Facts {

@@ -149,6 +149,124 @@ func TestReviewAfterAnOldAcceptRewritesThePullBody(t *testing.T) {
 	}
 }
 
+func TestReviewJudgesEveryMixOfSeverityNamedCriterionAndTrips(t *testing.T) {
+	const unmet, severe = "受け入れの条件を満たさない指摘が残っている", "中以上の指摘がある"
+	review := domain.NewRun(domain.StepReview, domain.NewTarget("t", ""), 1)
+	for trips := 0; trips < 4; trips++ {
+		h := newHuntLoop(t)
+		h.start(huntSlice("a"))
+		h.slice("a", domain.GatePass)
+		for n := 0; n < trips; n++ {
+			if n > 0 {
+				h.fix(1)
+			}
+			h.trip(domain.GateBack, step.NewReviewFacts(1, 0))
+		}
+		for mix := 0; mix < 8; mix++ {
+			high, medium, named := mix&1, mix>>1&1, mix>>2&1
+			v := step.Judge(review, h.fold(), step.NewReviewFacts(high, medium).WithNamed(named))
+			want, why := domain.GatePass, ""
+			switch {
+			case named > 0:
+				want, why = domain.GateBack, unmet
+			case high > 0 || medium > 0 && trips < 2:
+				want, why = domain.GateBack, severe
+			}
+			if v.Decision() != want || v.Why() != why {
+				t.Errorf("往復 %d 回・高 %d・中 %d・名指し %d: %s %q", trips, high, medium, named, v.Decision(), v.Why())
+			}
+		}
+	}
+}
+
+func TestNamedFindingsNeverPassAndStopAtTheReviewTries(t *testing.T) {
+	rapid.Check(t, func(r *rapid.T) {
+		h := newHuntLoop(t)
+		h.start(huntSlice("a"))
+		h.slice("a", domain.GatePass)
+		backs := 0
+		for i := 0; i < 60; i++ {
+			switch id := h.themeStep(); id {
+			case domain.StepImplement:
+				h.fix(1)
+			case domain.StepCheck:
+				h.pass(id, step.NewCheckFacts(true, "w1"), "w1")
+			case domain.StepReview:
+				named := rapid.IntRange(0, 1).Draw(r, "named")
+				facts := step.NewReviewFacts(rapid.IntRange(0, 1).Draw(r, "high"), max(named, rapid.IntRange(0, 1).Draw(r, "medium"))).WithNamed(named)
+				d := h.run("r1/t", id, facts, progress.Reading{}, "").Decision()
+				if d == domain.GatePass {
+					if named > 0 {
+						r.Fatal("条件を名指しした指摘が残るレビューが通った")
+					}
+					return
+				}
+				if backs++; backs > 3 {
+					r.Fatalf("「もう一度」の間のレビューの差し戻しが %d 回", backs)
+				}
+			case "":
+				if backs != 3 {
+					r.Fatalf("差し戻し %d 回で、起こせるステップが無い", backs)
+				}
+				h.retry("r1/t")
+				backs = 0
+				continue
+			default:
+				r.Fatalf("思わぬステップ %s", id)
+			}
+			if rapid.IntRange(0, 9).Draw(r, "retry") == 0 {
+				h.retry("r1/t")
+				backs = 0
+			}
+		}
+	})
+}
+
+func TestNamedFindingsThatRemainHitTheRunnerLimitAndRetryCountsFromZero(t *testing.T) {
+	named, medium := step.NewReviewFacts(0, 1).WithNamed(1), step.NewReviewFacts(0, 1)
+	limits := domain.DefaultLimits()
+	for _, row := range step.Table() {
+		limits = limits.WithStep(row.ID(), row.Tries(), domain.Hour)
+	}
+	rec := domain.NewRecord()
+	h := newHuntLoop(t)
+	h.start(huntSlice("a"))
+	h.slice("a", domain.GatePass)
+	for n := 0; n < 3; n++ {
+		if _, hit := limits.Reached(rec.Lane("r1/t"), domain.StepReview); hit {
+			t.Fatalf("%d 回の差し戻しでランナーの上限に当たった", n)
+		}
+		h.trip(domain.GateBack, named)
+		run := domain.NewRun(domain.StepReview, domain.NewTarget("t", ""), 1)
+		stamp := domain.NewStamp(h.at, 1, "r1/t", int64(n+1))
+		ended, err := domain.NewJudgedEntry(stamp, run, domain.GateBack, false, "{}")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range []domain.Entry{domain.NewIssuedEntry(stamp, run, stamp.At().Add(domain.Hour)), ended} {
+			if rec, err = rec.Apply(e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.fix(1)
+	}
+	if _, hit := limits.Reached(rec.Lane("r1/t"), domain.StepReview); !hit {
+		t.Fatal("3回の差し戻しの後、ランナーの上限に当たらない")
+	}
+	h.pass(domain.StepCheck, step.NewCheckFacts(true, "w1"), "w1")
+	if got := h.themeStep(); got != "" {
+		t.Fatalf("3回の差し戻しの後に %s を起こせる", got)
+	}
+	h.retry("r1/t")
+	if v := h.run("r1/t", domain.StepReview, medium, progress.Reading{}, ""); v.Decision() != domain.GateBack {
+		t.Fatalf("「もう一度」の後の1回目の中が %s", v.Decision())
+	}
+	h.fix(1)
+	h.trip(domain.GateBack, medium)
+	h.fix(1)
+	h.trip(domain.GatePass, medium)
+}
+
 // WHY: 進みの畳みの値で確かめると、合格の外し方の誤りを見逃すので、記録の並びから別に数える
 func TestPublishOnlyShowsReviewedAndAcceptedCommits(t *testing.T) {
 	rapid.Check(t, func(r *rapid.T) {

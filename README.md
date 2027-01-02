@@ -300,7 +300,7 @@ The loop never stops silently. It stops only when all rounds are finished, when 
 |---|---|
 | Time per run | 90 minutes for implementation, 60 minutes for checks and acceptance, 20 minutes for others. Past that, it is stopped and redone |
 | Attempts at the same step | 3. Implementation gets 5 |
-| Review and fix round trips | 2. If only medium findings remain after that, they are written in the PR description and it proceeds. If high ones remain, it escalates. Choosing retry for the theme restarts the count from 0 |
+| Review and fix round trips | 2. If only medium findings remain after that, they are written in the PR description and it proceeds. If a high one, or one that names an unmet acceptance criterion (treated as medium even when low), remains, it does not proceed and escalates at the limit of 3 review tries. A fix sent back by review also gets low findings that appeared on the same file 2 or more times in a row, with the count. Choosing retry for the theme restarts the count from 0 |
 | Waiting (reschedule) | 6 times in one step, or 6 hours in total |
 | Same denial (permission denied) | 2 times in a row. If the preflight check before starting is denied, immediately |
 | Whole theme | 100 attempts in total, 10 hours of running time in total, 150M tokens |

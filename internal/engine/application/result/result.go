@@ -2,7 +2,10 @@
 
 package result
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 type Step struct {
 	Intake    *Intake    `json:"intake,omitempty"`
@@ -191,6 +194,18 @@ type Finding struct {
 	Location string `json:"location"`
 	Evidence string `json:"evidence"`
 	Text     string `json:"text"`
+	// WHY: 並びにすると Finding を map のキーにできず、退けた指摘を突き合わせられないので1つにする
+	Criterion string `json:"criterion,omitempty"`
+}
+
+func (f Finding) Names() bool { return strings.TrimSpace(f.Criterion) != "" }
+
+// WHY: 元の深刻度で比べる所が残ると、条件を名指しした低が直す側にも画面にも出ないまま通らなくなる
+func (f Finding) Weight() string {
+	if f.Names() && f.Severity == "low" {
+		return "medium"
+	}
+	return f.Severity
 }
 
 // WHY: PullBody はエージェントが PR の本文を書いた場所。PullBodyText は検査を通った本文で、公開の時に場所のファイルが残っているとは限らないので、エンジンが読んで記録に残す

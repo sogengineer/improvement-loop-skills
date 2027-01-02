@@ -279,7 +279,7 @@ func LeftFindings(entries []domain.Entry, lane string) []string {
 	left := LeftOf(entries, lane)
 	out := make([]string, 0, len(left))
 	for _, f := range left {
-		line := fmt.Sprintf("%s（深刻度 %s）: %s", f.Location, f.Severity, f.Text)
+		line := fmt.Sprintf("%s（深刻度 %s）: %s", f.Location, f.Weight(), f.Text)
 		if f.Rebutted {
 			line += "（実装はこの指摘を退けた。理由: " + f.Why + "）"
 		}

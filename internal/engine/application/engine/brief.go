@@ -245,7 +245,7 @@ func task(in wrap.BriefInputs) string {
 	case back == domain.StepCheck:
 		text = "検査の後の直し。落ちた検査を通す。\n" + lastOf(in.Entries, o.Lane, domain.StepCheck, failures) + wholeOutput(in, domain.StepCheck)
 	case back == domain.StepReview:
-		text = reviewFixTask + "\n" + lastOf(in.Entries, o.Lane, domain.StepReview, findings) + earlierFindings(in.Entries, o.Lane)
+		text = reviewFixTask + "\n" + findings(in.Entries, o.Lane) + earlierFindings(in.Entries, o.Lane)
 	case back == domain.StepAccept:
 		text = "受け入れの後の直し。満たさない受け入れの条件を満たす。\n" + lastOf(in.Entries, o.Lane, domain.StepAccept, unmet)
 	}
@@ -302,29 +302,6 @@ func wholeOutput(in wrap.BriefInputs, id domain.StepID) string {
 	return "\n検査の出力（上の抜粋に原因が無いときに読む。大きい出力は末尾だけで、先頭を切ったことが頭の1行にある。ファイルが無ければ抜粋だけで進める。鍵が写りうるので、中身も場所も返答とコミットに写さない）: " + wrap.CheckOutput(in.Order, e.Token())
 }
 
-// WHY: 直前の指摘だけを渡すと、同じ作りの穴が続いていることが伝わらず、1つずつ塞いで上限に達する
-func earlierFindings(entries []domain.Entry, lane string) string {
-	out, ago := "", -1
-	for i := len(entries) - 1; i >= 0; i-- {
-		if !recorded(entries[i], lane, domain.StepReview) {
-			continue
-		}
-		ago++
-		if r, ok := result.Decode(entries[i].StepResult()); ago > 0 && ok && r.Review != nil {
-			for _, f := range r.Review.Findings {
-				if f.Severity != "low" {
-					out += fmt.Sprintf("- %d回前 %s: %s\n", ago, f.Location, f.Text)
-				}
-			}
-		}
-	}
-	if out == "" {
-		return ""
-	}
-	// WHY: 回の数に上限が無いので、切らないと依頼文が入りきらず、直しの試行が全部落ちる
-	return "\n" + repeatedAsk + strings.TrimSpace(fmt.Sprintf("%.10000s", out))
-}
-
 func lastOf(entries []domain.Entry, lane string, id domain.StepID, pick func(*result.Step) string) string {
 	r, ok := LastResult(entries, lane, id)
 	if !ok {
@@ -345,19 +322,6 @@ func refusal(r *result.Step) string {
 		return ""
 	}
 	return r.Publish.Refused
-}
-
-func findings(r *result.Step) string {
-	if r.Review == nil {
-		return ""
-	}
-	var out []string
-	for _, f := range r.Review.Findings {
-		if f.Severity != "low" {
-			out = append(out, fmt.Sprintf("- %s（%s）%s: %s\n  証拠: %s", f.ID, f.Severity, f.Location, f.Text, f.Evidence))
-		}
-	}
-	return strings.Join(out, "\n")
 }
 
 func unmet(r *result.Step) string {

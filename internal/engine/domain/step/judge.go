@@ -221,8 +221,11 @@ func judgeImplement(run domain.Run, f Facts, t progress.Theme) Verdict {
 	return pass(sliced)
 }
 
-// WHY: 中の指摘だけで戻し続けると試行の上限でエスカレーションになるので、2往復の後は通す
+// WHY: 中の指摘だけなら2往復の後は通す。条件を満たさない指摘は通さず、試行の上限で人に上げる
 func judgeReview(f Facts, t progress.Theme) Verdict {
+	if f.named > 0 {
+		return back(message.New("受け入れの条件を満たさない指摘が残っている", "Findings that fail an acceptance criterion remain"))
+	}
 	if f.high == 0 && (f.medium == 0 || t.ReviewBacks() >= reviewTrips) {
 		return pass(false)
 	}
