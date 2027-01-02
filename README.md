@@ -355,6 +355,7 @@ The 3 "Standalone" skills are not called by the loop. You can use them on their 
 | Open the screen as a Mac app | [App README](apps/desktop/README.md) |
 | Changes per version | [CHANGELOG.md](CHANGELOG.md) |
 | Upgrading and compatibility with old records and settings | [setup.md, "When you update the skills"](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換) |
+| The principles every agent in the loop decides by | [principles.md](internal/engine/infrastructure/templates/principles.md) |
 | Changing and testing these skills | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ### Repository layout

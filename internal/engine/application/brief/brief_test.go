@@ -29,7 +29,7 @@ func simpleTemplates() fakeTemplates {
 		"intake":    "仕事:{{inputs}}\n",
 		"design":    "{{#theme}}テーマ{{theme}}{{/theme}}\n",
 		"implement": "仕事:{{task}}/{{inputs}}\n{{#slice}}スライス{{slice}}{{/slice}}\n",
-		"review":    "r\n", "accept": "a\n", "retro": "t\n",
+		"review":    "r\n", "accept": "a\n", "retro": "t\n", "principles": "p\n",
 	}}
 }
 
@@ -88,7 +88,7 @@ func TestAnInvertedSectionIsKeptOnlyWithoutTheValue(t *testing.T) {
 	for slice, want := range map[string]bool{"": true, "s1": false} {
 		in := baseInputs()
 		in.Task, in.Slice = "直す", slice
-		in.Templates = fakeTemplates{texts: map[string]string{"common": "", "implement": "{{task}}{{^slice}}全体の直し{{/slice}}"}}
+		in.Templates = fakeTemplates{texts: map[string]string{"common": "", "principles": "", "implement": "{{task}}{{^slice}}全体の直し{{/slice}}"}}
 		text, err := Render(domain.StepImplement, in)
 		if err != nil || strings.Contains(text, "全体の直し") != want {
 			t.Errorf("スライス %q: %v\n%s", slice, err, text)

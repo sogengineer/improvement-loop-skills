@@ -234,7 +234,7 @@ Bash は、守りのファイルを指す字があり、読むだけの型（`ca
 | 文 | 正本 | 写し |
 |---|---|---|
 | 共通の規約（深刻度・確度・表の列・判定の値・指摘の種類など） | 無い（各スキルの `references/_common.md` が同じ文を持つ。直すときは全部をそろえる） | 各スキルの `references/_common.md`（使う節だけ） |
-| 判断の原則 | [Issue 32](https://github.com/sogengineer/improvement-loop-skills/issues/32) の本文（人だけが変える） | `internal/engine/infrastructure/templates/text/common.md` の「判断の原則」（要点だけ。Issue の見出しを変えたら、手でそろえる） |
+| 判断の原則 | `internal/engine/infrastructure/templates/principles.md`（人だけが変える） | 無い（全文が、どのステップの依頼文にもそのまま入る） |
 | コメントの決まり | `skills/implement-with-evidence/references/comment-policy.md` | `plugins/improvement-loop-guards/hooks/comment-policy.md`（フックが読む） |
 | 突き合わせの表の雛形 | `skills/design-review/references/review-summary.md` | `skills/diff-second-opinion/references/review-summary.md` |
 | 反証チェックの依頼文の雛形 | `skills/design-review/references/brief-review-skeptic.md` | `skills/diff-second-opinion/references/brief-review-skeptic.md`・`skills/design-revise/references/brief-review-skeptic.md` |

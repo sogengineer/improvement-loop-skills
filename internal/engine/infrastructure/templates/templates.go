@@ -9,7 +9,7 @@ import (
 	"github.com/sogengineer/improvement-loop-skills/internal/i18n/domain/message"
 )
 
-//go:embed text/*.md english/*.md
+//go:embed text/*.md english/*.md principles.md
 var files embed.FS
 
 type embedded struct{ files fs.FS }
@@ -20,7 +20,7 @@ func New() brief.TemplateSource {
 
 func (e embedded) Text(name string) (string, error) {
 	path := "text/" + name + ".md"
-	if name == brief.EnglishPullBodyTemplate {
+	if name == brief.EnglishPullBodyTemplate || name == brief.PrinciplesTemplate {
 		path = name + ".md"
 	}
 	raw, err := fs.ReadFile(e.files, path)

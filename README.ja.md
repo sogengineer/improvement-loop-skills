@@ -360,6 +360,7 @@ flowchart TB
 | 画面を Mac のアプリで開く | [アプリの README](apps/desktop/README.md) |
 | 版ごとの変更 | [CHANGELOG.md](CHANGELOG.md) |
 | 更新するとき、古い記録・設定との互換 | [setup.md の「スキル集を更新するとき」](skills/improvement-loop/references/setup.md#スキル集を更新するとき古い記録設定との互換) |
+| ループのエージェントが判断の元にする原則 | [principles.md](internal/engine/infrastructure/templates/principles.md) |
 | このスキル集を直す・テストする | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ### リポジトリの構成

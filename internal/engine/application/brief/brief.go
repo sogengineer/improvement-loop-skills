@@ -22,6 +22,8 @@ const (
 // WHY: 雛形のフォルダ text/ は数の上限があるので、英語の見本は別のフォルダの名で引く
 const EnglishPullBodyTemplate = "english/pull_body"
 
+const PrinciplesTemplate = "principles"
+
 type TemplateSource interface {
 	Text(name string) (string, error)
 }
@@ -70,8 +72,13 @@ func Render(id domain.StepID, in Inputs) (string, error) {
 	if !known {
 		return "", message.Errorf("ステップ %s の返答の形が無い", "Step %s has no reply shape", id)
 	}
+	principles, err := in.Templates.Text(PrinciplesTemplate)
+	if err != nil {
+		return "", message.Errorf("雛形 %s を読めない: %w", "Cannot read the template %s: %w", PrinciplesTemplate, err)
+	}
 	values := map[string]string{
-		"step": string(id), "round": strconv.Itoa(in.Round), "theme": in.Theme, "slice": in.Slice,
+		"principles": strings.TrimRight(principles, "\n"),
+		"step":       string(id), "round": strconv.Itoa(in.Round), "theme": in.Theme, "slice": in.Slice,
 		"attempt": strconv.Itoa(in.Attempt), "task": in.Task, "inputs": in.Documents, "decisions": in.Decisions,
 		"answers": answerLines(in.Answers), "handoff": in.Handoff, "redo": bulletLines(in.Redo), "refused": in.Refused,
 		"reply_shape": sketch, "reply_path": in.ReplyPath, "quota": "",
