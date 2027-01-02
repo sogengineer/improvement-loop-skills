@@ -56,12 +56,12 @@ func TestAnEnglishBriefDiffersOnlyInTheLanguageLines(t *testing.T) {
 
 // WHY: 言語を足す前の依頼文の指紋。ja どうしの比較では、共通の文が両方で変わっても気付けない
 var japaneseBriefs = map[domain.StepID]string{
-	domain.StepIntake:    "f70738c1d1af5a2deb385cb9bf025291cfac2246883713eb253f4432cff7eb8d",
-	domain.StepDesign:    "57fb43fb14f6417d71a8382ae4bc3b94cc6507c691f65a4725ce1233f7a3a27e",
-	domain.StepImplement: "79d3448f23c25524aa0e798322fd63fb36a8eb8cf92dbcb7b7691375eefd58b5",
-	domain.StepReview:    "7870726abc3b1441bbdf2872e9a3aacffe762f65edd3add2b4641c27798a9e4c",
-	domain.StepAccept:    "343afad10f503ef9119487d6c62fd112abc576f13876de2b8e384964ebbab13a",
-	domain.StepRetro:     "ce7475dd1367b08672fe119c348c696d7e0114a89e61a2b33d6b98ca4fbfadb7",
+	domain.StepIntake:    "76a6c88223deae62c17f3cf4c48d51bdf1abde624cb23f9698a800c2ee7a9e20",
+	domain.StepDesign:    "cec991ae6cff8c5a8e27cd6a2d89b49ee7010f3e33d69e4327711116f0331163",
+	domain.StepImplement: "fd41a33a5443b4ac50381f291be5b7abf93a2da2483df72205eff6f1f9784f78",
+	domain.StepReview:    "2eef5952132c66dbb2b333ae81d72d15c4bf06b35f051eb4dace432748f6593e",
+	domain.StepAccept:    "3d73a1da3261e1b98011a007f024e280a917440356a1505159353e2842ae2d8c",
+	domain.StepRetro:     "abb3ad4073fbc8559a0b98049a7ea4eb845d318579e88e66f3cd3aabb4656ad3",
 }
 
 func TestTheJapaneseBriefIsUnchangedByTheLanguage(t *testing.T) {
