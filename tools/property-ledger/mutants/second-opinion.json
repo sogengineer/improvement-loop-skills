@@ -71,6 +71,24 @@
       "file": "internal/runner/application/runner_engine.go",
       "find": "if lane.WakeDue(now) {",
       "replace": "if true {"
+    },
+    {
+      "id": "P-SOF-20",
+      "file": "internal/engine/application/engine/engine.go",
+      "find": " || e.silent(lane) {",
+      "replace": " {"
+    },
+    {
+      "id": "P-SOF-20",
+      "file": "internal/engine/application/engine/engine.go",
+      "find": "case domain.ReplyRefused, domain.RunnerGone:\n\t\treturn lane.Seat() == SeatFallback",
+      "replace": "case domain.ReplyRefused, domain.RunnerGone:\n\t\treturn false"
+    },
+    {
+      "id": "P-SOF-21",
+      "file": "internal/engine/application/engine/brief_inputs.go",
+      "find": "last = e.Reason()",
+      "replace": "last = domain.UsageLimit"
     }
   ]
 }

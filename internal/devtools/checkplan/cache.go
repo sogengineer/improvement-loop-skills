@@ -39,6 +39,8 @@ type tool struct {
 	sources    func(packages ...string) ([]string, error)
 	runCommand func(c command, buildsImage bool) int
 	out, errs  io.Writer
+	seen       transcript
+	broke      []string
 }
 
 type inputs struct {

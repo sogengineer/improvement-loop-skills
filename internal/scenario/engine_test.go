@@ -7,6 +7,7 @@ package scenario
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -99,6 +100,46 @@ func TestScenarioReviewSeatAtUsageLimitIsReplaced(t *testing.T) {
 	}
 	if body := w.pullRequests()[0].Body; !strings.Contains(body, "代わりの席") {
 		t.Fatalf("PR の本文に、代わりの席で独立レビューをした断り書きが無い: %q", body)
+	}
+	if code := w.haltRunner(runner); code != 0 {
+		t.Fatalf("止めたランナーの終了コード %d", code)
+	}
+}
+
+func TestScenarioRealReviewSeatThatAlwaysFailsIsReplacedWithoutAHuman(t *testing.T) {
+	t.Parallel()
+	// WHY: 替え玉の系は席の替えを持たず skip するので、本物の loopctl で回す
+	w := realWorld(t)
+	path := filepath.Join(w.root, "config.yaml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := strings.Replace(string(raw), "second-opinion-fallback: none", "second-opinion-fallback: fable", 1)
+	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// WHY: ループは始めたときの設定の写しを読むので、書き換えた設定で始め直さないと代わりの席が空のまま
+	if err := os.RemoveAll(w.loop); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(w.loop, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	start := exec.Command(w.sys.runner(w, false).Path, "start", "--config", path)
+	start.Env, start.Dir = w.env, w.root
+	if out, err := start.CombinedOutput(); err != nil {
+		t.Fatalf("始め直せない: %v\n%s", err, out)
+	}
+	w.script.Rules = append(w.script.Rules, script.Rule{Step: string(domain.StepReview), Agent: "codex", Do: script.DoCrash})
+	w.saveScript()
+	runner := w.startRunner(false)
+	w.until("周が終わる", flowLimit*2, flowFinished(w))
+	w.onePullRequest()
+	w.noQuestion()
+	body := w.pullRequests()[0].Body
+	if !strings.Contains(body, "代わりの席（fable）") || !strings.Contains(body, "読める返答が無かった") {
+		t.Fatalf("PR の本文に、代わりの席と訳が無い: %q", body)
 	}
 	if code := w.haltRunner(runner); code != 0 {
 		t.Fatalf("止めたランナーの終了コード %d", code)

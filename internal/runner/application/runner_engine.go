@@ -141,7 +141,7 @@ func (r *Runner) engineIssue(rec domain.Record, lane domain.Lane, t engine.Ticke
 	failed := func(why message.Text, err error) (domain.Record, error) {
 		r.say(message.New("%s: %s 番号 %d（%v）", "%s: %s fencing token %d (%v)", why, lane.Name(), token, err))
 		ended := domain.NewReapedEntry(stamp, t.Run, domain.NoReply, false).WithSeat(t.Model, t.Seat).WithUsage(domain.NewMissingUsage(why.In(r.ports.Language)))
-		return r.appendKeep(next, ended)
+		return r.appendKeep(next, r.ports.Engine.HandOver(ended, t.Seat))
 	}
 	order, resultPath, err := r.ports.Engine.Order(t, token, lease)
 	if err != nil {
@@ -176,9 +176,10 @@ func (r *Runner) engineFinish(ctx context.Context, rec domain.Record, lane domai
 		r.say(message.New("包みの結果を記録できない。返答の無い終わりで閉じる: %s（%v）",
 			"Cannot record the step result. Closing it as ended without a reply: %s (%v)", lane.Name(), err))
 		stamp := domain.NewStamp(r.ports.Clock.Now(), lane.Round(), lane.Name(), lane.Token())
-		made = []domain.Entry{domain.NewReapedEntry(stamp, lane.Run(), domain.NoReply, false).WithSeat(lane.Model(), "").
+		end := domain.NewReapedEntry(stamp, lane.Run(), domain.NoReply, false).WithSeat(lane.Model(), "").
 			WithUsage(domain.NewMissingUsage(message.New("結果のファイルが無い", "No result file").In(r.ports.Language))).
-			WithNote(strings.TrimSpace(tail + "\n" + message.FromError(err).In(r.ports.Language)))}
+			WithNote(strings.TrimSpace(tail + "\n" + message.FromError(err).In(r.ports.Language)))
+		made = []domain.Entry{r.ports.Engine.HandOver(end, lane.Seat())}
 	}
 	defer r.forget(lane)
 	for _, e := range made {

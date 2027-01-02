@@ -343,7 +343,8 @@ func (r *Runner) reap(rec domain.Record, lane domain.Lane, reason domain.Reason)
 		}
 	}
 	stamp := domain.NewStamp(r.ports.Clock.Now(), lane.Round(), lane.Name(), lane.Token())
-	next, err := r.append(domain.NewReapedEntry(stamp, lane.Run(), reason, occupied).WithSeat(lane.Model(), "").WithUsage(usage).WithNote(note))
+	end := domain.NewReapedEntry(stamp, lane.Run(), reason, occupied).WithSeat(lane.Model(), "").WithUsage(usage).WithNote(note)
+	next, err := r.append(r.ports.Engine.HandOver(end, lane.Seat()))
 	r.forget(lane)
 	return runnerKeep(rec, next, err)
 }

@@ -67,6 +67,10 @@ func (g runnerEngineOf) Record(ctx context.Context, entries []domain.Entry, lane
 	return g.e.Record(ctx, entries, lane, token, resultPath)
 }
 
+func (g runnerEngineOf) HandOver(end domain.Entry, seat string) domain.Entry {
+	return g.e.HandOver(end, seat)
+}
+
 func (g runnerEngineOf) Follow(ctx context.Context, entries []domain.Entry, now domain.Instant) engine.Follow {
 	return g.e.Follow(ctx, entries, now)
 }

@@ -8,5 +8,6 @@ func shapeReview() shape {
 			required("severity", oneOf("high", "medium", "low")),
 			required("location", prose(shortMax)),
 			required("evidence", prose(longMax)),
-			required("text", prose(longMax)))))}
+			required("text", prose(longMax)),
+			optional("criterion", prose(shortMax)))))}
 }

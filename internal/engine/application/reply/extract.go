@@ -31,3 +31,9 @@ func extractReply(reply string) (map[string]any, error) {
 	}
 	return body, nil
 }
+
+// WHY: 取り出せない返事と形の違いを、断りの文の字で見分けさせない
+func ExtractReadable(text string) bool {
+	_, err := extractReply(text)
+	return err == nil
+}

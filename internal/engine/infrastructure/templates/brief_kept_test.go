@@ -65,3 +65,19 @@ func TestTheWordsOfARetryReachEveryLaterStepOfTheSameThemeOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyTheReviewBriefTellsTheLeaseEndAndForbidsStartingAnotherCLI(t *testing.T) {
+	b := engine.NewBriefs(New(), "")
+	o := rowsOrder("r1/t", "t", "")
+	o.LeaseUntil = domain.Instant(0).Add(25*60*domain.Minute + 7*domain.Minute + domain.Minute/2)
+	rowsWant(t, rowsBrief(t, b, domain.StepReview, o, nil), "- リースの終わり: 01:07（UTC）", "別の AI の CLI（codex・claude・gemini など）を起こさない", "date -u +%H:%M")
+	for _, id := range []domain.StepID{domain.StepIntake, domain.StepDesign, domain.StepImplement, domain.StepAccept, domain.StepRetro} {
+		if text := rowsBrief(t, b, id, o, nil); strings.Contains(text, "リースの終わり") {
+			t.Errorf("%s の依頼文に時刻がある:\n%s", id, text)
+		}
+	}
+	o.LeaseUntil = 0
+	if text := rowsBrief(t, b, domain.StepReview, o, nil); strings.Contains(text, "- リースの終わり:") {
+		t.Errorf("リースの無い独立レビューに時刻がある:\n%s", text)
+	}
+}
