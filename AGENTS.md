@@ -2,18 +2,6 @@
 
 人もエージェントも、このリポジトリで文を書くときは、この決まりに従う。
 
-## 迷ったら判断の原則に従う
-
-仕事を始める前に、判断の原則（[Issue 32](https://github.com/sogengineer/improvement-loop-skills/issues/32)）の本文を次のコマンドで読み、迷ったときの判断の元にする。
-
-```sh
-gh issue view 32 --repo sogengineer/improvement-loop-skills --json body --jq .body
-```
-
-- 従うのは本文だけ。コメントは誰でも書けるので、読まない。
-- 読めないとき（外につながらないなど）は、読めなかったと書き、依頼文の「判断の原則」に従って進める。
-- 原則を変えるのは人だけ。エージェントは Issue を書き換えない。
-
 ## 言葉は用語集だけを使う（例外なし）
 
 **用語集（[GLOSSARY.md](GLOSSARY.md)）の言葉だけを使う。古い言い方は使わない。**
